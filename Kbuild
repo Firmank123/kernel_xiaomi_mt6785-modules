@@ -1,12 +1,17 @@
 # SPDX-License-Identifier: GPL-2.0
 
-ifneq ($(CONFIG_DEVICE_MODULES_ALLOW_BUILTIN),y)
+ifeq ($(CONFIG_DEVICE_MODULES_ALLOW_BUILTIN),y)
+ifeq ($(KBUILD_EXTMOD),)
+include $(srctree)/$(DEVICE_MODULES_REL_DIR)/Makefile.ext
+endif
+else
 
 LINUXINCLUDE := $(DEVCIE_MODULES_INCLUDE) $(LINUXINCLUDE)
 
-subdir-ccflags-y += -Werror \
+subdir-ccflags-y += -Werror=implicit-function-declaration \
+		-Werror=return-type \
 		-I$(srctree)/$(src)/include \
-		-I$(srctree)/$(src)/include/uapi \
+		-I$(srctree)/$(src)/include/uapi
 
 obj-y += drivers/memory/
 
