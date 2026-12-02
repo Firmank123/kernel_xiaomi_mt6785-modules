@@ -427,6 +427,13 @@
 						regulator-always-on;
 					};
 
+					mt6359p_vusb_reg: ldo-vusb {
+						regulator-name = "vusb";
+						regulator-min-microvolt = <3000000>;
+						regulator-max-microvolt = <3000000>;
+						regulator-always-on;
+					};
+
 					mt6359p_vemc_reg: ldo-vemc {
 						regulator-name = "vemc";
 						regulator-min-microvolt = <2500000>;
@@ -616,7 +623,8 @@
 			       <&u3port0 PHY_TYPE_USB3>;
 			clocks = <&infracfg_ao INFRACFG_AO_USB_CG>,
 				 <&infracfg_ao INFRACFG_AO_SSUSB_XHCI_CG>;
-			clock-names = "sys_ck", "ref_clk";
+			clock-names = "sys_ck", "ref_ck";
+			vusb33-supply = <&mt6359p_vusb_reg>;
 			#address-cells = <2>;
 			#size-cells = <2>;
 			ranges;

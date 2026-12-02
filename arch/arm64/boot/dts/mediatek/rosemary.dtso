@@ -21,6 +21,9 @@
 
 &ufshci {
 	status = "okay";
+	lanes-per-direction = <1>;
+	mediatek,ufs-disable-mcq;
+	mediatek,ufs-disable-ah8;
 	vcc-supply = <&mt6359p_vemc_reg>;
 	va09-supply = <&mt6359p_va09_reg>;
 	vccq2-supply = <&mt6359p_vufs_reg>;
