@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
+LINUXINCLUDE := -I$(DEVICE_MODULES_PATH)/include -I$(DEVICE_MODULES_PATH)/include/uapi $(LINUXINCLUDE)
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/clk/mediatek/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cmdq/mailbox
@@ -8,6 +9,9 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mmdvfs/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mmdebug/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/iommu/arm/arm-smmu-v3/
 ccflags-y += -I$(srctree)/drivers/soc/mediatek/
+ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V1)),)
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/sspm/v1/
+endif
 obj-$(CONFIG_MTK_CMDQ) += mtk-cmdq-helper.o
 obj-$(CONFIG_MTK_DVFSRC) += mtk-dvfsrc.o mtk-dvfsrc-start.o
 obj-$(CONFIG_MTK_IPI) += mtk_tinysys_ipi.o
@@ -29,6 +33,9 @@ obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6765.o mtk-scpsys-bringu
 endif
 ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6781.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6781.o mtk-scpsys-bringup.o
+endif
+ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6785.c),)
+obj-$(CONFIG_MTK_SCPSYS_MT6785) += mtk-scpsys-mt6785.o mtk-scpsys-bringup.o
 endif
 ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6833.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6833.o mtk-scpsys-bringup.o
@@ -81,3 +88,4 @@ obj-$(CONFIG_MTK_MMDVFS) += mtk-mmdvfs-v3.o
 endif
 obj-$(CONFIG_DEVICE_MODULES_MTK_MMSYS) += mtk-mutex.o
 obj-$(CONFIG_MTK_SOCINFO) += mtk-socinfo.o
+obj-$(CONFIG_MTK_SPM_SUSPEND_MT6785) += mtk-spm-suspend-mt6785.o

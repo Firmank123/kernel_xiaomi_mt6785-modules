@@ -124,6 +124,14 @@ config MTK_PLAT_POWER_6853
 	  If the macro is enabled, compile the mt6853 related code.
 	  If unsure, say N.
 
+config MTK_PLAT_POWER_6785
+	tristate "Platform power specified macro for MT6785"
+	help
+	  This macro is used to distinguish the platform dependent parts
+	  from those power related features.
+	  If the macro is enabled, compile the mt6785 related code.
+	  If unsure, say N.
+
 config MTK_CPU_MSSV
 	bool "MTK CPU MSSV SUPPORT"
 	help
@@ -163,7 +171,9 @@ source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/cam_cal/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/cam_timesync/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/camera_mem/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/vow/Kconfig"
+source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/elliptic/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/ccu/src/Kconfig"
+source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/vpu/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/vmm_spm/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/vmm/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/vdec_fmt/Kconfig"

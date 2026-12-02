@@ -41,4 +41,11 @@ config DEVICE_MODULES_MEDIATEK_WATCHDOG
 	  To compile this driver as a module, choose M here: the
 	  module will be called mtk_wdt.
 
+config MEDIATEK_WATCHDOG_PM
+	bool "Mediatek SoCs watchdog suspend/resume support"
+	depends on DEVICE_MODULES_MEDIATEK_WATCHDOG && PM_SLEEP
+	help
+	  Say Y here to pause the MediaTek TopRGU watchdog during system
+	  suspend and re-enable it on resume.
+
 endif # WATCHDOG
