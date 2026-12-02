@@ -45,6 +45,13 @@ config DEVICE_MODULES_MTK_SCPSYS
 	  Say yes here to add support for the MediaTek SCPSYS power domain
 	  driver.
 
+config MTK_SCPSYS_MT6785
+	tristate "MediaTek SCPSYS MT6785 Support"
+	depends on DEVICE_MODULES_MTK_SCPSYS
+	help
+	  Say yes here to enable SCPSYS power domain support for MediaTek
+	  MT6785.
+
 config DEVICE_MODULES_MTK_SCPSYS_IVI
 	tristate "MediaTek SCPSYS IVI Support"
 	depends on DEVICE_MODULES_MTK_SCPSYS

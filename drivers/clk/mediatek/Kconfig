@@ -215,6 +215,13 @@ config COMMON_CLK_MT6781
 	  instead of old clkmgr architecture.
 	  MT6781 default will use CCF.
 
+config COMMON_CLK_MT6785
+	tristate "Clock driver for MediaTek MT6785"
+	depends on ARM64 || ARM || COMPILE_TEST
+	select DEVICE_MODULES_COMMON_CLK_MEDIATEK
+	help
+	  This driver supports MediaTek MT6785 clocks.
+
 config COMMON_CLK_PG_LEGACY_V1
     tristate "Clock PG driver for legacy"
     depends on ARM64 || ARM || COMPILE_TEST

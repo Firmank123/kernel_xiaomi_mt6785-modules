@@ -18,6 +18,11 @@ clk-chk-mt6781-$(CONFIG_COMMON_CLK_MT6781) += clkchk-mt6781.o
 obj-$(CONFIG_COMMON_CLK_MT6781) += clk-mt6781-pg.o
 endif
 
+ifneq ($(wildcard $(srctree)/$(src)/clk-mt6785.c),)
+obj-$(CONFIG_COMMON_CLK_MT6785) += clk-mt6785.o
+obj-$(CONFIG_COMMON_CLK_MT6785) += clk-mt6785-pg.o
+endif
+
 ifneq ($(wildcard $(srctree)/$(src)/clk-mt6853.c),)
 obj-$(CONFIG_COMMON_CLK_MT6853) += clk-mt6853.o
 obj-$(CONFIG_COMMON_CLK_MT6853_APU0) += clk-mt6853-apu0.o

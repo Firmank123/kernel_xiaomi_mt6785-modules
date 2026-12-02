@@ -289,23 +289,42 @@
 			      <0 0x11e70000 0 0x1000>,
 			      <0 0x11ea0000 0 0x1000>,
 			      <0 0x11f20000 0 0x1000>,
-			      <0 0x11f30000 0 0x1000>,
-			      <0 0x1000b000 0 0x1000>;
+			      <0 0x11f30000 0 0x1000>;
 			reg-names = "base", "rm", "br", "bl",
-				    "lb", "rt", "lt", "tl", "eint";
-			interrupts = <GIC_SPI 204 IRQ_TYPE_LEVEL_HIGH>;
+				    "lb", "rt", "lt", "tl";
 			gpio-controller;
 			#gpio-cells = <2>;
 			gpio-ranges = <&pio 0 0 203>;
 			interrupt-controller;
 			#interrupt-cells = <2>;
+			interrupt-parent = <&gic>;
+			mediatek,eint = <&eint>;
+		};
+
+		eint: apirq@1000b000 {
+			compatible = "mediatek,mt6785-eint";
+			reg = <0 0x1000b000 0 0x1000>;
+			interrupts = <GIC_SPI 204 IRQ_TYPE_LEVEL_HIGH>;
+			reg-name = "eint";
+			mediatek,total-pin-number = <195>;
+			mediatek,instance-num = <1>;
 		};
 
 		scpsys: power-controller@10006000 {
 			compatible = "mediatek,mt6785-scpsys", "syscon";
 			reg = <0 0x10006000 0 0x1000>;
 			#power-domain-cells = <1>;
+			clocks = <&topckgen TOP_MUX_MM>,
+				 <&topckgen TOP_MUX_MFG>,
+				 <&infracfg_ao INFRACFG_AO_AUDIO_26M_BCLK_CK>,
+				 <&topckgen TOP_MUX_CAM>,
+				 <&topckgen TOP_MUX_IMG>,
+				 <&topckgen TOP_MUX_VDEC>,
+				 <&topckgen TOP_MUX_VENC>;
+			clock-names = "disp", "mfg", "audio",
+				      "cam", "isp", "vdec", "venc";
 			infracfg = <&infracfg_ao>;
+			smi_comm = <&smi_common>;
 		};
 
 		toprgu: watchdog@10007000 {
@@ -768,7 +787,7 @@
 		};
 
 		smi_common: smi@14019000 {
-			compatible = "mediatek,mt6785-smi-common";
+			compatible = "mediatek,mt6785-smi-common", "syscon";
 			reg = <0 0x14019000 0 0x1000>;
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
 			status = "disabled";
