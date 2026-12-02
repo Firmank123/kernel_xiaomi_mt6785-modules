@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * Copyright (c) 2026 Xiaomi Redmi Note 10S / POCO M5s (rosemary) Linux 6.6 Port
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+
+&chosen {
+	atag,videolfb-fb_base_l = <0x7bd20000>;
+	atag,videolfb-fb_base_h = <0x0>;
+	atag,videolfb-islcmfound = <1>;
+	atag,videolfb-islcm_inited = <1>;
+	atag,videolfb-fps = <6000>;
+	atag,videolfb-vramSize = <0x022e0000>;
+	atag,videolfb-lcmname = "dsi_panel_k7_38_0c_0a_fhdp_video";
+};
+
+&ufshci {
+	status = "okay";
+	vcc-supply = <&mt6359p_vemc_reg>;
+	va09-supply = <&mt6359p_va09_reg>;
+	vccq2-supply = <&mt6359p_vufs_reg>;
+};
+
+&ufsphy {
+	status = "okay";
+};
+
+&ssusb {
+	status = "okay";
+	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	mediatek,force-vbus = <1>;
+};
+
+&u3phy {
+	status = "okay";
+};
+
+&i2c5 {
+	status = "okay";
+	clock-frequency = <3400000>;
+};
+
+&subpmic_mtk {
+	status = "okay";
+	interrupt-parent = <&pio>;
+	interrupts = <16 IRQ_TYPE_LEVEL_LOW>;
+};
+
+&dsi0 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	panel@0 {
+		compatible = "xiaomi,rosemary-s6e8fc0";
+		reg = <0>;
+		reset-gpios = <&pio 44 GPIO_ACTIVE_LOW>;
+		status = "disabled";
+	};
+};
