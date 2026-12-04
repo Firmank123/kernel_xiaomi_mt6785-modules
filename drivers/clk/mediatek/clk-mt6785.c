@@ -1254,15 +1254,15 @@ static const struct mtk_mux top_muxes[] = {
 		0, 2, 7,
 		0x004, 0, CLK_IS_CRITICAL),
 
-	MUX_GATE_CLR_SET_UPD(TOP_MUX_MM, "mm_sel", mm_parents,
+	MUX_GATE_CLR_SET_UPD_FLAGS(TOP_MUX_MM, "mm_sel", mm_parents,
 		CK_CFG_0, CK_CFG_0_SET, CK_CFG_0_CLR,
 		8, 3, 15,
-		0x004, 1),
+		0x004, 1, CLK_IS_CRITICAL),
 
-	MUX_GATE_CLR_SET_UPD(TOP_MUX_SCP, "scp_sel", scp_parents,
+	MUX_GATE_CLR_SET_UPD_FLAGS(TOP_MUX_SCP, "scp_sel", scp_parents,
 		CK_CFG_0, CK_CFG_0_SET, CK_CFG_0_CLR,
 		16, 3, 23,
-		0x004, 2),
+		0x004, 2, CLK_IS_CRITICAL),
 
 	/* CLK_CFG_1 */
 	MUX_GATE_CLR_SET_UPD(TOP_MUX_IMG, "img_sel", img_parents,
@@ -1324,10 +1324,10 @@ static const struct mtk_mux top_muxes[] = {
 		0x004, 19),
 
 	/* CLK_CFG_5 */
-	MUX_GATE_CLR_SET_UPD(TOP_MUX_UART, "uart_sel", uart_parents,
+	MUX_GATE_CLR_SET_UPD_FLAGS(TOP_MUX_UART, "uart_sel", uart_parents,
 		CK_CFG_5, CK_CFG_5_SET, CK_CFG_5_CLR,
 		0, 1, 7,
-		0x004, 20),
+		0x004, 20, CLK_IS_CRITICAL),
 
 	MUX_GATE_CLR_SET_UPD(TOP_MUX_SPI, "spi_sel", spi_parents,
 		CK_CFG_5, CK_CFG_5_SET, CK_CFG_5_CLR,
@@ -1364,22 +1364,22 @@ static const struct mtk_mux top_muxes[] = {
 		16, 2, 23,
 		0x004, 26),
 
-	MUX_GATE_CLR_SET_UPD(TOP_MUX_FPWRAP_ULPOSC, "fpwrap_ulposc_sel",
+	MUX_GATE_CLR_SET_UPD_FLAGS(TOP_MUX_FPWRAP_ULPOSC, "fpwrap_ulposc_sel",
 		fpwrap_ulposc_parents,
 		CK_CFG_6, CK_CFG_6_SET, CK_CFG_6_CLR,
 		24, 3, 31,
-		0x004, 27),
+		0x004, 27, CLK_IS_CRITICAL),
 
 	/* CLK_CFG_7 */
-	MUX_GATE_CLR_SET_UPD(TOP_MUX_ATB, "atb_sel", atb_parents,
+	MUX_GATE_CLR_SET_UPD_FLAGS(TOP_MUX_ATB, "atb_sel", atb_parents,
 		CK_CFG_7, CK_CFG_7_SET, CK_CFG_7_CLR,
 		0, 2, 7,
-		0x004, 28),
+		0x004, 28, CLK_IS_CRITICAL),
 
-	MUX_GATE_CLR_SET_UPD(TOP_MUX_SSPM, "sspm_sel", sspm_parents,
+	MUX_GATE_CLR_SET_UPD_FLAGS(TOP_MUX_SSPM, "sspm_sel", sspm_parents,
 		CK_CFG_7, CK_CFG_7_SET, CK_CFG_7_CLR,
 		8, 3, 15,
-		0x004, 29),
+		0x004, 29, CLK_IS_CRITICAL),
 
 	MUX_GATE_CLR_SET_UPD(TOP_MUX_DPI0, "dpi0_sel", dpi0_parents,
 		CK_CFG_7, CK_CFG_7_SET, CK_CFG_7_CLR,
@@ -1403,10 +1403,10 @@ static const struct mtk_mux top_muxes[] = {
 		16, 2, 23,
 		0x008, 3),
 
-	MUX_GATE_CLR_SET_UPD(TOP_MUX_SPM, "spm_sel", spm_parents,
+	MUX_GATE_CLR_SET_UPD_FLAGS(TOP_MUX_SPM, "spm_sel", spm_parents,
 		CK_CFG_8, CK_CFG_8_SET, CK_CFG_8_CLR,
 		24, 2, 31,
-		0x008, 4),
+		0x008, 4, CLK_IS_CRITICAL),
 
 	/* CLK_CFG_9 */
 	MUX_GATE_CLR_SET_UPD(TOP_MUX_I2C, "i2c_sel", i2c_parents,
@@ -1430,10 +1430,10 @@ static const struct mtk_mux top_muxes[] = {
 		0x008, 8),
 
 	/* CLK_CFG_10 */
-	MUX_GATE_CLR_SET_UPD(TOP_MUX_DXCC, "dxcc_sel", dxcc_parents,
+	MUX_GATE_CLR_SET_UPD_FLAGS(TOP_MUX_DXCC, "dxcc_sel", dxcc_parents,
 		CK_CFG_10, CK_CFG_10_SET, CK_CFG_10_CLR,
 		0, 2, 7,
-		0x008, 9),
+		0x008, 9, CLK_IS_CRITICAL),
 
 	MUX_GATE_CLR_SET_UPD(TOP_MUX_AUD_ENG1, "aud_eng1_sel",
 		aud_eng1_parents,
@@ -2093,12 +2093,12 @@ static const struct mtk_gate infra_clks[] = {
 		"axi_sel", 2, CLK_IS_CRITICAL),
 	GATE_INFRA0_FLAGS(INFRACFG_AO_PMIC_CG_CONN, "infra_pmic_conn",
 		"axi_sel", 3, CLK_IS_CRITICAL),
-	GATE_INFRA0(INFRACFG_AO_SCPSYS_CG, "infra_scp",
-		"axi_sel", 4),
-	GATE_INFRA0(INFRACFG_AO_SEJ_CG, "infra_sej",
-		"f_f26m_ck", 5),
-	GATE_INFRA0(INFRACFG_AO_APXGPT_CG, "infra_apxgpt",
-		"axi_sel", 6),
+	GATE_INFRA0_FLAGS(INFRACFG_AO_SCPSYS_CG, "infra_scp",
+		"axi_sel", 4, CLK_IS_CRITICAL),
+	GATE_INFRA0_FLAGS(INFRACFG_AO_SEJ_CG, "infra_sej",
+		"f_f26m_ck", 5, CLK_IS_CRITICAL),
+	GATE_INFRA0_FLAGS(INFRACFG_AO_APXGPT_CG, "infra_apxgpt",
+		"axi_sel", 6, CLK_IS_CRITICAL),
 	GATE_INFRA0(INFRACFG_AO_ICUSB_CG, "infra_icusb",
 		"axi_sel", 8),
 	GATE_INFRA0(INFRACFG_AO_GCE_CG, "infra_gce",
@@ -2152,8 +2152,8 @@ static const struct mtk_gate infra_clks[] = {
 		"msdc50_0_sel", 6),
 	GATE_INFRA1_FLAGS(INFRACFG_AO_DVFSRC_CG, "infra_dvfsrc",
 		"f_f26m_ck", 7, CLK_IS_CRITICAL),
-	GATE_INFRA1(INFRACFG_AO_GCPU_CG, "infra_gcpu",
-		"axi_sel", 8),
+	GATE_INFRA1_FLAGS(INFRACFG_AO_GCPU_CG, "infra_gcpu",
+		"axi_sel", 8, CLK_IS_CRITICAL),
 	GATE_INFRA1(INFRACFG_AO_TRNG_CG, "infra_trng",
 		"axi_sel", 9),
 	GATE_INFRA1(INFRACFG_AO_AUXADC_CG, "infra_auxadc",
@@ -2164,22 +2164,22 @@ static const struct mtk_gate infra_clks[] = {
 		"axi_sel", 12),
 	GATE_INFRA1(INFRACFG_AO_CCIF1_MD_CG, "infra_ccif1_md",
 		"axi_sel", 13),
-	GATE_INFRA1(INFRACFG_AO_AUXADC_MD_CG, "infra_auxadc_md",
-		"f_f26m_ck", 14),
+	GATE_INFRA1_FLAGS(INFRACFG_AO_AUXADC_MD_CG, "infra_auxadc_md",
+		"f_f26m_ck", 14, CLK_IS_CRITICAL),
 	GATE_INFRA1(INFRACFG_AO_MSDC1_SCK_CG, "infra_msdc1_sck",
 		"msdc30_1_sel", 16),
 	GATE_INFRA1(INFRACFG_AO_MSDC2_SCK_CG, "infra_msdc2_sck",
 		"msdc30_2_sel", 17),
 	GATE_INFRA1(INFRACFG_AO_AP_DMA_CG, "infra_apdma",
 		"axi_sel", 18),
-	GATE_INFRA1(INFRACFG_AO_XIU_CG, "infra_xiu",
-		"axi_sel", 19),
-	GATE_INFRA1(INFRACFG_AO_DEVICE_APC_CG, "infra_device_apc",
-		"axi_sel", 20),
+	GATE_INFRA1_FLAGS(INFRACFG_AO_XIU_CG, "infra_xiu",
+		"axi_sel", 19, CLK_IS_CRITICAL),
+	GATE_INFRA1_FLAGS(INFRACFG_AO_DEVICE_APC_CG, "infra_device_apc",
+		"axi_sel", 20, CLK_IS_CRITICAL),
 	GATE_INFRA1(INFRACFG_AO_CCIF_AP_CG, "infra_ccif_ap",
 		"axi_sel", 23),
-	GATE_INFRA1(INFRACFG_AO_DEBUGSYS_CG, "infra_debugsys",
-		"axi_sel", 24),
+	GATE_INFRA1_FLAGS(INFRACFG_AO_DEBUGSYS_CG, "infra_debugsys",
+		"axi_sel", 24, CLK_IS_CRITICAL),
 	GATE_INFRA1(INFRACFG_AO_AUDIO_CG, "infra_audio",
 		"axi_sel", 25),
 	GATE_INFRA1(INFRACFG_AO_CCIF_MD_CG, "infra_ccif_md",
@@ -2188,8 +2188,8 @@ static const struct mtk_gate infra_clks[] = {
 		"dxcc_sel", 27, CLK_IS_CRITICAL),
 	GATE_INFRA1_FLAGS(INFRACFG_AO_DXCC_AO_CG, "infra_dxcc_ao",
 		"dxcc_sel", 28, CLK_IS_CRITICAL),
-	GATE_INFRA1(INFRACFG_AO_DEVMPU_BCLK_CG, "infra_devmpu_bclk",
-		"axi_sel", 30),
+	GATE_INFRA1_FLAGS(INFRACFG_AO_DEVMPU_BCLK_CG, "infra_devmpu_bclk",
+		"axi_sel", 30, CLK_IS_CRITICAL),
 	GATE_INFRA1_FLAGS(INFRACFG_AO_DRAMC_F26M_CG, "infra_dramc_f26m",
 		"f_f26m_ck", 31, CLK_IS_CRITICAL),
 	/* INFRA2 */
@@ -2362,6 +2362,16 @@ static const struct mtk_gate_regs apmixed_cg_regs = {
 		.ops = &mtk_clk_gate_ops_inv,		\
 	}
 
+#define GATE_APMIXED_FLAGS(_id, _name, _parent, _shift, _flags) { \
+		.id = _id,				\
+		.name = _name,				\
+		.parent_name = _parent,			\
+		.regs = &apmixed_cg_regs,		\
+		.shift = _shift,			\
+		.ops = &mtk_clk_gate_ops_inv,		\
+		.flags = _flags,			\
+	}
+
 #define GATE_APMIXED_DUMMY(_id, _name, _parent, _shift) {	\
 		.id = _id,				\
 		.name = _name,				\
@@ -2396,26 +2406,26 @@ static const struct mtk_gate apmixed_clks[] = {
 	GATE_APMIXED_DUMMY(APMIXED_MIPID1_26M, "apmixed_mipid126m", "f_f26m_ck",
 		17),
 #else
-	GATE_APMIXED(APMIXED_SSUSB26M, "apmixed_ssusb26m", "f_f26m_ck",
-		4),
-	GATE_APMIXED(APMIXED_APPLL26M, "apmixed_appll26m", "f_f26m_ck",
-		5),
+	GATE_APMIXED_FLAGS(APMIXED_SSUSB26M, "apmixed_ssusb26m", "f_f26m_ck",
+		4, CLK_IS_CRITICAL),
+	GATE_APMIXED_FLAGS(APMIXED_APPLL26M, "apmixed_appll26m", "f_f26m_ck",
+		5, CLK_IS_CRITICAL),
 	GATE_APMIXED(APMIXED_MIPIC0_26M, "apmixed_mipic026m", "f_f26m_ck",
 		6),
-	GATE_APMIXED(APMIXED_MDPLLGP26M, "apmixed_mdpll26m", "f_f26m_ck",
-		7),
-	GATE_APMIXED(APMIXED_MMSYS_F26M, "apmixed_mmsys26m", "f_f26m_ck",
-		8),
-	GATE_APMIXED(APMIXED_UFS26M, "apmixed_ufs26m", "f_f26m_ck",
-		9),
+	GATE_APMIXED_FLAGS(APMIXED_MDPLLGP26M, "apmixed_mdpll26m", "f_f26m_ck",
+		7, CLK_IS_CRITICAL),
+	GATE_APMIXED_FLAGS(APMIXED_MMSYS_F26M, "apmixed_mmsys26m", "f_f26m_ck",
+		8, CLK_IS_CRITICAL),
+	GATE_APMIXED_FLAGS(APMIXED_UFS26M, "apmixed_ufs26m", "f_f26m_ck",
+		9, CLK_IS_CRITICAL),
 	GATE_APMIXED(APMIXED_MIPIC1_26M, "apmixed_mipic126m", "f_f26m_ck",
 		11),
-	GATE_APMIXED(APMIXED_MEMPLL26M, "apmixed_mempll26m", "f_f26m_ck",
-		13),
-	GATE_APMIXED(APMIXED_CLKSQ_LVPLL_26M, "apmixed_lvpll26m", "f_f26m_ck",
-		14),
-	GATE_APMIXED(APMIXED_MIPID0_26M, "apmixed_mipid026m", "f_f26m_ck",
-		16),
+	GATE_APMIXED_FLAGS(APMIXED_MEMPLL26M, "apmixed_mempll26m", "f_f26m_ck",
+		13, CLK_IS_CRITICAL),
+	GATE_APMIXED_FLAGS(APMIXED_CLKSQ_LVPLL_26M, "apmixed_lvpll26m",
+		"f_f26m_ck", 14, CLK_IS_CRITICAL),
+	GATE_APMIXED_FLAGS(APMIXED_MIPID0_26M, "apmixed_mipid026m", "f_f26m_ck",
+		16, CLK_IS_CRITICAL),
 	GATE_APMIXED(APMIXED_MIPID1_26M, "apmixed_mipid126m", "f_f26m_ck",
 		17),
 #endif
