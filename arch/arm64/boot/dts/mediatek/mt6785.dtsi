@@ -345,6 +345,7 @@
 
 	utos: utos {
 		compatible = "microtrust,utos";
+		microtrust,real-drv = <1>;
 		interrupts = <GIC_SPI 91 IRQ_TYPE_EDGE_RISING>,
 			     <GIC_SPI 92 IRQ_TYPE_EDGE_RISING>;
 	};
@@ -994,3 +995,5 @@
 		};
 	};
 };
+
+#include "trusty.dtsi"
