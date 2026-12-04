@@ -449,6 +449,23 @@
 			#interrupt-cells = <2>;
 			interrupt-parent = <&gic>;
 			mediatek,eint = <&eint>;
+
+			i2c5_pins: i2c5-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO28__FUNC_SCL5>,
+						 <PINMUX_GPIO29__FUNC_SDA5>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			mt6360_irq_pins: mt6360-irq-pins {
+				pins-irq {
+					pinmux = <PINMUX_GPIO16__FUNC_GPIO16>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
 		};
 
 		eint: apirq@1000b000 {
@@ -679,8 +696,10 @@
 				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
 				 <&infracfg_ao INFRACFG_AO_I2C5_CG>;
 			clock-names = "main", "dma", "arb";
-			clock-div = <5>;
+			clock-div = <1>;
 			clock-frequency = <3400000>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c5_pins>;
 			scl-gpio-id = <28>;
 			sda-gpio-id = <29>;
 			mediatek,use-push-pull;
@@ -691,6 +710,8 @@
 			subpmic_mtk: mt6360@34 {
 				compatible = "mediatek,mt6360";
 				reg = <0x34>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&mt6360_irq_pins>;
 				interrupt-controller;
 				#interrupt-cells = <2>;
 				interrupt-parent = <&pio>;
