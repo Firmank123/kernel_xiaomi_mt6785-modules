@@ -721,48 +721,52 @@ static int ree_service_threads(uint32_t cmd, uint32_t ree_cpu)
 }
 
 #if IS_ENABLED(CONFIG_TEE)
-/* teec weak functions are used when teec function are unavailable. */
-__weak u32 teec_initialize_context(const char *name, struct teec_context *context)
+/* TEEC weak functions are used when TEEC functions are unavailable. */
+__weak TEEC_Result TEEC_InitializeContext(const char *name,
+					  struct TEEC_Context *context)
 {
 	(void)name;
 	(void)context;
 	return 0;
 }
 
-__weak void teec_finalize_context(struct teec_context *context)
+__weak void TEEC_FinalizeContext(struct TEEC_Context *context)
 {
 	(void)context;
 }
 
-__weak u32 teec_open_session(struct teec_context *context,
-			     struct teec_session *session,
-			     const struct teec_uuid *destination,
-			     u32 connection_method, const void *connection_data,
-			     struct teec_operation *operation,
-			     u32 *return_origin)
+__weak TEEC_Result TEEC_OpenSession(struct TEEC_Context *context,
+				    struct TEEC_Session *session,
+				    const struct TEEC_UUID *destination,
+				    uint32_t connectionMethod,
+				    const void *connectionData,
+				    struct TEEC_Operation *operation,
+				    uint32_t *returnOrigin)
 {
 	(void)context;
 	(void)session;
 	(void)destination;
-	(void)connection_data;
+	(void)connectionMethod;
+	(void)connectionData;
 	(void)operation;
-	(void)return_origin;
+	(void)returnOrigin;
 	return 0;
 }
 
-__weak void teec_close_session(struct teec_session *session)
+__weak void TEEC_CloseSession(struct TEEC_Session *session)
 {
 	(void)session;
 }
 
-__weak u32 teec_invoke_command(struct teec_session *session,
-			       u32 command_id,
-			       struct teec_operation *operation,
-			       u32 *return_origin)
+__weak TEEC_Result TEEC_InvokeCommand(struct TEEC_Session *session,
+				      uint32_t commandID,
+				      struct TEEC_Operation *operation,
+				      uint32_t *returnOrigin)
 {
 	(void)session;
+	(void)commandID;
 	(void)operation;
-	(void)return_origin;
+	(void)returnOrigin;
 	return 0;
 }
 #endif
