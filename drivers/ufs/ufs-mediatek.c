@@ -400,6 +400,16 @@ static int ufs_mtk_setup_ref_clk(struct ufs_hba *hba, bool on)
 
 	ufs_mtk_ref_clk_notify(on, PRE_CHANGE, res);
 
+	if (host->refclk_ctrl == REF_CLK_SW_MODE)
+		goto out;
+
+	if (host->refclk_ctrl == REF_CLK_HALF_HW_MODE) {
+		if (!on)
+			ufshcd_delay_us(host->ref_clk_gating_wait_us, 10);
+		ufshcd_writel(hba, REFCLK_RELEASE, REG_UFS_REFCLK_CTRL);
+		goto out;
+	}
+
 	if (on) {
 		ufshcd_writel(hba, REFCLK_REQUEST, REG_UFS_REFCLK_CTRL);
 	} else {
@@ -797,6 +807,9 @@ static void ufs_mtk_init_host_caps(struct ufs_hba *hba)
 
 	if (of_property_read_bool(np, "mediatek,ufs-clkscale-only-by-user"))
 		host->caps |= UFS_MTK_CAP_CLK_SCALE_ONLY_BY_USER;
+
+	if (of_property_read_u32(np, "mediatek,refclk_ctrl", &host->refclk_ctrl))
+		host->refclk_ctrl = REF_CLK_HW_MODE;
 
 #if IS_ENABLED(CONFIG_MTK_UFS_DEBUG_BUILD)
 	if (of_property_read_bool(np, "mediatek,ufs-mphy-debug"))
