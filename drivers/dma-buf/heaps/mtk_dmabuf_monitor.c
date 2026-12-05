@@ -1024,7 +1024,11 @@ int dmabuf_trace_mark_write(char *fmt, ...)
 	vaf.fmt = fmt;
 	vaf.va = &args;
 #ifdef CONFIG_ARM64
+#ifndef MODULE
+	trace_dmabuf_tracing_mark_write(&vaf);
+#else
 	trace_tracing_mark_write(&vaf);
+#endif
 #elif CONFIG_ARM
 	trace_tracing_mark_write_dma32(&vaf);
 #endif
