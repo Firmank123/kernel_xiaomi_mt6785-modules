@@ -9306,6 +9306,8 @@ static void mtk_drm_kms_lateinit(struct kthread_work *work)
 
 	if (is_bdg_supported())
 		bdg_first_init();
+
+	drm_fbdev_generic_setup(drm, 32);
 }
 
 static int mtk_drm_kms_init(struct drm_device *drm)
@@ -10392,7 +10394,6 @@ static int mtk_drm_bind(struct device *dev)
 		goto err_deinit;
 
 	mtk_layering_rule_init(drm);
-	drm_fbdev_generic_setup(drm, 32);
 #ifdef DRM_OVL_SELF_PATTERN
 	mtk_drm_disp_test_init(drm);
 	mtk_drm_disp_test_show(test_crtc, 1);
@@ -12340,8 +12341,12 @@ static void __exit mtk_drm_exit(void)
 	for (i = ARRAY_SIZE(mtk_drm_drivers) - 1; i >= 0; i--)
 		platform_driver_unregister(mtk_drm_drivers[i]);
 }
+#ifdef MODULE
 module_init(mtk_drm_init);
 module_exit(mtk_drm_exit);
+#else
+late_initcall(mtk_drm_init);
+#endif
 
 #if (IS_ENABLED(CONFIG_DRM_MEDIATEK_EDPTX_AUTO_SUPPORT) && IS_ENABLED(CONFIG_DRM_MEDIATEK_AUTO))
 MODULE_SOFTDEP("pre: mtk-drm-edp panel-serdes-max96789");
