@@ -843,6 +843,7 @@ CONFIG_REG:
 		case MMSYS_MT6877:
 		case MMSYS_MT6833:
 		case MMSYS_MT6781:
+		case MMSYS_MT6785:
 			break;
 		default:
 			//N4/5 must add this constraint, N6 is option, so we use the same
@@ -1108,6 +1109,7 @@ CONFIG_REG:
 		case MMSYS_MT6877:
 		case MMSYS_MT6833:
 		case MMSYS_MT6781:
+		case MMSYS_MT6785:
 			break;
 		default:
 			//N4/5/6/7/8/9/10/11 must add this constraint, N6 is option, so we use the same
