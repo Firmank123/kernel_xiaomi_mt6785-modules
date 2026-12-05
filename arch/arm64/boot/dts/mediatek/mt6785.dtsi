@@ -994,7 +994,7 @@
 				      "clk_sub_parent",
 				      "subsys_mfg_cg";
 			_vgpu-supply = <&mt6359p_vgpu11_reg>;
-			_vsram_gpu-supply = <&mt6359p_vsram_others_reg>;
+			_vsram_gpu-supply = <&mt6359p_vpu_reg>;
 			status = "okay";
 		};
 
