@@ -559,7 +559,7 @@ static const struct mfd_cell mt6359p_devs[] = {
 		.name = "mt6359vcore",
 		.of_compatible = "mediatek,mt6359vcore"
 	}, {
-		.name = "mt6359vproc ",
+		.name = "mt6359vproc",
 		.of_compatible = "mediatek,mt6359vproc"
 	}, {
 		.name = "mt6359vgpu",
