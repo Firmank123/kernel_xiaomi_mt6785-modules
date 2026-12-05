@@ -27,6 +27,9 @@
 &keypad {
 	pinctrl-names = "default";
 	pinctrl-0 = <&kpd_pins_default>;
+	mediatek,key-debounce-ms = <1024>;
+	mediatek,hw-map-num = <72>;
+	mediatek,hw-init-map = <114 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0>;
 	mediatek,kpd-key-debounce = <1024>;
 	mediatek,kpd-sw-pwrkey = <116>;
 	mediatek,kpd-hw-pwrkey = <8>;
@@ -42,6 +45,7 @@
 	mediatek,kpd-hw-dl-key2 = <8>;
 	mediatek,kpd-hw-recovery-key = <17>;
 	mediatek,kpd-hw-factory-key = <0>;
+	status = "okay";
 };
 
 &odm {

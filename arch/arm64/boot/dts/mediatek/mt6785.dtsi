@@ -410,6 +410,18 @@
 		clock-frequency = <32000>;
 	};
 
+	tboard_thermistor1: thermal-sensor1 {
+		compatible = "mediatek,mtboard-thermistor1";
+		io-channels = <&auxadc 0>;
+		io-channel-names = "thermistor-ch0";
+	};
+
+	tboard_thermistor2: thermal-sensor2 {
+		compatible = "mediatek,mtboard-thermistor2";
+		io-channels = <&auxadc 1>;
+		io-channel-names = "thermistor-ch1";
+	};
+
 	soc {
 		compatible = "simple-bus";
 		#address-cells = <2>;
@@ -583,6 +595,17 @@
 
 				mt6359p_keys: keys {
 					compatible = "mediatek,mt6359p-keys";
+					mediatek,long-press-mode = <1>;
+					power-off-time-sec = <0>;
+
+					power {
+						linux,keycodes = <116>;
+						wakeup-source;
+					};
+
+					home {
+						linux,keycodes = <115>;
+					};
 				};
 
 				mt6359p_rtc: rtc {
@@ -718,6 +741,22 @@
 			status = "okay";
 		};
 
+		auxadc: auxadc@11001000 {
+			compatible = "mediatek,mt6785-auxadc",
+				     "mediatek,mt6765-auxadc";
+			reg = <0 0x11001000 0 0x1000>;
+			interrupts = <GIC_SPI 64 IRQ_TYPE_EDGE_FALLING>;
+			clocks = <&infracfg_ao INFRACFG_AO_AUXADC_CG>;
+			clock-names = "main";
+			#io-channel-cells = <1>;
+			mediatek,cali-en-bit = <20>;
+			mediatek,cali-ge-bit = <10>;
+			mediatek,cali-oe-bit = <0>;
+			mediatek,cali-efuse-reg-offset = <0x1a8>;
+			nvmem = <&efuse>;
+			nvmem-names = "mtk_efuse";
+		};
+
 		apuart0: serial@11002000 {
 			compatible = "mediatek,mt6577-uart";
 			reg = <0 0x11002000 0 0x1000>;
@@ -748,6 +787,17 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "disabled";
+		};
+
+		lvts: lvts@1100b000 {
+			compatible = "mediatek,mt6785-lvts";
+			reg = <0 0x1100b000 0 0x1000>;
+			interrupts = <GIC_SPI 100 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_THERM_CG>;
+			clock-names = "lvts_clk";
+			nvmem-cells = <&lvts_e_data1>, <&lvts_e_data2>,
+				      <&lvts_e_data3>;
+			nvmem-cell-names = "e_data1", "e_data2", "e_data3";
 		};
 
 		i2c5: i2c@11016000 {
@@ -900,6 +950,29 @@
 			mediatek,refclk_ctrl = <1>;
 			bootmode = <&chosen>;
 			status = "okay";
+		};
+
+		efuse: efuse@11c10000 {
+			compatible = "mediatek,devinfo";
+			reg = <0 0x11c10000 0 0x10000>;
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			efuse_segment: segment@78 {
+				reg = <0x78 0x4>;
+			};
+
+			lvts_e_data1: data1@1c0 {
+				reg = <0x1c0 0x4>;
+			};
+
+			lvts_e_data2: data2@1d8 {
+				reg = <0x1d8 0x8>;
+			};
+
+			lvts_e_data3: data3@280 {
+				reg = <0x280 0x34>;
+			};
 		};
 
 		u3phy: usb-phy@11e40000 {
