@@ -38,6 +38,8 @@ else ifeq ($(MTK_PLATFORM),mt6765)
 subdir-ccflags-y += -DCONFIG_GPU_MT6765
 else ifeq ($(MTK_PLATFORM),mt6781)
 subdir-ccflags-y += -DCONFIG_GPU_MT6781
+else ifeq ($(MTK_PLATFORM),mt6785)
+subdir-ccflags-y += -DCONFIG_GPU_MT6785
 else ifeq ($(MTK_PLATFORM),mt6853)
 subdir-ccflags-y += -DCONFIG_GPU_MT6853
 else ifeq ($(MTK_PLATFORM),mt6833)

@@ -65,6 +65,11 @@ mtk_gpufreq_mt6781-y := \
 	gpuppm_legacy.o \
 	gpufreq_mt6781.o
 
+mtk_gpufreq_mt6785-y := \
+	gpufreq_history_mt6785.o \
+	gpuppm_legacy.o \
+	gpufreq_mt6785.o
+
 mtk_gpufreq_mt6765-y := \
 	gpufreq_history_mt6765.o \
 	gpuppm_legacy.o \
@@ -120,6 +125,12 @@ endif
 ifneq ($(wildcard $(srctree)/$(src)/gpufreq_mt6781.c),)
 ifneq ($(wildcard $(srctree)/$(src)/gpufreq_history_mt6781.c),)
 obj-$(CONFIG_MTK_GPU_MT6781_SUPPORT) += mtk_gpufreq_mt6781.o
+endif
+endif
+
+ifneq ($(wildcard $(srctree)/$(src)/gpufreq_mt6785.c),)
+ifneq ($(wildcard $(srctree)/$(src)/gpufreq_history_mt6785.c),)
+obj-$(CONFIG_MTK_GPU_MT6785_SUPPORT) += mtk_gpufreq_mt6785.o
 endif
 endif
 
