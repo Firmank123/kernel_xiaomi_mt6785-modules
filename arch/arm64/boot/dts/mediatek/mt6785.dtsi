@@ -325,6 +325,41 @@
 		compatible = "mediatek,mtkfb";
 	};
 
+	panel_vddi_1v8: regulator-panel-vddi {
+		compatible = "regulator-fixed";
+		regulator-name = "panel_vddi_1v8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&pio 14 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+	};
+
+	panel_avdd_3v0: regulator-panel-avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "panel_avdd_3v0";
+		regulator-min-microvolt = <3000000>;
+		regulator-max-microvolt = <3000000>;
+		gpio = <&pio 127 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		vin-supply = <&panel_vddi_1v8>;
+	};
+
+	mtk_leds: mtk-leds {
+		compatible = "mediatek,disp-leds";
+		status = "okay";
+
+		backlight {
+			led-mode = <4>;
+			label = "lcd-backlight";
+			max-brightness = <2047>;
+			max-hw-brightness = <2047>;
+			min-hw-brightness = <1>;
+			default-state = "on";
+		};
+	};
+
 	lk_charger: lk_charger {
 		compatible = "mediatek,lk_charger";
 		enable_anime;
@@ -646,20 +681,34 @@
 
 		iommu: iommu@10220000 {
 			compatible = "mediatek,mt6785-m4u";
-			reg = <0 0x10220000 0 0x1000>;
-			interrupts = <GIC_SPI 234 IRQ_TYPE_LEVEL_LOW>;
+			reg = <0 0x10220000 0 0x4000>;
+			interrupts = <GIC_SPI 187 IRQ_TYPE_LEVEL_LOW>;
+			iommu_id = <0>;
+			iommu_type = "mm";
+			mediatek,larbs = <&smi_larb0 &smi_larb1>;
 			#iommu-cells = <1>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		gce: mailbox@10228000 {
 			compatible = "mediatek,mt6785-gce";
 			reg = <0 0x10228000 0 0x4000>;
-			interrupts = <GIC_SPI 245 IRQ_TYPE_LEVEL_LOW>;
+			interrupts = <GIC_SPI 185 IRQ_TYPE_LEVEL_LOW>;
 			#mbox-cells = <3>;
-			clocks = <&infracfg_ao INFRACFG_AO_GCE_CG>;
-			clock-names = "gce";
-			status = "disabled";
+			#gce-event-cells = <1>;
+			#gce-subsys-cells = <2>;
+			cpr-not-support-cookie;
+			default-tokens = /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_0>,
+					 /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_1>,
+					 /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_2>,
+					 /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_3>,
+					 /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_4>,
+					 /bits/ 16 <CMDQ_SYNC_RESOURCE_WROT0>,
+					 /bits/ 16 <CMDQ_SYNC_RESOURCE_WROT1>;
+			clocks = <&infracfg_ao INFRACFG_AO_GCE_CG>,
+				 <&infracfg_ao INFRACFG_AO_GCE_26M_CG>;
+			clock-names = "gce", "gce-timer";
+			status = "okay";
 		};
 
 		apuart0: serial@11002000 {
@@ -874,8 +923,11 @@
 			compatible = "mediatek,mt6785-mipi-tx",
 				     "mediatek,mipi-tx";
 			reg = <0 0x11e50000 0 0x1000>;
+			clocks = <&clk26m>;
+			#clock-cells = <0>;
 			#phy-cells = <0>;
-			status = "disabled";
+			clock-output-names = "mipi_tx0_pll";
+			status = "okay";
 		};
 
 		ufsphy: ufs-phy@11fa0000 {
@@ -914,43 +966,222 @@
 			status = "disabled";
 		};
 
-		mmsys_config: mmsys@14000000 {
-			compatible = "mediatek,mt6785-mmsys", "syscon";
+		mmsys_config: syscon@14000000 {
+			compatible = "mediatek,mt6785-mmsys_config", "syscon";
 			reg = <0 0x14000000 0 0x1000>;
 			#clock-cells = <1>;
-			status = "disabled";
+		};
+
+		dispsys_config: dispsys_config@14000000 {
+			compatible = "mediatek,dispsys_config",
+				     "syscon",
+				     "mediatek,mt6785-mmsys";
+			reg = <0 0x14000000 0 0x1000>;
+			iommus = <&iommu M4U_PORT_DISP_OVL0_2L>;
+			mediatek,larb = <&smi_larb1>;
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
+			clocks = <&mmsys_config MMSYS_26M>,
+				 <&mmsys_config MMSYS_SMI_COMMON>,
+				 <&mmsys_config MMSYS_SMI_LARB0>,
+				 <&mmsys_config MMSYS_SMI_LARB1>;
+
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 0 0 CMDQ_THR_PRIO_4>,
+				 <&gce 5 0 CMDQ_THR_PRIO_4>,
+				 <&gce 2 0 CMDQ_THR_PRIO_4>,
+				 <&gce 3 CMDQ_NO_TIMEOUT CMDQ_THR_PRIO_2>,
+				 <&gce 1 CMDQ_NO_TIMEOUT CMDQ_THR_PRIO_6>,
+				 <&gce 4 0 CMDQ_THR_PRIO_4>,
+				 <&gce 6 0 CMDQ_THR_PRIO_3>;
+
+			gce-client-names = "CLIENT_CFG0",
+					   "CLIENT_CFG1",
+					   "CLIENT_CFG2",
+					   "CLIENT_TRIG_LOOP0",
+					   "CLIENT_SODI_LOOP0",
+					   "CLIENT_SUB_CFG0",
+					   "CLIENT_DSI_CFG0";
+
+			gce-subsys = <&gce 0x14000000 SUBSYS_1400XXXX>,
+				     <&gce 0x14010000 SUBSYS_1401XXXX>,
+				     <&gce 0x14020000 SUBSYS_1402XXXX>;
+
+			gce-event-names = "disp_mutex0_eof",
+					  "disp_token_stream_dirty0",
+					  "disp_wait_dsi0_te",
+					  "disp_token_stream_eof0",
+					  "disp_dsi0_eof",
+					  "disp_token_esd_eof0",
+					  "disp_rdma0_eof0",
+					  "disp_wdma0_eof0",
+					  "disp_token_stream_block0",
+					  "disp_token_cabc_eof0",
+					  "disp_wdma0_eof2",
+					  "disp_dsi0_sof0";
+
+			gce-events = <&gce CMDQ_EVENT_MUTEX0_STREAM_EOF>,
+				     <&gce CMDQ_SYNC_TOKEN_CONFIG_DIRTY>,
+				     <&gce CMDQ_EVENT_DSI0_TE>,
+				     <&gce CMDQ_SYNC_TOKEN_STREAM_EOF>,
+				     <&gce CMDQ_EVENT_DISP_DSI0_EOF>,
+				     <&gce CMDQ_SYNC_TOKEN_ESD_EOF>,
+				     <&gce CMDQ_EVENT_DISP_RDMA0_EOF>,
+				     <&gce CMDQ_EVENT_DISP_WDMA0_EOF>,
+				     <&gce CMDQ_SYNC_TOKEN_STREAM_BLOCK>,
+				     <&gce CMDQ_SYNC_TOKEN_CABC_EOF>,
+				     <&gce CMDQ_EVENT_DISP_WDMA0_EOF>,
+				     <&gce CMDQ_EVENT_DISP_DSI0_SOF>;
+
+			helper-name = "MTK_DRM_OPT_STAGE",
+				      "MTK_DRM_OPT_USE_CMDQ",
+				      "MTK_DRM_OPT_USE_M4U",
+				      "MTK_DRM_OPT_MMQOS_SUPPORT",
+				      "MTK_DRM_OPT_MMDVFS_SUPPORT",
+				      "MTK_DRM_OPT_SODI_SUPPORT",
+				      "MTK_DRM_OPT_IDLE_MGR",
+				      "MTK_DRM_OPT_USE_PQ",
+				      "MTK_DRM_OPT_ESD_CHECK_RECOVERY",
+				      "MTK_DRM_OPT_ESD_CHECK_SWITCH",
+				      "MTK_DRM_OPT_PRESENT_FENCE",
+				      "MTK_DRM_OPT_HRT",
+				      "MTK_DRM_OPT_HRT_MODE",
+				      "MTK_DRM_OPT_OVL_WCG",
+				      "MTK_DRM_OPT_RPO",
+				      "MTK_DRM_OPT_DYN_MIPI_CHANGE",
+				      "MTK_DRM_OPT_RES_SWITCH",
+				      "MTK_DRM_OPT_VIRTUAL_DISP";
+
+			helper-value = <0>, /* MTK_DRM_OPT_STAGE */
+				       <1>, /* MTK_DRM_OPT_USE_CMDQ */
+				       <1>, /* MTK_DRM_OPT_USE_M4U */
+				       <0>, /* MTK_DRM_OPT_MMQOS_SUPPORT */
+				       <0>, /* MTK_DRM_OPT_MMDVFS_SUPPORT */
+				       <0>, /* MTK_DRM_OPT_SODI_SUPPORT */
+				       <0>, /* MTK_DRM_OPT_IDLE_MGR */
+				       <1>, /* MTK_DRM_OPT_USE_PQ */
+				       <0>, /* MTK_DRM_OPT_ESD_CHECK_RECOVERY */
+				       <0>, /* MTK_DRM_OPT_ESD_CHECK_SWITCH */
+				       <1>, /* MTK_DRM_OPT_PRESENT_FENCE */
+				       <1>, /* MTK_DRM_OPT_HRT */
+				       <0>, /* MTK_DRM_OPT_HRT_MODE */
+				       <1>, /* MTK_DRM_OPT_OVL_WCG */
+				       <0>, /* MTK_DRM_OPT_RPO */
+				       <0>, /* MTK_DRM_OPT_DYN_MIPI_CHANGE */
+				       <0>, /* MTK_DRM_OPT_RES_SWITCH */
+				       <1>; /* MTK_DRM_OPT_VIRTUAL_DISP */
+
+			status = "okay";
 		};
 
 		disp_ovl0: disp_ovl0@14008000 {
 			compatible = "mediatek,mt6785-disp-ovl";
 			reg = <0 0x14008000 0 0x1000>;
 			interrupts = <GIC_SPI 249 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_OVL0>;
+			mediatek,larb = <&smi_larb0>;
+			mediatek,smi-id = <0>;
+			iommus = <&iommu M4U_PORT_DISP_OVL0>,
+				 <&iommu M4U_PORT_DISP_OVL0_HDR>;
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		disp_ovl0_2l: disp_ovl0_2l@14009000 {
 			compatible = "mediatek,mt6785-disp-ovl";
 			reg = <0 0x14009000 0 0x1000>;
 			interrupts = <GIC_SPI 250 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_OVL0_2L>;
+			mediatek,larb = <&smi_larb1>;
+			mediatek,smi-id = <1>;
+			iommus = <&iommu M4U_PORT_DISP_OVL0_2L>,
+				 <&iommu M4U_PORT_DISP_OVL0_2L_HDR>;
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		disp_rdma0: disp_rdma0@1400b000 {
 			compatible = "mediatek,mt6785-disp-rdma";
 			reg = <0 0x1400b000 0 0x1000>;
 			interrupts = <GIC_SPI 252 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_RDMA0>;
+			mediatek,larb = <&smi_larb0>;
+			mediatek,smi-id = <0>;
+			iommus = <&iommu M4U_PORT_DISP_RDMA0>;
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		disp_wdma0: disp_wdma0@1400d000 {
 			compatible = "mediatek,mt6785-disp-wdma";
 			reg = <0 0x1400d000 0 0x1000>;
 			interrupts = <GIC_SPI 254 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_WDMA0>;
+			mediatek,larb = <&smi_larb0>;
+			mediatek,smi-id = <0>;
+			iommus = <&iommu M4U_PORT_DISP_WDMA0>;
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
-			status = "disabled";
+			status = "okay";
+		};
+
+		disp_color0: disp_color0@1400e000 {
+			compatible = "mediatek,mt6785-disp-color";
+			reg = <0 0x1400e000 0 0x1000>;
+			interrupts = <GIC_SPI 255 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_COLOR0>;
+			doze-bypass = <1>;
+			status = "okay";
+		};
+
+		disp_ccorr0: disp_ccorr0@1400f000 {
+			compatible = "mediatek,mt6785-disp-ccorr";
+			reg = <0 0x1400f000 0 0x1000>;
+			interrupts = <GIC_SPI 256 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_CCORR0>;
+			ccorr-bit = <12>;
+			ccorr-num-per-pipe = <1>;
+			ccorr-linear-per-pipe = <0x01>;
+			ccorr-prim-force-linear = <0x0>;
+			ccorr-linear = <1>;
+			doze-bypass = <0x10001>;
+			status = "okay";
+		};
+
+		disp_aal0: disp_aal0@14010000 {
+			compatible = "mediatek,mt6785-disp-aal";
+			reg = <0 0x14010000 0 0x1000>;
+			interrupts = <GIC_SPI 257 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_AAL0>;
+			mtk-aal-support = <1>;
+			mtk-dre30-support = <0>;
+			mtk-cabc-no-support = <1>;
+			doze-bypass = <0x10001>;
+			status = "okay";
+		};
+
+		disp_gamma0: disp_gamma0@14011000 {
+			compatible = "mediatek,mt6785-disp-gamma";
+			reg = <0 0x14011000 0 0x1000>;
+			interrupts = <GIC_SPI 258 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_GAMMA0>;
+			gamma-data-mode = <0>;
+			status = "okay";
+		};
+
+		disp_dither0: disp_dither0@14012000 {
+			compatible = "mediatek,mt6785-disp-dither";
+			reg = <0 0x14012000 0 0x1000>;
+			interrupts = <GIC_SPI 259 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_DITHER0>;
+			pure-clr-det = <0>;
+			pure-clr-num = <7>;
+			pure-clr-rgb = <255 0 0
+					0 255 0
+					0 0 255
+					255 255 0
+					255 0 255
+					0 255 255
+					255 255 255>;
+			status = "okay";
 		};
 
 		dsi0: dsi@14014000 {
@@ -958,47 +1189,102 @@
 			reg = <0 0x14014000 0 0x1000>;
 			interrupts = <GIC_SPI 260 IRQ_TYPE_LEVEL_LOW>;
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
+			clocks = <&mmsys_config MMSYS_DSI0_MM_CK>,
+				 <&mmsys_config MMSYS_DSI0_IF_CK>,
+				 <&mipi_tx0>;
+			clock-names = "engine", "digital", "hs";
 			phys = <&mipi_tx0>;
 			phy-names = "dphy";
 			#address-cells = <1>;
 			#size-cells = <0>;
-			status = "disabled";
+			status = "okay";
+
+			port {
+				dsi0_out: endpoint {
+					remote-endpoint = <&panel_in>;
+				};
+			};
 
 			panel@0 {
-				compatible = "xiaomi,rosemary-s6e8fc0";
+				compatible = "samsung,s6e8fc0-k7-38-0c-0a";
 				reg = <0>;
 				reset-gpios = <&pio 44 GPIO_ACTIVE_LOW>;
-				status = "disabled";
+				vci-supply = <&panel_vddi_1v8>;
+				vdd-supply = <&panel_avdd_3v0>;
+				status = "okay";
+
+				port {
+					panel_in: endpoint {
+						remote-endpoint = <&dsi0_out>;
+					};
+				};
 			};
 		};
 
 		disp_mutex: disp_mutex@14016000 {
 			compatible = "mediatek,mt6785-disp-mutex";
 			reg = <0 0x14016000 0 0x1000>;
-			interrupts = <GIC_SPI 244 IRQ_TYPE_LEVEL_LOW>;
+			interrupts = <GIC_SPI 241 IRQ_TYPE_LEVEL_LOW>;
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		smi_larb0: larb@14017000 {
 			compatible = "mediatek,mt6785-smi-larb";
 			reg = <0 0x14017000 0 0x1000>;
+			mediatek,larb-id = <0>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&mmsys_config MMSYS_SMI_LARB0>,
+				 <&mmsys_config MMSYS_SMI_LARB0>;
+			clock-names = "apb", "smi";
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		smi_larb1: larb@14018000 {
 			compatible = "mediatek,mt6785-smi-larb";
 			reg = <0 0x14018000 0 0x1000>;
+			mediatek,larb-id = <1>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&mmsys_config MMSYS_SMI_LARB1>,
+				 <&mmsys_config MMSYS_SMI_LARB1>;
+			clock-names = "apb", "smi";
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
-			status = "disabled";
+			status = "okay";
 		};
 
 		smi_common: smi@14019000 {
 			compatible = "mediatek,mt6785-smi-common", "syscon";
 			reg = <0 0x14019000 0 0x1000>;
+			mediatek,common-id = <0>;
+			smi-common;
+			mmsys-config = <&mmsys_config>;
+			clocks = <&mmsys_config MMSYS_SMI_COMMON>,
+				 <&mmsys_config MMSYS_SMI_COMMON>,
+				 <&mmsys_config MMSYS_GALS_COMM0>,
+				 <&mmsys_config MMSYS_GALS_COMM1>;
+			clock-names = "apb", "smi", "gals0", "gals1";
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
-			status = "disabled";
+			status = "okay";
+		};
+
+		disp_rsz0: disp_rsz0@1401a000 {
+			compatible = "mediatek,mt6785-disp-rsz";
+			reg = <0 0x1401a000 0 0x1000>;
+			interrupts = <GIC_SPI 265 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_RSZ>;
+			status = "okay";
+		};
+
+		disp_postmask0: disp_postmask0@14021000 {
+			compatible = "mediatek,mt6785-disp-postmask";
+			reg = <0 0x14021000 0 0x1000>;
+			interrupts = <GIC_SPI 268 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_POSTMASK0>;
+			mediatek,larb = <&smi_larb0>;
+			mediatek,smi-id = <0>;
+			iommus = <&iommu M4U_PORT_DISP_POSTMASK0>;
+			status = "okay";
 		};
 	};
 };
