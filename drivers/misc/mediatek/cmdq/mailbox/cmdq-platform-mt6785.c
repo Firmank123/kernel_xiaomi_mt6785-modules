@@ -162,5 +162,9 @@ static int __init cmdq_platform_init(void)
 	return 0;
 }
 
+#ifdef MODULE
 module_init(cmdq_platform_init);
+#else
+fs_initcall(cmdq_platform_init);
+#endif
 MODULE_LICENSE("GPL");
