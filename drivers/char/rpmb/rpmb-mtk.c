@@ -74,6 +74,14 @@ static u32 rpmb_gp_devid = MC_DEVICE_ID_DEFAULT;
 static struct dciMessage_t *rpmb_gp_dci;
 #endif
 
+#ifndef MAX_RPMB_TRANSFER_BLK
+#define MAX_RPMB_TRANSFER_BLK (16U)
+#endif
+
+#ifndef MAX_RPMB_REQUEST_SIZE
+#define MAX_RPMB_REQUEST_SIZE (512U * MAX_RPMB_TRANSFER_BLK)
+#endif
+
 /* For nl socket */
 #ifdef __RPMB_KERNEL_NL_SUPPORT
 struct sock *rpmb_mtk_sock;
@@ -3068,7 +3076,7 @@ out:
 	return ret;
 }
 
-static int rpmb_create_netlink(void)
+static int __maybe_unused rpmb_create_netlink(void)
 {
 	int ret = 0;
 
