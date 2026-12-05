@@ -144,3 +144,11 @@ config MTK_CPU_ISOLATE_THERMAL
 	  MTK cpu core control in kernel
 
 endif
+
+config XIAOMI_THERMAL_MESSAGE
+	tristate "Xiaomi thermal_message sysfs interface"
+	depends on THERMAL_OF
+	help
+	  Say yes here to expose /sys/class/thermal/thermal_message attributes
+	  (sconfig, temp_state, boost, cpu_limits, screen_state, board_sensor)
+	  used by Xiaomi thermal daemon and init scripts.

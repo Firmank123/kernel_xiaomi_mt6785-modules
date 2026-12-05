@@ -11,6 +11,7 @@ ccflags-y += \
 CFLAGS_md_cooling.o := -I$(srctree)/drivers/thermal
 CFLAGS_soc_temp_lvts.o := -I$(srctree)/drivers/thermal
 CFLAGS_thermal_trace.o := -I$(DEVICE_MODULES_PATH)/drivers/thermal/mediatek
+CFLAGS_thermal_message.o := -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2
 
 ifneq ($(CONFIG_MTK_GPU_LEGACY),y)
 ifneq ($(CONFIG_MTK_TINYSYS_GPUEB_SUPPORT),)
@@ -45,3 +46,4 @@ obj-$(CONFIG_MTK_WIFI_THERMAL) += wifi_cooling.o
 obj-$(CONFIG_MTK_FAN_THERMAL) += fan_cooling.o
 
 obj-$(CONFIG_MTK_CPU_ISOLATE_THERMAL) += cpu_isolate_cooling.o
+obj-$(CONFIG_XIAOMI_THERMAL_MESSAGE) += thermal_message.o
