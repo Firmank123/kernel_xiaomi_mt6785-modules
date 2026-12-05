@@ -6,6 +6,7 @@
 #include <dt-bindings/clock/mt6785-clk.h>
 #include <dt-bindings/gce/mt6785-gce.h>
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/iio/mt635x-auxadc.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/memory/mt6785-larb-port.h>
@@ -615,6 +616,108 @@
 				mt6359p_auxadc: mt635x-auxadc {
 					compatible = "mediatek,mt6359p-auxadc";
 					#io-channel-cells = <1>;
+
+					batadc {
+						channel = <AUXADC_BATADC>;
+						resistance-ratio = <7 2>;
+						avg-num = <128>;
+					};
+					bat-temp {
+						channel = <AUXADC_BAT_TEMP>;
+						resistance-ratio = <5 2>;
+					};
+					chip-temp {
+						channel = <AUXADC_CHIP_TEMP>;
+					};
+					vcore-temp {
+						channel = <AUXADC_VCORE_TEMP>;
+					};
+					vproc-temp {
+						channel = <AUXADC_VPROC_TEMP>;
+					};
+					vgpu-temp {
+						channel = <AUXADC_VGPU_TEMP>;
+					};
+					accdet {
+						channel = <AUXADC_ACCDET>;
+					};
+					dcxo-volt {
+						channel = <AUXADC_VDCXO>;
+						resistance-ratio = <3 2>;
+					};
+					tsx-temp {
+						channel = <AUXADC_TSX_TEMP>;
+						avg-num = <128>;
+					};
+					hpofs-cal {
+						channel = <AUXADC_HPOFS_CAL>;
+						avg-num = <256>;
+					};
+					dcxo-temp {
+						channel = <AUXADC_DCXO_TEMP>;
+						avg-num = <16>;
+					};
+					vbif {
+						channel = <AUXADC_VBIF>;
+						resistance-ratio = <5 2>;
+					};
+					imp {
+						channel = <AUXADC_IMP>;
+						resistance-ratio = <7 2>;
+						avg-num = <128>;
+					};
+					imix-r {
+						channel = <AUXADC_IMIX_R>;
+						val = <90>;
+					};
+				};
+
+				mtk_ts_pmic: mtk-ts-pmic {
+					compatible = "mediatek,mtk_ts_pmic";
+					io-channels =
+						<&mt6359p_auxadc AUXADC_CHIP_TEMP>,
+						<&mt6359p_auxadc AUXADC_VCORE_TEMP>,
+						<&mt6359p_auxadc AUXADC_VPROC_TEMP>,
+						<&mt6359p_auxadc AUXADC_VGPU_TEMP>,
+						<&mt6359p_auxadc AUXADC_TSX_TEMP>,
+						<&mt6359p_auxadc AUXADC_DCXO_TEMP>;
+					io-channel-names =
+						"pmic_chip_temp",
+						"pmic_buck1_temp",
+						"pmic_buck2_temp",
+						"pmic_buck3_temp",
+						"pmic_tsx_temp",
+						"pmic_dcxo_temp";
+				};
+
+				mt6359vcore: mt6359vcore {
+					compatible = "mediatek,mt6359vcore";
+					io-channels = <&mt6359p_auxadc AUXADC_VCORE_TEMP>;
+					io-channel-names = "pmic_buck1_temp";
+				};
+
+				mt6359vproc: mt6359vproc {
+					compatible = "mediatek,mt6359vproc";
+					io-channels = <&mt6359p_auxadc AUXADC_VPROC_TEMP>;
+					io-channel-names = "pmic_buck2_temp";
+				};
+
+				mt6359vgpu: mt6359vgpu {
+					compatible = "mediatek,mt6359vgpu";
+					io-channels = <&mt6359p_auxadc AUXADC_VGPU_TEMP>;
+					io-channel-names = "pmic_buck3_temp";
+				};
+
+				mt6359tsx: mt6359tsx {
+					compatible = "mediatek,mt6359tsx";
+					io-channels = <&mt6359p_auxadc AUXADC_TSX_TEMP>;
+					io-channel-names = "pmic_tsx_temp";
+				};
+
+				mt6359dcxo: mt6359dcxo {
+					compatible = "mediatek,mt6359dcxo";
+					io-channels = <&mt6359p_auxadc AUXADC_DCXO_TEMP>;
+					io-channel-names = "pmic_dcxo_temp";
 				};
 
 				mt6359p_regulators: regulators {
