@@ -15026,18 +15026,6 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 			goto error;
 	}
 
-	dev_info(dev, "DSI_STATE_DGB6-9[0x%x 0x%x 0x%x 0x%x]\n",
-		readl(dsi->regs + DSI_STATE_DBG6(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG7(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG8(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG9(dsi->driver_data)));
-
-	dev_info(dev, "DSI DEBUG log [0x%x 0x%x 0x%x 0x%x]\n",
-		readl(dsi->regs + DSI_INTSTA),
-		readl(dsi->regs + DSI_INTEN),
-		readl(dsi->regs + DSI_MODE_CTRL(dsi->driver_data)),
-		readl(dsi->regs + dsi->driver_data->reg_cmdq0_ofs));
-
 	dsi->phy = devm_phy_get(dev, "dphy");
 	if (IS_ERR(dsi->phy)) {
 		ret = PTR_ERR(dsi->phy);
@@ -15062,8 +15050,43 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	/* init wq */
 	init_dsi_wq(dsi);
-	writel(0, dsi->regs + DSI_INTSTA);
-	writel(0, dsi->regs + DSI_INTEN);
+	if (!IS_ERR(dsi->regs)) {
+		if (!IS_ERR(dsi->engine_clk)) {
+			ret = clk_prepare_enable(dsi->engine_clk);
+			if (ret) {
+				dev_err(dev, "Failed to enable engine clock: %d\n", ret);
+				goto error;
+			}
+		}
+		if (!IS_ERR(dsi->digital_clk)) {
+			ret = clk_prepare_enable(dsi->digital_clk);
+			if (ret) {
+				dev_err(dev, "Failed to enable digital clock: %d\n", ret);
+				if (!IS_ERR(dsi->engine_clk))
+					clk_disable_unprepare(dsi->engine_clk);
+				goto error;
+			}
+		}
+
+		dev_info(dev, "DSI_STATE_DGB6-9[0x%x 0x%x 0x%x 0x%x]\n",
+			readl(dsi->regs + DSI_STATE_DBG6(dsi->driver_data)),
+			readl(dsi->regs + DSI_STATE_DBG7(dsi->driver_data)),
+			readl(dsi->regs + DSI_STATE_DBG8(dsi->driver_data)),
+			readl(dsi->regs + DSI_STATE_DBG9(dsi->driver_data)));
+
+		dev_info(dev, "DSI DEBUG log [0x%x 0x%x 0x%x 0x%x]\n",
+			readl(dsi->regs + DSI_INTSTA),
+			readl(dsi->regs + DSI_INTEN),
+			readl(dsi->regs + DSI_MODE_CTRL(dsi->driver_data)),
+			readl(dsi->regs + dsi->driver_data->reg_cmdq0_ofs));
+
+		writel(0, dsi->regs + DSI_INTSTA);
+		writel(0, dsi->regs + DSI_INTEN);
+		if (!IS_ERR(dsi->digital_clk))
+			clk_disable_unprepare(dsi->digital_clk);
+		if (!IS_ERR(dsi->engine_clk))
+			clk_disable_unprepare(dsi->engine_clk);
+	}
 
 	num_irqs = platform_irq_count(pdev);
 

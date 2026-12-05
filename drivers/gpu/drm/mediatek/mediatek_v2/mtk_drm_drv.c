@@ -9328,14 +9328,36 @@ static int mtk_drm_kms_init(struct drm_device *drm)
 	DDPINFO("%s+\n", __func__);
 
 	pdev = of_find_device_by_node(private->mutex_node);
-	if (!pdev) {
-		dev_err(drm->dev, "Waiting for disp-mutex device %s\n",
-			private->mutex_node->full_name);
+	if (!pdev || !device_is_bound(&pdev->dev)) {
+		if (!pdev)
+			dev_err(drm->dev, "Waiting for disp-mutex device %s\n",
+				private->mutex_node->full_name);
+		else
+			platform_device_put(pdev);
 		of_node_put(private->mutex_node);
 		return -EPROBE_DEFER;
 	}
 
 	private->mutex_dev = &pdev->dev;
+
+	if (mtk_drm_helper_get_opt(private->helper_opt, MTK_DRM_OPT_USE_CMDQ)) {
+		struct device_node *gce_node =
+			of_parse_phandle(drm->dev->of_node, "mboxes", 0);
+
+		if (gce_node) {
+			struct platform_device *gce_pdev =
+				of_find_device_by_node(gce_node);
+
+			of_node_put(gce_node);
+			if (!gce_pdev || !platform_get_drvdata(gce_pdev)) {
+				if (gce_pdev)
+					platform_device_put(gce_pdev);
+				dev_info(drm->dev, "Waiting for gce mailbox device\n");
+				return -EPROBE_DEFER;
+			}
+			platform_device_put(gce_pdev);
+		}
+	}
 
 	drm_mode_config_init(drm);
 

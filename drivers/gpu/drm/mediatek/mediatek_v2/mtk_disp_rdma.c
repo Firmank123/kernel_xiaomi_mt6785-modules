@@ -1793,11 +1793,18 @@ static int mtk_disp_rdma_probe(struct platform_device *pdev)
 		return ret;
 	}
 
-	/* Disable and clear pending interrupts */
+	/* Disable and clear pending interrupts under component clock */
+	if (!IS_ERR(priv->ddp_comp.clk)) {
+		ret = clk_prepare_enable(priv->ddp_comp.clk);
+		if (ret)
+			return ret;
+	}
 	writel(0x0, priv->ddp_comp.regs + DISP_REG_RDMA_INT_STATUS);
 	dsb(sy);
 	writel(0x0, priv->ddp_comp.regs + DISP_REG_RDMA_INT_ENABLE);
 	dsb(sy);
+	if (!IS_ERR(priv->ddp_comp.clk))
+		clk_disable_unprepare(priv->ddp_comp.clk);
 
 	ret = devm_request_irq(dev, irq, mtk_disp_rdma_irq_handler,
 			       IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(dev),

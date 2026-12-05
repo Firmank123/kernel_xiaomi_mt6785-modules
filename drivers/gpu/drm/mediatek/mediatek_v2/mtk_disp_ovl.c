@@ -5894,10 +5894,17 @@ static int mtk_disp_ovl_probe(struct platform_device *pdev)
 	if (ranges && priv->data && priv->data->is_support_34bits)
 		dma_set_mask_and_coherent(dev, DMA_BIT_MASK(34));
 
+	if (!IS_ERR(priv->ddp_comp.clk)) {
+		ret = clk_prepare_enable(priv->ddp_comp.clk);
+		if (ret)
+			return ret;
+	}
 	writel(0, priv->ddp_comp.regs + DISP_REG_OVL_INTSTA);
 	dsb(sy);
 	writel(0, priv->ddp_comp.regs + DISP_REG_OVL_INTEN);
 	dsb(sy);
+	if (!IS_ERR(priv->ddp_comp.clk))
+		clk_disable_unprepare(priv->ddp_comp.clk);
 	ret = devm_request_irq(dev, irq, mtk_disp_ovl_irq_handler,
 			       IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(dev),
 			       priv);
