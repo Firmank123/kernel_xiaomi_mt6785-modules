@@ -896,13 +896,25 @@
 				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>;
 			clock-names = "main", "dma";
 			clock-div = <1>;
+			clock-frequency = <400000>;
 			pinctrl-names = "default";
 			pinctrl-0 = <&i2c0_pins>;
 			scl-gpio-id = <51>;
 			sda-gpio-id = <52>;
 			#address-cells = <1>;
 			#size-cells = <0>;
-			status = "disabled";
+			status = "okay";
+
+			touchscreen@38 {
+				compatible = "focaltech,ft3418";
+				reg = <0x38>;
+				interrupt-parent = <&pio>;
+				interrupts = <1 IRQ_TYPE_EDGE_FALLING>;
+				reset-gpios = <&pio 2 GPIO_ACTIVE_LOW>;
+				vdd-supply = <&mt6360_ldo2>;
+				touchscreen-size-x = <1080>;
+				touchscreen-size-y = <2400>;
+			};
 		};
 
 		lvts: lvts@1100b000 {
@@ -982,8 +994,8 @@
 					mt6360_ldo2: ldo2 {
 						regulator-compatible = "LDO2";
 						regulator-name = "vtp";
-						regulator-min-microvolt = <1200000>;
-						regulator-max-microvolt = <3600000>;
+						regulator-min-microvolt = <3000000>;
+						regulator-max-microvolt = <3000000>;
 					};
 
 					mt6360_ldo3: ldo3 {

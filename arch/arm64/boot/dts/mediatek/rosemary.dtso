@@ -6,7 +6,6 @@
 /dts-v1/;
 /plugin/;
 
-#include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/pinctrl/mt6785-pinfunc.h>
@@ -23,27 +22,6 @@
 
 &lk_charger {
 	enable_pe_plus;
-};
-
-&mt6360_ldo2 {
-	regulator-min-microvolt = <3000000>;
-	regulator-max-microvolt = <3000000>;
-};
-
-&i2c0 {
-	clock-frequency = <400000>;
-	status = "okay";
-
-	touchscreen@38 {
-		compatible = "focaltech,ft3418";
-		reg = <0x38>;
-		interrupt-parent = <&pio>;
-		interrupts = <1 IRQ_TYPE_EDGE_FALLING>;
-		reset-gpios = <&pio 2 GPIO_ACTIVE_LOW>;
-		vdd-supply = <&mt6360_ldo2>;
-		touchscreen-size-x = <1080>;
-		touchscreen-size-y = <2400>;
-	};
 };
 
 &keypad {
