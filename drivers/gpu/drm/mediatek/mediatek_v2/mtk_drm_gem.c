@@ -38,6 +38,8 @@
 static const struct drm_gem_object_funcs mtk_drm_gem_object_funcs = {
 	.free = mtk_drm_gem_free_object,
 	.get_sg_table = mtk_gem_prime_get_sg_table,
+	.vmap = mtk_drm_gem_prime_vmap,
+	.vunmap = mtk_drm_gem_prime_vunmap,
 	.vm_ops = &drm_gem_dma_vm_ops,
 };
 
@@ -340,6 +342,13 @@ void mtk_drm_gem_free_object(struct drm_gem_object *obj)
 		(unsigned long)((unsigned long long)(mtk_gem->dma_addr >> 4 & 0x030000000ul)
 		| mtk_gem->size));
 
+	if (mtk_gem->pages) {
+		vunmap(mtk_gem->kvaddr);
+		mtk_gem->kvaddr = NULL;
+		kfree(mtk_gem->pages);
+		mtk_gem->pages = NULL;
+	}
+
 	if (mtk_gem->sg) {
 		DDPINFO("dma_addr:0x%08llx, size:0x%08lx, dmabuf:0x%8p\n",
 			mtk_gem->dma_addr, mtk_gem->size, obj->import_attach->dmabuf);
@@ -566,6 +575,60 @@ struct sg_table *mtk_gem_prime_get_sg_table(struct drm_gem_object *obj)
 		   ret);
 
 	return sgt;
+}
+
+int mtk_drm_gem_prime_vmap(struct drm_gem_object *obj, struct iosys_map *map)
+{
+	struct mtk_drm_gem_obj *mtk_gem = to_mtk_gem_obj(obj);
+	struct sg_table *sgt;
+	unsigned int npages;
+
+	if (mtk_gem->kvaddr)
+		goto out;
+
+	if (!mtk_gem->cookie)
+		return -EINVAL;
+
+	sgt = mtk_gem_prime_get_sg_table(obj);
+	if (IS_ERR(sgt))
+		return PTR_ERR(sgt);
+
+	npages = obj->size >> PAGE_SHIFT;
+	mtk_gem->pages = kcalloc(npages, sizeof(*mtk_gem->pages), GFP_KERNEL);
+	if (!mtk_gem->pages) {
+		sg_free_table(sgt);
+		kfree(sgt);
+		return -ENOMEM;
+	}
+
+	drm_prime_sg_to_page_array(sgt, mtk_gem->pages, npages);
+	mtk_gem->kvaddr = vmap(mtk_gem->pages, npages, VM_MAP,
+			       pgprot_writecombine(PAGE_KERNEL));
+	sg_free_table(sgt);
+	kfree(sgt);
+
+	if (!mtk_gem->kvaddr) {
+		kfree(mtk_gem->pages);
+		mtk_gem->pages = NULL;
+		return -ENOMEM;
+	}
+
+out:
+	iosys_map_set_vaddr(map, mtk_gem->kvaddr);
+	return 0;
+}
+
+void mtk_drm_gem_prime_vunmap(struct drm_gem_object *obj, struct iosys_map *map)
+{
+	struct mtk_drm_gem_obj *mtk_gem = to_mtk_gem_obj(obj);
+
+	if (!mtk_gem->pages)
+		return;
+
+	vunmap(map->vaddr);
+	mtk_gem->kvaddr = NULL;
+	kfree(mtk_gem->pages);
+	mtk_gem->pages = NULL;
 }
 
 struct drm_gem_object *mtk_gem_prime_import(struct drm_device *dev,

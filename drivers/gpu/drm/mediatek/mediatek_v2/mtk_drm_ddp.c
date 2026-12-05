@@ -27383,6 +27383,34 @@ void mtk_ddp_add_comp_to_path(struct mtk_drm_crtc *mtk_crtc,
 
 		break;
 
+	case MMSYS_MT6785:
+		/* Clear stale LK OVL0_2L -> RSZ0 -> OVL0 route when cascading OVL0_2L -> OVL0 */
+		if (cur == DDP_COMPONENT_OVL0_2L && next == DDP_COMPONENT_OVL0) {
+			reg = readl_relaxed(config_regs +
+					    MT6785_DISP_REG_CONFIG_DISP_OVL0_2L_MOUT_EN) &
+			      ~MT6785_OVL0_2L_MOUT_TO_RSZ0;
+			writel_relaxed(reg, config_regs +
+				       MT6785_DISP_REG_CONFIG_DISP_OVL0_2L_MOUT_EN);
+			writel_relaxed(0, config_regs +
+				       MT6785_DISP_REG_CONFIG_DISP_RSZ_MOUT_EN);
+		}
+
+		value = mtk_ddp_mout_en_MT6785(reg_data, cur, next, &addr);
+		if (value >= 0) {
+			reg = readl_relaxed(config_regs + addr) | value;
+			writel_relaxed(reg, config_regs + addr);
+		}
+
+		value = mtk_ddp_sout_sel_MT6785(reg_data, cur, next, &addr);
+		if (value >= 0)
+			writel_relaxed(value, config_regs + addr);
+
+		value = mtk_ddp_sel_in_MT6785(reg_data, cur, next, &addr);
+		if (value >= 0)
+			writel_relaxed(value, config_regs + addr);
+
+		break;
+
 	case MMSYS_MT6833:
 		value = mtk_ddp_mout_en_MT6833(reg_data, cur, next, &addr);
 		if (value >= 0) {
@@ -28105,6 +28133,40 @@ void mtk_ddp_add_comp_to_path_with_cmdq(struct mtk_drm_crtc *mtk_crtc,
 				+ addr, value, value);
 		break;
 
+	case MMSYS_MT6785:
+		if (cur == DDP_COMPONENT_OVL0_2L && next == DDP_COMPONENT_OVL0) {
+			cmdq_pkt_write(handle, mtk_crtc->gce_obj.base,
+				       config_regs_pa +
+				       MT6785_DISP_REG_CONFIG_DISP_OVL0_2L_MOUT_EN,
+				       0, MT6785_OVL0_2L_MOUT_TO_RSZ0);
+			cmdq_pkt_write(handle, mtk_crtc->gce_obj.base,
+				       config_regs_pa +
+				       MT6785_DISP_REG_CONFIG_DISP_RSZ_MOUT_EN,
+				       0, ~0);
+		}
+
+		value = mtk_ddp_mout_en_MT6785(reg_data,
+				cur, next, &addr);
+		if (value >= 0)
+			cmdq_pkt_write(handle, mtk_crtc->gce_obj.base,
+				config_regs_pa
+				+ addr, value, value);
+
+		value = mtk_ddp_sout_sel_MT6785(reg_data,
+				cur, next, &addr);
+		if (value >= 0)
+			cmdq_pkt_write(handle, mtk_crtc->gce_obj.base,
+				config_regs_pa
+				+ addr, value, ~0);
+
+		value = mtk_ddp_sel_in_MT6785(reg_data,
+				cur, next, &addr);
+		if (value >= 0)
+			cmdq_pkt_write(handle, mtk_crtc->gce_obj.base,
+				config_regs_pa
+				+ addr, value, ~0);
+		break;
+
 	case MMSYS_MT6833:
 		value = mtk_ddp_mout_en_MT6833(reg_data,
 				cur, next, &addr);
@@ -28551,6 +28613,14 @@ void mtk_ddp_remove_comp_from_path(struct mtk_drm_crtc *mtk_crtc,
 		}
 		break;
 
+	case MMSYS_MT6785:
+		value = mtk_ddp_mout_en_MT6785(reg_data, cur, next, &addr);
+		if (value >= 0) {
+			reg = readl_relaxed(config_regs + addr) & ~value;
+			writel_relaxed(reg, config_regs + addr);
+		}
+		break;
+
 	default:
 		DDPINFO("%s mtk drm not support mmsys id %d\n",
 			__func__, priv->data->mmsys_id);
@@ -28900,6 +28970,14 @@ void mtk_ddp_remove_comp_from_path_with_cmdq(struct mtk_drm_crtc *mtk_crtc,
 				       config_regs_pa + addr, ~value, value);
 
 		value = mtk_ddp_ovl_bg_blend_en_MT6835(reg_data,
+					cur, next, &addr);
+		if (value >= 0)
+			cmdq_pkt_write(handle, mtk_crtc->gce_obj.base,
+				       config_regs_pa + addr, ~value, value);
+		break;
+
+	case MMSYS_MT6785:
+		value = mtk_ddp_mout_en_MT6785(reg_data,
 					cur, next, &addr);
 		if (value >= 0)
 			cmdq_pkt_write(handle, mtk_crtc->gce_obj.base,
@@ -31306,6 +31384,9 @@ mtk_ddp_get_mmsys_reg_data(enum mtk_mmsys_id mmsys_id)
 		break;
 	case MMSYS_MT6835:
 		data = &mt6835_mmsys_reg_data;
+		break;
+	case MMSYS_MT6785:
+		data = &mt6785_mmsys_reg_data;
 		break;
 	default:
 		DDPPR_ERR("mtk drm not support mmsys id %d\n", mmsys_id);
@@ -38571,6 +38652,8 @@ static const struct of_device_id ddp_driver_dt_match[] = {
 	 .data = &mt6879_ddp_driver_data},
 	{.compatible = "mediatek,mt6835-disp-mutex",
 	 .data = &mt6835_ddp_driver_data},
+	{.compatible = "mediatek,mt6785-disp-mutex",
+	 .data = &mt6785_ddp_driver_data},
 	{.compatible = "mediatek,mt6855-disp-mutex",
 	 .data = &mt6855_ddp_driver_data},
 	{.compatible = "mediatek,mt8173-disp-mutex",

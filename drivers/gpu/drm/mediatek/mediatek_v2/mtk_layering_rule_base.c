@@ -2954,6 +2954,7 @@ static int mtk_lye_get_comp_id(int disp_idx, int disp_list, struct drm_device *d
 		else if (priv->data->mmsys_id == MMSYS_MT6895 ||
 			 priv->data->mmsys_id == MMSYS_MT6768 ||
 			 priv->data->mmsys_id == MMSYS_MT6765 ||
+			 priv->data->mmsys_id == MMSYS_MT6785 ||
 			 priv->data->mmsys_id == MMSYS_MT6886)
 			return DDP_COMPONENT_OVL0_2L;
 		else if (priv->data->mmsys_id == MMSYS_MT6879)
@@ -3396,6 +3397,7 @@ static int _dispatch_lye_blob_idx(struct drm_mtk_layering_info *disp_info,
 			priv->data->mmsys_id == MMSYS_MT6761 ||
 			priv->data->mmsys_id == MMSYS_MT6877 ||
 			priv->data->mmsys_id == MMSYS_MT6781 ||
+			priv->data->mmsys_id == MMSYS_MT6785 ||
 			priv->data->mmsys_id == MMSYS_MT6833 ||
 			priv->data->mmsys_id == MMSYS_MT6853 ||
 			priv->data->mmsys_id == MMSYS_MT6885) &&
@@ -4992,6 +4994,7 @@ static int layering_rule_start(struct drm_mtk_layering_info *disp_info_user,
 		priv->data->mmsys_id == MMSYS_MT6853 ||
 		priv->data->mmsys_id == MMSYS_MT6833 ||
 		priv->data->mmsys_id == MMSYS_MT6781 ||
+		priv->data->mmsys_id == MMSYS_MT6785 ||
 		priv->data->mmsys_id == MMSYS_MT6877 ||
 		priv->data->mmsys_id == MMSYS_MT6885))
 		l_rule_ops->scenario_decision(dev, scn_decision_flag, scale_num);
@@ -5119,6 +5122,7 @@ static int layering_rule_start(struct drm_mtk_layering_info *disp_info_user,
 		priv->data->mmsys_id == MMSYS_MT6853 ||
 		priv->data->mmsys_id == MMSYS_MT6833 ||
 		priv->data->mmsys_id == MMSYS_MT6781 ||
+		priv->data->mmsys_id == MMSYS_MT6785 ||
 		priv->data->mmsys_id == MMSYS_MT6877 ||
 		priv->data->mmsys_id == MMSYS_MT6885)) {
 		scale_num = get_scale_cnt(&layering_info);

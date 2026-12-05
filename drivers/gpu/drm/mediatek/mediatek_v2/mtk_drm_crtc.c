@@ -136,7 +136,6 @@ static unsigned int cmdq_client_num;
 
 struct timespec64 atomic_flush_tval;
 struct timespec64 rdma_sof_tval;
-static void mmqos_hrt_dump(void);
 
 bool hdr_en;
 static const char * const crtc_gce_client_str[] = {
@@ -830,6 +829,7 @@ void mtk_drm_crtc_mini_dump(struct drm_crtc *crtc)
 	case MMSYS_MT2712:
 	case MMSYS_MT8173:
 	case MMSYS_MT6779:
+	case MMSYS_MT6785:
 		break;
 	case MMSYS_MT6885:
 		mmsys_config_dump_reg_mt6885(mtk_crtc->config_regs);
@@ -1012,6 +1012,7 @@ void mtk_drm_crtc_dump(struct drm_crtc *crtc)
 	case MMSYS_MT8173:
 		break;
 	case MMSYS_MT6779:
+	case MMSYS_MT6785:
 		break;
 	case MMSYS_MT6885:
 		mmsys_config_dump_reg_mt6885(mtk_crtc->config_regs);
@@ -1739,6 +1740,10 @@ void mtk_drm_crtc_analysis(struct drm_crtc *crtc)
 	case MMSYS_MT6835:
 		mmsys_config_dump_analysis_mt6835(mtk_crtc->config_regs);
 		mutex_dump_analysis_mt6835(mtk_crtc->mutex[0]);
+		break;
+	case MMSYS_MT6785:
+		mmsys_config_dump_analysis_mt6785(mtk_crtc->config_regs);
+		mutex_dump_analysis_mt6785(mtk_crtc->mutex[0]);
 		break;
 	default:
 		DDPPR_ERR("%s mtk drm not support mmsys id %d\n",

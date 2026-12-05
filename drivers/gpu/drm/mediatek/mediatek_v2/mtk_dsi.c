@@ -750,6 +750,7 @@ static void mtk_dsi_dphy_timconfig_v2(struct mtk_dsi *dsi, void *handle)
 		case MMSYS_MT6877:
 		case MMSYS_MT6833:
 		case MMSYS_MT6781:
+		case MMSYS_MT6785:
 			ui = 1000 / dsi->data_rate + 1;
 			cycle_time = 8000 / dsi->data_rate + 1;
 
@@ -1000,6 +1001,7 @@ static void mtk_dsi_dphy_timconfig_v1(struct mtk_dsi *dsi, void *handle)
 		case MMSYS_MT6877:
 		case MMSYS_MT6833:
 		case MMSYS_MT6781:
+		case MMSYS_MT6785:
 			ui = 1000 / dsi->data_rate + 1;
 			cycle_time = 8000 / dsi->data_rate + 1;
 
@@ -14914,6 +14916,7 @@ static const struct of_device_id mtk_dsi_of_match[] = {
 	{.compatible = "mediatek,mt6879-dsi", .data = &mt6879_dsi_driver_data},
 	{.compatible = "mediatek,mt6855-dsi", .data = &mt6855_dsi_driver_data},
 	{.compatible = "mediatek,mt6835-dsi", .data = &mt6835_dsi_driver_data},
+	{.compatible = "mediatek,mt6785-dsi", .data = &mt6785_dsi_driver_data},
 	{},
 };
 

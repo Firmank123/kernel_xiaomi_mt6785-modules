@@ -6044,6 +6044,28 @@ static const struct mtk_disp_ovl_data mt6779_ovl_driver_data = {
 	.source_bpc = 8,
 };
 
+static const struct mtk_disp_ovl_data mt6785_ovl_driver_data = {
+	.addr = DISP_REG_OVL_ADDR_MT6779,
+	.el_addr_offset = 0x04,
+	.el_hdr_addr = 0xfd0,
+	.el_hdr_addr_offset = 0x08,
+	.fmt_rgb565_is_0 = true,
+	.fmt_uyvy = 4U << 12,
+	.fmt_yuyv = 5U << 12,
+	.compr_info = &compr_info_mt6779,
+	.support_shadow = false,
+	.need_bypass_shadow = false,
+	.preultra_th_dc = 0xe0,
+	.fifo_size = 288,
+	.issue_req_th_dl = 191,
+	.issue_req_th_dc = 15,
+	.issue_req_th_urg_dl = 95,
+	.issue_req_th_urg_dc = 15,
+	.greq_num_dl = 0xbbbb,
+	.is_support_34bits = false,
+	.source_bpc = 8,
+};
+
 static const struct compress_info compr_info_mt6885  = {
 	.name = "AFBC_V1_2_MTK_1",
 	.l_config = &compr_l_config_AFBC_V1_2,
@@ -6516,6 +6538,8 @@ static const struct of_device_id mtk_disp_ovl_driver_dt_match[] = {
 	 .data = &mt6768_ovl_driver_data},
 	{.compatible = "mediatek,mt6779-disp-ovl",
 	 .data = &mt6779_ovl_driver_data},
+	{.compatible = "mediatek,mt6785-disp-ovl",
+	 .data = &mt6785_ovl_driver_data},
 	{.compatible = "mediatek,mt8173-disp-ovl",
 	 .data = &mt8173_ovl_driver_data},
 	{.compatible = "mediatek,mt6885-disp-ovl",

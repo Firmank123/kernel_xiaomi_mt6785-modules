@@ -35,6 +35,7 @@ struct mtk_drm_gem_obj {
 	size_t size;
 	unsigned long dma_attrs;
 	struct sg_table *sg;
+	struct page **pages;
 	bool sec;
 	bool is_dumb;
 	int sec_id;
@@ -62,6 +63,8 @@ void mtk_drm_gem_ion_free_handle(struct dma_buf *buf_hnd, const char *name,
 				int line);
 struct dma_buf *mtk_drm_gem_ion_import_handle(int fd);
 struct sg_table *mtk_gem_prime_get_sg_table(struct drm_gem_object *obj);
+int mtk_drm_gem_prime_vmap(struct drm_gem_object *obj, struct iosys_map *map);
+void mtk_drm_gem_prime_vunmap(struct drm_gem_object *obj, struct iosys_map *map);
 struct drm_gem_object *mtk_gem_prime_import(struct drm_device *dev,
 					    struct dma_buf *dma_buf);
 struct drm_gem_object *

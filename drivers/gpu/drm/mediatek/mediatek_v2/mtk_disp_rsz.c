@@ -1333,6 +1333,8 @@ static const struct of_device_id mtk_disp_rsz_driver_dt_match[] = {
 	 .data = &mt6897_rsz_driver_data},
 	{.compatible = "mediatek,mt6835-disp-rsz",
 	 .data = &mt6835_rsz_driver_data},
+	{.compatible = "mediatek,mt6785-disp-rsz",
+	 .data = &mt6785_rsz_driver_data},
 	{.compatible = "mediatek,mt6991-disp-rsz",
 	 .data = &mt6991_rsz_driver_data},
 	{},
