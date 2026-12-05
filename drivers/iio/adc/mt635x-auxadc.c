@@ -1289,6 +1289,7 @@ static int pmic_auxadc_suspend(struct platform_device *pdev, pm_message_t state)
 {
 	struct mt6397_chip *chip = dev_get_drvdata(pdev->dev.parent);
 
+	auxadc_cali_imix_r(NULL);
 	switch (chip->chip_id) {
 	case MT6359P_CHIP_ID:
 		/*enable MDRT wakeup when enter suspend */
@@ -1317,7 +1318,6 @@ static int pmic_auxadc_resume(struct platform_device *pdev)
 
 static int auxadc_suspend_enter(void)
 {
-	auxadc_cali_imix_r(NULL);
 #if AUXADC_DEBUG
 	/* Restore bat_temp_prev when entering suspend */
 	mt635x_bat_temp_cali(NULL, -1, -1);
