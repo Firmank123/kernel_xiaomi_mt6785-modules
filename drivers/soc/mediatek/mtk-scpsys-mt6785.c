@@ -369,5 +369,17 @@ static struct platform_driver mt6785_scpsys_drv = {
 	},
 };
 
+/*
+ * Register power domains at fs_initcall when built-in so SMI can acquire
+ * init-power-on before IOMMU/display probe without defer-queue races.
+ */
+#ifdef MODULE
 module_platform_driver(mt6785_scpsys_drv);
+#else
+static int __init mt6785_scpsys_drv_init(void)
+{
+	return platform_driver_register(&mt6785_scpsys_drv);
+}
+fs_initcall(mt6785_scpsys_drv_init);
+#endif
 MODULE_LICENSE("GPL");
