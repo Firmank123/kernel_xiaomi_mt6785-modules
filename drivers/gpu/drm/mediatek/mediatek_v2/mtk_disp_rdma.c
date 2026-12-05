@@ -1025,7 +1025,8 @@ static void mtk_rdma_config(struct mtk_ddp_comp *comp,
 
 	/* always set disp RDMA 10bit, no by panel(8bit/10bit) */
 	/* dither setting will set by panel */
-	if (priv->data->mmsys_id == MMSYS_MT6877)
+	if (priv->data->mmsys_id == MMSYS_MT6877 ||
+	    priv->data->mmsys_id == MMSYS_MT6785)
 		mtk_ddp_write_mask(comp, 0,
 				DISP_REG_RDMA_GLOBAL_CON, RDMA_RG_PIXEL_10_BIT,
 				handle);

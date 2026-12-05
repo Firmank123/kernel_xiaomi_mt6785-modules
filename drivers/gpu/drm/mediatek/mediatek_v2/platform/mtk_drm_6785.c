@@ -48,6 +48,7 @@ const struct mtk_disp_rdma_data mt6785_rdma_driver_data = {
 	.urgent_low_us = 110,
 	.urgent_high_us = 120,
 	.sodi_config = mt6785_mtk_sodi_config,
+	.shadow_update_reg = 0x00bc,
 	.support_shadow = false,
 	.need_bypass_shadow = false,
 	.has_greq_urg_num = true,

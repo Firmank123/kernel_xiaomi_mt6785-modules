@@ -2684,7 +2684,8 @@ static void mtk_dsi_ps_control_vact(struct mtk_dsi *dsi)
 					priv->data->mmsys_id == MMSYS_MT6833 ||
 					priv->data->mmsys_id == MMSYS_MT6885 ||
 					priv->data->mmsys_id == MMSYS_MT6853 ||
-					priv->data->mmsys_id == MMSYS_MT6781))
+					priv->data->mmsys_id == MMSYS_MT6781 ||
+					priv->data->mmsys_id == MMSYS_MT6785))
 				SET_VAL_MASK(value, mask, ps_wc * line_back_to_LP, DSI_PS_WC);
 			else
 				SET_VAL_MASK(value, mask, ps_wc, DSI_PS_WC);
