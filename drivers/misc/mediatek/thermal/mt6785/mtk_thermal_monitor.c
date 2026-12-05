@@ -2083,7 +2083,7 @@ static int __init thermal_monitor_init(void)
 		mtktscharger_init();
 		mtk_imgs_init();
 		mtkts_dctm_init();
-		//wmt_tm_init();
+		wmt_tm_init();
 		tsallts_init();
 		return 0;
 }
@@ -2123,7 +2123,7 @@ static void __exit thermal_monitor_exit(void)
 	mtktscharger_exit();
 	mtk_imgs_exit();
 	mtkts_dctm_exit();
-	//wmt_tm_deinit();
+	wmt_tm_deinit();
 	tsallts_exit();
 }
 

@@ -74,7 +74,7 @@ thermal_monitor-y += common/thermal_zones/mtk_ts_charger_p329.o
 endif
 
 
-ifeq ($(strip $(CONFIG_MTK_PLAT_POWER_6853)$(CONFIG_MTK_PLAT_POWER_6785)),)
+ifeq ($(strip $(CONFIG_MTK_PLAT_POWER_6853)),)
 thermal_monitor-y += common/thermal_zones/mtk_ts_wmt.o
 endif
 
