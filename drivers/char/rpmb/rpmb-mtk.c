@@ -59,7 +59,9 @@ static struct mmc_host *mtk_mmc_host[] = {NULL};
 
 /* #define __RPMB_MTK_DEBUG_MSG */
 /* #define __RPMB_MTK_DEBUG_HMAC_VERIFY */
+#if !IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)
 #define __RPMB_KERNEL_NL_SUPPORT
+#endif
 #define __RPMB_IOCTL_SUPPORT
 
 /* TEE usage */
