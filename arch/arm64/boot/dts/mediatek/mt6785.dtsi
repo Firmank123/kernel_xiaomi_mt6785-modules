@@ -506,6 +506,15 @@
 			interrupt-parent = <&gic>;
 			mediatek,eint = <&eint>;
 
+			i2c0_pins: i2c0-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO51__FUNC_SCL0>,
+						 <PINMUX_GPIO52__FUNC_SDA0>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
 			i2c5_pins: i2c5-pins {
 				pins-bus {
 					pinmux = <PINMUX_GPIO28__FUNC_SCL5>,
@@ -886,7 +895,11 @@
 			clocks = <&infracfg_ao INFRACFG_AO_I2C0_CG>,
 				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>;
 			clock-names = "main", "dma";
-			clock-div = <5>;
+			clock-div = <1>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c0_pins>;
+			scl-gpio-id = <51>;
+			sda-gpio-id = <52>;
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "disabled";
