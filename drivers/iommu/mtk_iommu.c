@@ -3038,8 +3038,11 @@ out:
 		disp_power_on |= of_property_read_bool(larbnode, "init-power-on");
 
 		plarbdev = of_find_device_by_node(larbnode);
-		if (!plarbdev) {
-			dev_err(dev, "%s, can't find larb dev:%d !\n", __func__, i);
+		if (!plarbdev || !device_is_bound(&plarbdev->dev)) {
+			if (!plarbdev)
+				dev_err(dev, "%s, can't find larb dev:%d !\n", __func__, i);
+			else
+				platform_device_put(plarbdev);
 			of_node_put(larbnode);
 			return -EPROBE_DEFER;
 		}
@@ -3091,8 +3094,12 @@ repeat:
 		}
 	}
 	pcommdev = of_find_device_by_node(smicomm_node);
-	if (!pcommdev)
-		return -ENODEV;
+	if (!pcommdev || !device_is_bound(&pcommdev->dev)) {
+		if (pcommdev)
+			platform_device_put(pcommdev);
+		of_node_put(smicomm_node);
+		return -EPROBE_DEFER;
+	}
 	of_node_put(smicomm_node);
 	data->smicomm_dev = &pcommdev->dev;
 	pr_info("%s, smi_common:%s, iommu_dev:%s\n", __func__,
