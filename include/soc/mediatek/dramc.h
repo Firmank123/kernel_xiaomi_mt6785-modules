@@ -80,10 +80,17 @@ enum DRAM_TYPE {
 #define DPM_IRQ_CHA	0
 #define DPM_IRQ_CHB	1
 
+#if IS_ENABLED(CONFIG_MTK_DRAMC)
 int mtk_dramc_get_steps_freq(unsigned int step);
 unsigned int mtk_dramc_get_ddr_type(void);
 unsigned int mtk_dramc_get_data_rate(void);
 unsigned int mtk_dramc_get_mr4(unsigned int ch);
+#else
+static inline int mtk_dramc_get_steps_freq(unsigned int step) { return 0; }
+static inline unsigned int mtk_dramc_get_ddr_type(void) { return 0; }
+static inline unsigned int mtk_dramc_get_data_rate(void) { return 0; }
+static inline unsigned int mtk_dramc_get_mr4(unsigned int ch) { return 0; }
+#endif
 
 #endif /* __DRAMC_H__ */
 
