@@ -23,7 +23,14 @@ int dma_buf_set_gid(struct dma_buf *dmabuf, int gid);
 int dma_buf_get_gid(struct dma_buf *dmabuf);
 
 /* return 0 means error */
+#if IS_ENABLED(CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM) && !IS_ENABLED(CONFIG_GRT_HYPERVISOR)
 u64 dmabuf_to_secure_handle(const struct dma_buf *dmabuf);
+#else
+static inline u64 dmabuf_to_secure_handle(const struct dma_buf *dmabuf)
+{
+	return 0;
+}
+#endif
 
 int is_system_heap_dmabuf(const struct dma_buf *dmabuf);
 int is_mtk_mm_heap_dmabuf(const struct dma_buf *dmabuf);
