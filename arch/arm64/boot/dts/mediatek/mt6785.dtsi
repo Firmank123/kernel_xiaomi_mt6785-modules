@@ -662,6 +662,13 @@
 						regulator-max-microvolt = <1900000>;
 						regulator-always-on;
 					};
+
+					mt6359p_vsram_others_reg: ldo-vsram-others {
+						regulator-name = "vsram_others";
+						regulator-min-microvolt = <500000>;
+						regulator-max-microvolt = <1193750>;
+						regulator-always-on;
+					};
 				};
 			};
 		};
@@ -946,13 +953,8 @@
 				     <GIC_SPI 312 IRQ_TYPE_LEVEL_LOW>,
 				     <GIC_SPI 313 IRQ_TYPE_LEVEL_LOW>;
 			interrupt-names = "GPU", "MMU", "JOB", "EVENT", "PWR";
-			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG0>,
-					<&scpsys MT6785_POWER_DOMAIN_MFG1>,
-					<&scpsys MT6785_POWER_DOMAIN_MFG2>,
-					<&scpsys MT6785_POWER_DOMAIN_MFG3>,
-					<&scpsys MT6785_POWER_DOMAIN_MFG4>,
-					<&scpsys MT6785_POWER_DOMAIN_MFG5>;
-			status = "disabled";
+			ged-supply = <&ged>;
+			status = "okay";
 		};
 
 		mfgcfg: mfgcfg@13fbf000 {
@@ -961,9 +963,50 @@
 			#clock-cells = <1>;
 		};
 
+		mfg2: mfg2 {
+			compatible = "mediatek,mt6785-mfg2";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG2>;
+		};
+
+		mfg3: mfg3 {
+			compatible = "mediatek,mt6785-mfg3";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG3>;
+		};
+
+		mfg4: mfg4 {
+			compatible = "mediatek,mt6785-mfg4";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG4>;
+		};
+
+		mfg5: mfg5 {
+			compatible = "mediatek,mt6785-mfg5";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG5>;
+		};
+
 		gpufreq: gpufreq {
 			compatible = "mediatek,mt6785-gpufreq";
-			status = "disabled";
+			clocks = <&topckgen TOP_MUX_MFG>,
+				 <&topckgen TOP_MFGPLL_CK>,
+				 <&topckgen TOP_MAINPLL_D5>,
+				 <&mfgcfg MFGCFG_BG3D>;
+			clock-names = "clk_mux",
+				      "clk_main_parent",
+				      "clk_sub_parent",
+				      "subsys_mfg_cg";
+			_vgpu-supply = <&mt6359p_vgpu11_reg>;
+			_vsram_gpu-supply = <&mt6359p_vsram_others_reg>;
+			status = "okay";
+		};
+
+		gpufreq_wrapper: gpufreq_wrapper {
+			compatible = "mediatek,gpufreq_wrapper";
+			gpueb-support = <0>;
+			status = "okay";
+		};
+
+		ged: ged {
+			compatible = "mediatek,ged";
+			gpufreq-supply = <&gpufreq>;
 		};
 
 		mmsys_config: syscon@14000000 {
