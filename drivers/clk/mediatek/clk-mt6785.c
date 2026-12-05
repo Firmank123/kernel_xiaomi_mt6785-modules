@@ -4420,7 +4420,7 @@ static const struct of_device_id of_match_clk_mt6785[] = {
 		.compatible = "mediatek,mt6785-imgsys",
 		.data = mtk_imgsys_init,
 	}, {
-		.compatible = "mediatek,mt6785-mmsys",
+		.compatible = "mediatek,mt6785-mmsys_config",
 		.data = mtk_mmsys_config_init,
 	}, {
 		.compatible = "mediatek,mt6785-mfgcfg",
