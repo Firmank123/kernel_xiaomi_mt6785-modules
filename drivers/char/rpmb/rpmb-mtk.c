@@ -156,6 +156,17 @@ enum ufs_ioctl {
 	RPMB_IOCTL_PROGRAM_KEY_REGION3 = 5,
 };
 
+#if IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)
+#define RPMB_DATA_BUFF_SIZE (1024 * 24)
+#define RPMB_IOCTL_SOTER_WRITE_DATA   5
+#define RPMB_IOCTL_SOTER_READ_DATA    6
+#define RPMB_IOCTL_SOTER_GET_CNT      7
+#define RPMB_IOCTL_SOTER_GET_WR_SIZE  8
+#define RPMB_IOCTL_SOTER_SET_KEY      9
+
+extern u16 rpmb_get_rw_size(struct rpmb_dev *rdev);
+#endif
+
 enum rpmb_region {
 	RPMB_REGION0 = 0,
 	RPMB_REGION1,
@@ -742,7 +753,7 @@ out:
 	return ret;
 }
 
-#if IS_ENABLED(CONFIG_TRUSTONIC_TEE_SUPPORT)
+#if IS_ENABLED(CONFIG_TRUSTONIC_TEE_SUPPORT) || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)
 static int rpmb_req_read_data_ufs(u8 *frame, u32 blk_cnt)
 {
 	struct rpmb_data rpmbdata;
@@ -859,6 +870,45 @@ out:
 	return ret;
 }
 
+#if IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)
+static int ut_rpmb_req_set_key_ufs(u8 *frame)
+{
+	struct rpmb_data data;
+	struct rpmb_dev *rawdev_ufs_rpmb;
+	int ret;
+
+	rawdev_ufs_rpmb = ufs_mtk_rpmb_get_raw_dev();
+	if (!rawdev_ufs_rpmb)
+		return RPMB_ALLOC_ERROR;
+
+	data.ocmd.frames = rpmb_alloc_frames(1);
+	if (!data.ocmd.frames)
+		return RPMB_ALLOC_ERROR;
+
+	data.ocmd.nframes = 1;
+	data.req_type = RPMB_PROGRAM_KEY;
+	data.icmd.nframes = 1;
+	data.icmd.frames = (struct rpmb_frame *)frame;
+
+	ret = rpmb_cmd_req(rawdev_ufs_rpmb, &data, 0);
+	if (ret)
+		MSG(ERR, "%s: rpmb_cmd_req IO error, ret %d (0x%x)\n",
+			__func__, ret, ret);
+
+	memcpy(frame, data.ocmd.frames, RPMB_SZ_FRAME);
+	if (data.ocmd.frames->result) {
+		MSG(ERR, "%s, result error!!! (%x)\n", __func__,
+			cpu_to_be16(data.ocmd.frames->result));
+		ret = RPMB_RESULT_ERROR;
+	}
+	kfree(data.ocmd.frames);
+	MSG(DBG_INFO, "%s: ret 0x%x\n", __func__, ret);
+	return ret;
+}
+#endif
+#endif
+
+#if IS_ENABLED(CONFIG_TRUSTONIC_TEE_SUPPORT)
 static int rpmb_req_purge_enable(u8 region, u8 *frame)
 {
 	int ret = 0;
@@ -2702,8 +2752,78 @@ static long rpmb_ioctl_ufs(struct file *pfile, unsigned int cmd, unsigned long a
 	struct ufs_mtk_host *host;
 
 	rawdev_ufs_rpmb = ufs_mtk_rpmb_get_raw_dev();
+	if (!rawdev_ufs_rpmb)
+		return -ENODEV;
 	hba = dev_get_drvdata(rawdev_ufs_rpmb->dev.parent);
 	host = ufshcd_get_variant(hba);
+
+#if IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)
+	if (cmd == RPMB_IOCTL_SOTER_WRITE_DATA ||
+	    cmd == RPMB_IOCTL_SOTER_READ_DATA ||
+	    cmd == RPMB_IOCTL_SOTER_GET_CNT ||
+	    cmd == RPMB_IOCTL_SOTER_GET_WR_SIZE ||
+	    cmd == RPMB_IOCTL_SOTER_SET_KEY) {
+		u32 arg_k = 0;
+		u32 rpmb_size = 0;
+		u8 *soter_buf = NULL;
+
+		if (cmd == RPMB_IOCTL_SOTER_GET_CNT) {
+			err = rpmb_req_get_wc_ufs(RPMB_REGION0, NULL, &arg_k, NULL);
+			if (err) {
+				MSG(ERR, "%s, Microtrust get rpmb write counter failed (%x)\n",
+				    __func__, err);
+				return err;
+			}
+			if (copy_to_user((void __user *)arg, &arg_k, sizeof(u32)))
+				return -EFAULT;
+			return 0;
+		}
+
+		if (cmd == RPMB_IOCTL_SOTER_GET_WR_SIZE) {
+			arg_k = rpmb_get_rw_size(rawdev_ufs_rpmb);
+			if (copy_to_user((void __user *)arg, &arg_k, sizeof(u32)))
+				return -EFAULT;
+			return 0;
+		}
+
+		if (copy_from_user(&rpmb_size, (void __user *)arg, sizeof(u32)))
+			return -EFAULT;
+
+		if (rpmb_size < RPMB_SZ_FRAME ||
+		    rpmb_size > (RPMB_DATA_BUFF_SIZE - sizeof(u32)) ||
+		    (rpmb_size % RPMB_SZ_FRAME) != 0) {
+			MSG(ERR, "%s, invalid soter rpmb size (%u)\n",
+			    __func__, rpmb_size);
+			return -EINVAL;
+		}
+
+		soter_buf = kzalloc(sizeof(u32) + rpmb_size, GFP_KERNEL);
+		if (!soter_buf)
+			return -ENOMEM;
+
+		if (copy_from_user(soter_buf, (void __user *)arg,
+				   sizeof(u32) + rpmb_size)) {
+			kfree_sensitive(soter_buf);
+			return -EFAULT;
+		}
+
+		if (cmd == RPMB_IOCTL_SOTER_WRITE_DATA)
+			err = rpmb_req_write_data_ufs(soter_buf + sizeof(u32),
+						      rpmb_size / RPMB_SZ_FRAME);
+		else if (cmd == RPMB_IOCTL_SOTER_READ_DATA)
+			err = rpmb_req_read_data_ufs(soter_buf + sizeof(u32),
+						     rpmb_size / RPMB_SZ_FRAME);
+		else
+			err = ut_rpmb_req_set_key_ufs(soter_buf + sizeof(u32));
+
+		if (!err && copy_to_user((void __user *)arg, soter_buf,
+					 sizeof(u32) + rpmb_size))
+			err = -EFAULT;
+
+		kfree_sensitive(soter_buf);
+		return err;
+	}
+#endif
 
 	n = copy_from_user(&param, (void *)arg, sizeof(param));
 
