@@ -1903,8 +1903,7 @@
 			clock-names = "main", "dma", "arb";
 			clock-div = <1>;
 			clock-frequency = <400000>;
-			ch-offset-i2c = <0x100>;
-			ch-offset-dma = <0x80>;
+			mediatek,control-rs-stop;
 			pinctrl-names = "default";
 			pinctrl-0 = <&i2c2_pins>;
 			scl-gpio-id = <112>;
@@ -1924,7 +1923,7 @@
 				status = "okay";
 			};
 			camera_main_eeprom_mtk: camera_main_eeprom@50 {
-				compatible = "mediatek,camera_main_eeprom";
+				compatible = "mediatek,camera_main_eeprom", "mediatek,camera_eeprom";
 				reg = <0x50>;
 				status = "okay";
 			};
@@ -1934,7 +1933,7 @@
 				status = "okay";
 			};
 			camera_main_three_eeprom_mtk: camera_main_three_eeprom@52 {
-				compatible = "mediatek,camera_main_three_eeprom";
+				compatible = "mediatek,camera_main_three_eeprom", "mediatek,camera_eeprom";
 				reg = <0x52>;
 				status = "okay";
 			};
@@ -1952,8 +1951,7 @@
 			clock-names = "main", "dma", "arb";
 			clock-div = <1>;
 			clock-frequency = <400000>;
-			ch-offset-i2c = <0x100>;
-			ch-offset-dma = <0x80>;
+			mediatek,control-rs-stop;
 			pinctrl-names = "default";
 			pinctrl-0 = <&i2c4_pins>;
 			scl-gpio-id = <110>;
@@ -1973,7 +1971,7 @@
 				status = "okay";
 			};
 			camera_sub_eeprom_mtk: camera_sub_eeprom@52 {
-				compatible = "mediatek,camera_sub_eeprom";
+				compatible = "mediatek,camera_sub_eeprom", "mediatek,camera_eeprom";
 				reg = <0x52>;
 				status = "okay";
 			};
@@ -1988,7 +1986,7 @@
 				status = "okay";
 			};
 			camera_main_two_eeprom_mtk: camera_main_two_eeprom@50 {
-				compatible = "mediatek,camera_main_two_eeprom";
+				compatible = "mediatek,camera_main_two_eeprom", "mediatek,camera_eeprom";
 				reg = <0x50>;
 				status = "okay";
 			};
