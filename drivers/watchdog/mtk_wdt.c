@@ -75,6 +75,7 @@ struct mtk_wdt_dev {
 	void __iomem *wdt_base;
 	spinlock_t lock; /* protects WDT_SWSYSRST reg */
 	struct reset_controller_dev rcdev;
+	bool suspended;
 };
 
 struct mtk_wdt_data {
@@ -190,6 +191,9 @@ static int mtk_wdt_ping(struct watchdog_device *wdt_dev)
 	struct mtk_wdt_dev *mtk_wdt = watchdog_get_drvdata(wdt_dev);
 	void __iomem *wdt_base = mtk_wdt->wdt_base;
 
+	if (mtk_wdt->suspended)
+		return 0;
+
 	iowrite32(WDT_RST_RELOAD, wdt_base + WDT_RST);
 	pr_info("[wdtk] kick watchdog\n");
 
@@ -237,9 +241,8 @@ static void mtk_wdt_init(struct watchdog_device *wdt_dev)
 	}
 }
 
-static int mtk_wdt_stop(struct watchdog_device *wdt_dev)
+static void mtk_wdt_hw_stop(struct mtk_wdt_dev *mtk_wdt)
 {
-	struct mtk_wdt_dev *mtk_wdt = watchdog_get_drvdata(wdt_dev);
 	void __iomem *wdt_base = mtk_wdt->wdt_base;
 	u32 reg;
 
@@ -247,7 +250,13 @@ static int mtk_wdt_stop(struct watchdog_device *wdt_dev)
 	reg &= ~WDT_MODE_EN;
 	reg |= WDT_MODE_KEY;
 	iowrite32(reg, wdt_base + WDT_MODE);
+}
 
+static int mtk_wdt_stop(struct watchdog_device *wdt_dev)
+{
+	struct mtk_wdt_dev *mtk_wdt = watchdog_get_drvdata(wdt_dev);
+
+	mtk_wdt_hw_stop(mtk_wdt);
 	clear_bit(WDOG_HW_RUNNING, &wdt_dev->status);
 
 	return 0;
@@ -427,8 +436,17 @@ static int mtk_wdt_suspend(struct device *dev)
 {
 	struct mtk_wdt_dev *mtk_wdt = dev_get_drvdata(dev);
 
-	if (watchdog_active(&mtk_wdt->wdt_dev))
-		mtk_wdt_stop(&mtk_wdt->wdt_dev);
+	/*
+	 * Stop only the hardware timer while keeping WDOG_HW_RUNNING intact so
+	 * the watchdog core kthread keeps pinging TopRGU after resume when no
+	 * userspace daemon holds /dev/watchdog0 open.
+	 */
+	mtk_wdt->suspended = false;
+	if (watchdog_active(&mtk_wdt->wdt_dev) ||
+	    watchdog_hw_running(&mtk_wdt->wdt_dev)) {
+		mtk_wdt->suspended = true;
+		mtk_wdt_hw_stop(mtk_wdt);
+	}
 
 	return 0;
 }
@@ -437,7 +455,8 @@ static int mtk_wdt_resume(struct device *dev)
 {
 	struct mtk_wdt_dev *mtk_wdt = dev_get_drvdata(dev);
 
-	if (watchdog_active(&mtk_wdt->wdt_dev)) {
+	if (mtk_wdt->suspended) {
+		mtk_wdt->suspended = false;
 		mtk_wdt_start(&mtk_wdt->wdt_dev);
 		mtk_wdt_ping(&mtk_wdt->wdt_dev);
 	}
