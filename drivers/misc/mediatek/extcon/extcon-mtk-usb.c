@@ -187,6 +187,10 @@ static void mtk_usb_extcon_update_role(struct work_struct *work)
 		else
 			usb_role_switch_set_role(extcon->role_sw, new_dr);
 	}
+#else
+	/* usb role switch */
+	if (extcon->role_sw)
+		usb_role_switch_set_role(extcon->role_sw, new_dr);
 #endif /* CONFIG_OEM_TINNO_CHARGER */
 /* TN End modified by jirui.li/860702 20240814 CR/EKLAMU-265 */
 
@@ -368,13 +372,12 @@ static int mtk_usb_extcon_set_vbus_v1(struct mtk_extcon_info *extcon, bool is_on
 static int mtk_usb_extcon_set_vbus(struct mtk_extcon_info *extcon,
 							bool is_on)
 {
-	int ret;
+	int ret = 0;
 #if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
 	ret = mtk_usb_extcon_set_vbus_v1(extcon, is_on);
 #else
 	struct regulator *vbus = extcon->vbus;
 	struct device *dev = extcon->dev;
-	int ret;
 
 	/* vbus is optional */
 	if (!vbus || extcon->vbus_on == is_on)
@@ -508,8 +511,6 @@ static DEVICE_ATTR_RW(vbus_switch);
 
 static int mtk_usb_extcon_vbus_init(struct mtk_extcon_info *extcon)
 {
-	return 0;
-
 	int ret = 0;
 	struct device *dev = extcon->dev;
 
@@ -941,6 +942,10 @@ static int mtk_usb_extcon_probe(struct platform_device *pdev)
 #endif /* CONFIG_OEM_TINNO_CHARGER */
 /* TN End modified by jirui.li/860702 20240814 CR/EKLAMU-265 */
 	platform_set_drvdata(pdev, extcon);
+
+	if (extcon->usb_psy)
+		queue_delayed_work(system_power_efficient_wq,
+				   &extcon->wq_psy, 0);
 
 	return 0;
 }

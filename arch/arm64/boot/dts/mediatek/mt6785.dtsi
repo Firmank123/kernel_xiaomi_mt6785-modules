@@ -37,6 +37,7 @@
 		serial1 = &apuart1;
 		spi0 = &spi0;
 		spi3 = &spi3;
+		i2c7 = &i2c7;
 		ovl0 = &disp_ovl0;
 		ovl3 = &disp_ovl0_2l;
 		rdma0 = &disp_rdma0;
@@ -819,7 +820,7 @@
 
 		/* common */
 		battery_cv = <4450000>;
-		max_charger_voltage = <6500000>;
+		max_charger_voltage = <12000000>;
 		min_charger_voltage = <4600000>;
 
 		/* sw jeita */
@@ -859,6 +860,42 @@
 		min_charger_voltage_1 = <4400000>;
 		min_charger_voltage_2 = <4200000>;
 		max_dmivr_charger_current = <1800000>;
+	};
+
+	pd_adapter: pd_adapter {
+		compatible = "mediatek,pd_adapter";
+		adapter_name = "pd_adapter";
+	};
+
+	rt-pd-manager {
+		compatible = "mediatek,rt-pd-manager";
+	};
+
+	pdc: pdc {
+		compatible = "mediatek,charger,pd";
+		min_charger_voltage = <4600000>;
+		pd_vbus_low_bound = <5000000>;
+		pd_vbus_upper_bound = <9000000>;
+		vsys_watt = <5000000>;
+		ibus_err = <50>;
+		sc_input_current = <3000000>;
+		sc_charger_current = <3600000>;
+	};
+
+	extcon_usb: extcon_usb {
+		compatible = "mediatek,extcon-usb";
+		charger = <&mt6360_chg>;
+		vbus-supply = <&otg_vbus>;
+		vbus-voltage = <5000000>;
+		vbus-current = <1800000>;
+		tcpc = "type_c_port0";
+		mediatek,bypss-typec-sink = <1>;
+		mediatek,u2;
+		port {
+			usb_role: endpoint@0 {
+				remote-endpoint = <&mtu3_drd_switch>;
+			};
+		};
 	};
 
 	mrdump_ext_rst: mrdump_ext_rst {
@@ -1048,9 +1085,13 @@
 				 <&topckgen TOP_MUX_CAM>,
 				 <&topckgen TOP_MUX_IMG>,
 				 <&topckgen TOP_MUX_VDEC>,
-				 <&topckgen TOP_MUX_VENC>;
+				 <&topckgen TOP_MUX_VENC>,
+				 <&venc_gcon VENC_GCON_LARB>,
+				 <&venc_gcon VENC_GCON_GALS>,
+				 <&vdec_gcon VDEC_LARB1>;
 			clock-names = "disp", "mfg", "audio",
-				      "cam", "isp", "vdec", "venc";
+				      "cam", "isp", "vdec", "venc",
+				      "venc-0", "venc-1", "vdec-0";
 			infracfg = <&infracfg_ao>;
 			smi_comm = <&smi_common>;
 		};
@@ -1288,12 +1329,16 @@
 						regulator-name = "vgpu11";
 						regulator-min-microvolt = <400000>;
 						regulator-max-microvolt = <1193750>;
+						regulator-enable-ramp-delay = <200>;
+						regulator-ramp-delay = <5000>;
 					};
 
 					mt6359p_vpu_reg: buck-vpu {
 						regulator-name = "vpu";
 						regulator-min-microvolt = <400000>;
 						regulator-max-microvolt = <1193750>;
+						regulator-enable-ramp-delay = <200>;
+						regulator-ramp-delay = <5000>;
 					};
 
 					mt6359p_vcore_reg: buck-vcore {
@@ -1649,6 +1694,8 @@
 					batoc_notify = <0>;
 					charger = <&mt6360_chg>;
 					bc12_ref = <&mtk_ctd>;
+					phys = <&u2port0 PHY_TYPE_USB2>;
+					phy-names = "usb2-phy";
 
 					otg_vbus: usb-otg-vbus {
 						regulator-compatible = "usb-otg-vbus";
@@ -1800,6 +1847,24 @@
 			};
 		};
 
+		i2c7: i2c@1101a000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x1101a000 0 0x1000>,
+			      <0 0x11000680 0 0x80>;
+			interrupts = <GIC_SPI 112 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C7_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C0_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <100000>;
+			ch-offset-i2c = <0x100>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+		};
+
 		ssusb: mtu3@11201000 {
 			compatible = "mediatek,mt6785-mtu3", "mediatek,mtu3";
 			reg = <0 0x11201000 0 0x2e00>,
@@ -1815,11 +1880,30 @@
 			#address-cells = <2>;
 			#size-cells = <2>;
 			ranges;
-			dr_mode = "peripheral";
+			dr_mode = "otg";
 			maximum-speed = "high-speed";
 			mediatek,u3p-dis-msk = <1>;
 			mediatek,force-vbus = <1>;
+			mediatek,clk-mgr;
+			usb-role-switch;
+			role-switch-default-mode = "none";
 			status = "okay";
+
+			port {
+				mtu3_drd_switch: endpoint@0 {
+					remote-endpoint = <&usb_role>;
+				};
+			};
+
+			usb_host: xhci0@11200000 {
+				compatible = "mediatek,mtk-xhci";
+				reg = <0 0x11200000 0 0x1000>;
+				reg-names = "mac";
+				interrupts = <GIC_SPI 97 IRQ_TYPE_LEVEL_LOW>;
+				clocks = <&infracfg_ao INFRACFG_AO_SSUSB_XHCI_CG>;
+				clock-names = "sys_ck";
+				status = "okay";
+			};
 		};
 
 		ufshci: ufshci@11270000 {
