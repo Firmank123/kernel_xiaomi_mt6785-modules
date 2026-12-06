@@ -1039,6 +1039,24 @@
 				};
 			};
 
+			i2c2_pins: i2c2-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO112__FUNC_SCL2>,
+						 <PINMUX_GPIO113__FUNC_SDA2>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			i2c4_pins: i2c4-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO110__FUNC_SCL4>,
+						 <PINMUX_GPIO111__FUNC_SDA4>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
 			i2c3_pins: i2c3-pins {
 				pins-bus {
 					pinmux = <PINMUX_GPIO55__FUNC_SCL3>,
@@ -1886,6 +1904,11 @@
 			clock-div = <1>;
 			clock-frequency = <400000>;
 			ch-offset-i2c = <0x100>;
+			ch-offset-dma = <0x80>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c2_pins>;
+			scl-gpio-id = <112>;
+			sda-gpio-id = <113>;
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "okay";
@@ -1930,6 +1953,11 @@
 			clock-div = <1>;
 			clock-frequency = <400000>;
 			ch-offset-i2c = <0x100>;
+			ch-offset-dma = <0x80>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c4_pins>;
+			scl-gpio-id = <110>;
+			sda-gpio-id = <111>;
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "okay";

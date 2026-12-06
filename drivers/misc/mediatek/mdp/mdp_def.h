@@ -12,7 +12,7 @@
 #include "cmdq_subsys_common.h"
 #include "mdp_event_common.h"
 
-#define MDP_DRIVER_DEVICE_NAME         "mtk_mdp"
+#define MDP_DRIVER_DEVICE_NAME         "mtk_cmdq"
 
 /* #define MDP_COMMON_ENG_SUPPORT */
 #ifdef MDP_COMMON_ENG_SUPPORT
