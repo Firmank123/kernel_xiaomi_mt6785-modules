@@ -1902,7 +1902,7 @@
 			compatible = "mediatek,mt6781-i2c",
 				     "mediatek,mt8183-i2c";
 			reg = <0 0x11009000 0 0x1000>,
-			      <0 0x11000200 0 0x80>;
+			      <0 0x11000180 0 0x180>;
 			interrupts = <GIC_SPI 107 IRQ_TYPE_LEVEL_LOW>;
 			clocks = <&infracfg_ao INFRACFG_AO_I2C2_CG>,
 				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
@@ -1952,7 +1952,7 @@
 			compatible = "mediatek,mt6781-i2c",
 				     "mediatek,mt8183-i2c";
 			reg = <0 0x11011000 0 0x1000>,
-			      <0 0x11000400 0 0x80>;
+			      <0 0x11000380 0 0x180>;
 			interrupts = <GIC_SPI 109 IRQ_TYPE_LEVEL_LOW>;
 			clocks = <&infracfg_ao INFRACFG_AO_I2C4_CG>,
 				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,

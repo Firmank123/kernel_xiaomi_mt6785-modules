@@ -338,6 +338,11 @@ static int mdp_sync_open(struct inode *inode, struct file *file)
 	struct sync_timeline *obj;
 	char task_comm[TASK_COMM_LEN];
 
+#if IS_ENABLED(CONFIG_MTK_MDP_MT6785)
+	if (from_kuid_munged(current_user_ns(), current_euid()) == 1000)
+		return -EACCES;
+#endif
+
 	get_task_comm(task_comm, current);
 
 	obj = mdp_timeline_create(task_comm);
