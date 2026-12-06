@@ -9,3 +9,9 @@ config MTK_CAMERA_ISP_RAW_SUPPORT
 
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/cameraisp/src/isp_4/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/cameraisp/src/isp_3/Kconfig"
+
+config MTK_CAMERA_ISP_RAW_SUPPORT_MT6785
+	tristate "[ISP] MT6785 ISP 5.0 driver"
+	depends on MTK_CAMERA_ISP_RAW_SUPPORT
+	help
+	  Enable to build the MT6785 ISP 5.0 camera driver (/dev/camera-isp).
