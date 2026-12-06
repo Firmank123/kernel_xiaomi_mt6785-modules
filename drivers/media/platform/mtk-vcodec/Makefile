@@ -31,12 +31,17 @@ ifeq ($(CONFIG_VIDEO_MEDIATEK_VCODEC_V1),y)
 	                       mtk-vcodec-enc-v1.o
 
 	mtk-vcodec-dec-v1-$(CONFIG_DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC) += \
-			v1/mtk_vcodec_dec_pm_plat.o \
-			v1/vcodec_dvfs.o
+			v1/mtk_vcodec_dec_pm_plat.o
 
 	mtk-vcodec-enc-v1-$(CONFIG_DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC) += \
-			v1/mtk_vcodec_enc_pm_plat.o \
-			v1/vcodec_dvfs.o
+			v1/mtk_vcodec_enc_pm_plat.o
+
+ifeq ($(CONFIG_DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC),y)
+	mtk-vcodec-common-y += v1/vcodec_dvfs.o
+else
+	mtk-vcodec-dec-v1-m += v1/vcodec_dvfs.o
+	mtk-vcodec-enc-v1-m += v1/vcodec_dvfs.o
+endif
 
 	mtk-vcodec-dec-v1-$(CONFIG_DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC) += $(mtk-vcodec-dec-m) $(mtk-vcodec-dec-y)
 	mtk-vcodec-enc-v1-$(CONFIG_DEVICE_MODULES_VIDEO_MEDIATEK_VCODEC) += $(mtk-vcodec-enc-m) $(mtk-vcodec-enc-y)
