@@ -404,7 +404,7 @@ int pr_detect_count;
 
 #ifdef ENABLE_KEEP_ION_HANDLE
 #define _ion_keep_max_   (64)/*32*/
-static void *pIon_client;
+static void *pIon_client = (void *)1;
 static struct mutex ion_client_mutex;
 /*prevent isp race condition in vulunerbility test*/
 static struct mutex open_isp_mutex;

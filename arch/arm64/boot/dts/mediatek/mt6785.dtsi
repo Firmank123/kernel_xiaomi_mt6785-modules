@@ -1106,10 +1106,17 @@
 				 <&topckgen TOP_MUX_VENC>,
 				 <&venc_gcon VENC_GCON_LARB>,
 				 <&venc_gcon VENC_GCON_GALS>,
-				 <&vdec_gcon VDEC_LARB1>;
+				 <&vdec_gcon VDEC_LARB1>,
+				 <&camsys CAMSYS_LARB6_CGPDN>,
+				 <&camsys CAMSYS_LARB7_CGPDN>,
+				 <&camsys CAMSYS_GALS_CGPDN>,
+				 <&imgsys IMG_LARB5>,
+				 <&imgsys IMG_LARB4>;
 			clock-names = "disp", "mfg", "audio",
 				      "cam", "isp", "vdec", "venc",
-				      "venc-0", "venc-1", "vdec-0";
+				      "venc-0", "venc-1", "vdec-0",
+				      "cam-0", "cam-1", "cam-2",
+				      "isp-0", "isp-1";
 			infracfg = <&infracfg_ao>;
 			smi_comm = <&smi_common>;
 		};
