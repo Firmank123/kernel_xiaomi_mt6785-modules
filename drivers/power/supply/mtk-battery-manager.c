@@ -2004,8 +2004,20 @@ static int mtk_bm_probe(struct platform_device *pdev)
 		pr_err("[%s]gauge configuration is incorrect\n", __func__);
 
 	if (bm->gm1 == NULL && bm->gm2 == NULL) {
-		pr_err("[%s]disable gauge because can not find gm!\n", __func__);
-		return 0;
+		pr_err("[%s]gauge not ready yet, deferring probe\n", __func__);
+		return -EPROBE_DEFER;
+	}
+
+/* TN Begin modified by xinjun.lu/860715 20240911 CR/EKLAMU-202 */
+#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
+	bm->bs_data.chg_psy = power_supply_get_by_name("primary_chg");
+#else
+	bm->bs_data.chg_psy = devm_power_supply_get_by_phandle(&pdev->dev, "charger");
+#endif
+/* TN End modified by xinjun.lu/860715 20240911 CR/EKLAMU-202 */
+	if (IS_ERR_OR_NULL(bm->bs_data.chg_psy)) {
+		pr_err("[%s]chg_psy not ready yet, deferring probe\n", __func__);
+		return -EPROBE_DEFER;
 	}
 
 
@@ -2041,16 +2053,6 @@ static int mtk_bm_probe(struct platform_device *pdev)
 #endif
 
 	kthread_run(battery_manager_routine_thread, bm, "battery_manager_thread");
-
-/* TN Begin modified by xinjun.lu/860715 20240911 CR/EKLAMU-202 */
-#if IS_ENABLED(CONFIG_OEM_SWITCH_CHARGER)
-	bm->bs_data.chg_psy = power_supply_get_by_name("primary_chg");
-#else
-	bm->bs_data.chg_psy = devm_power_supply_get_by_phandle(&pdev->dev, "charger");
-#endif
-/* TN End modified by xinjun.lu/860715 20240911 CR/EKLAMU-202 */
-	if (IS_ERR_OR_NULL(bm->bs_data.chg_psy))
-		pr_err("[%s]Fail to get chg_psy!\n", __func__);
 
 	bm_battery_service_init(bm);
 	mtk_bm_create_netlink(pdev);

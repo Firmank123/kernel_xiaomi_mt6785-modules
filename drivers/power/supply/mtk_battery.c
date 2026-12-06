@@ -3507,13 +3507,10 @@ int battery_init(struct platform_device *pdev)
 	b_recovery_mode = is_recovery_mode(gm);
 	gm->is_probe_done = true;
 
-	if (ret == 0 && b_recovery_mode == 0)
-		bm_err(gm, "[%s]: daemon mode DONE\n", __func__);
-	else {
-		gm->algo.active = true;
-		battery_algo_init(gm);
-		bm_err(gm, "[%s]: enable Kernel mode Gauge\n", __func__);
-	}
+	gm->algo.active = true;
+	battery_algo_init(gm);
+	bm_err(gm, "[%s]: enable Kernel mode Gauge (ret=%d, recovery=%d)\n",
+		__func__, ret, b_recovery_mode);
 
 	return 0;
 }
