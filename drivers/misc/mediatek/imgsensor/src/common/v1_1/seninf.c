@@ -620,7 +620,7 @@ static MINT32 seninf_probe(struct platform_device *pDev)
 
 #ifdef DFS_CTRL_BY_OPP
 	if (seninf_dfs_init(&pseninf->dfs_ctx, &pDev->dev))
-		return -ENODEV;
+		dev_warn(&pDev->dev, "seninf_dfs_init skipped (no OPP table)\n");
 #endif
 
 	/* get IRQ ID and request IRQ */

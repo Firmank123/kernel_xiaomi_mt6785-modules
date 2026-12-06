@@ -100,7 +100,7 @@ else
 $(eval $(call add_subdrv,seninf))
 endif
 
-subdir-ccflags-y += -DNO_I2C_MTK -DNO_CLK_METER -DSENINF_USE_RPM -DDFS_CTRL_BY_OPP
+subdir-ccflags-y += -DNO_I2C_MTK -DNO_CLK_METER -DSENINF_USE_RPM
 subdir-ccflags-y += -DSENINF_N3D_SUPPORT -Wno-implicit-fallthrough
 
 $(info imgsensor_mt6785-objs : $(imgsensor_mt6785-objs))
