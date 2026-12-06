@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * MT6785 SPM firmware kick and deep-sleep suspend driver.
+ *
+ * Adapted from MediaTek MT6785 4.19/5.10 SPM suspend support:
+ * - Kicks ATF's preloaded PCM suspend firmware at late_initcall.
+ * - Registers the SPM IRQ0 handler to acknowledge SPM_IRQ_STA via ATF SMC.
+ * - Installs platform_suspend_ops so PM_SUSPEND_MEM programs ATF SPM suspend
+ *   parameters and enters PSCI CPU_SUSPEND (0x01010005) instead of raw
+ *   PSCI SYSTEM_SUSPEND.
+ */
+
+#define pr_fmt(fmt) "mt6785-spm: " fmt
+
+#include <linux/arm-smccc.h>
+#include <linux/bitops.h>
+#include <linux/init.h>
+#include <linux/interrupt.h>
+#include <linux/io.h>
+#include <linux/of.h>
+#include <linux/of_address.h>
+#include <linux/of_irq.h>
+#include <linux/psci.h>
+#include <linux/spinlock.h>
+#include <linux/suspend.h>
+
+#define MTK_SIP_KERNEL_SPM_SUSPEND_ARGS		0xc2000220
+#define MTK_SIP_KERNEL_SPM_FIRMWARE_STATUS	0xc2000221
+#define MTK_SIP_KERNEL_SPM_IRQ0_HANDLER		0xc2000222
+#define MTK_SIP_KERNEL_SPM_ARGS			0xc200022a
+#define MTK_SIP_KERNEL_SPM_GET_PWR_CTRL_ARGS	0xc200022b
+
+#define SPM_ARGS_SPMFW_IDX_KICK			0
+#define SPM_ARGS_PCM_WDT			8
+#define SPM_PWR_CTRL_SUSPEND			17
+#define PW_WAKE_SRC				12
+
+#define SPMFW_IDX_DEFAULT			0
+#define DRAM_STEPS_FREQ_DEFAULT			4266
+#define MTK_SUSPEND_PSCI_PARAM			0x01010005U
+#define MTK_SPM_TIMER_VAL			(5401U * 32768U)
+
+/* SPM PCM flags matching MT6785 4.19/5.10 suspend_pcm_flags/flags1 */
+#define SPM_FLAG_DISABLE_VCORE_DVS		BIT(3)
+#define SPM_FLAG_DISABLE_VCORE_DFS		BIT(4)
+#define SPM_FLAG_DISABLE_SSPM_SRAM_SLEEP	BIT(17)
+
+#define SPM_FLAG1_ENABLE_BIG_BUCK_OFF		BIT(7)
+#define SPM_FLAG1_ENABLE_BIG_BUCK_ON		BIT(8)
+#define SPM_FLAG1_FORCE_CPU_BUCK_OFF		BIT(9)
+#define SPM_FLAG1_DISABLE_VS1_VOTER		BIT(22)
+#define SPM_FLAG1_DISABLE_VS2_VOTER		BIT(23)
+
+#define MTK_SPM_SUSPEND_PCM_FLAGS \
+	(SPM_FLAG_DISABLE_SSPM_SRAM_SLEEP | \
+	 SPM_FLAG_DISABLE_VCORE_DVS | \
+	 SPM_FLAG_DISABLE_VCORE_DFS)
+
+#define MTK_SPM_SUSPEND_PCM_FLAGS1 \
+	(SPM_FLAG1_ENABLE_BIG_BUCK_OFF | \
+	 SPM_FLAG1_ENABLE_BIG_BUCK_ON | \
+	 SPM_FLAG1_FORCE_CPU_BUCK_OFF | \
+	 SPM_FLAG1_DISABLE_VS1_VOTER | \
+	 SPM_FLAG1_DISABLE_VS2_VOTER)
+
+/* SPM register offsets from mediatek,sleep (0x10006000) */
+#define PCM_REG13_DATA				0x0110
+#define SPM_IRQ_STA				0x0130
+#define SPM_WAKEUP_STA				0x0140
+#define SPM_SW_RSV_0				0x0608
+#define SPM_SW_RSV_5				0x061c
+#define SPM_SW_RSV_6				0x0620
+
+#define ISRS_PCM_RETURN				BIT(0)
+#define ISRS_SW_INT1				BIT(3)
+
+static DEFINE_SPINLOCK(spm_lock);
+static void __iomem *spm_base;
+static unsigned int spm_irq_0;
+
+static long mt6785_spm_smc(u32 fn, unsigned long a1, unsigned long a2,
+			   unsigned long a3, unsigned long a4)
+{
+	struct arm_smccc_res res;
+
+	arm_smccc_smc(fn, a1, a2, a3, a4, 0, 0, 0, &res);
+	return (long)res.a0;
+}
+
+static long mt6785_spm_fw_status(void)
+{
+	/* -1: not init, 0: not loaded, 1: loaded, 2: loaded and kicked */
+	return mt6785_spm_smc(MTK_SIP_KERNEL_SPM_FIRMWARE_STATUS, 0, 0, 0, 0);
+}
+
+static irqreturn_t mt6785_spm_irq0_handler(int irq, void *dev_id)
+{
+	unsigned long flags;
+	u32 isr;
+
+	spin_lock_irqsave(&spm_lock, flags);
+	isr = readl(spm_base + SPM_IRQ_STA);
+	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_IRQ0_HANDLER, isr, 0, 0, 0);
+	spin_unlock_irqrestore(&spm_lock, flags);
+
+	if (isr & (ISRS_PCM_RETURN | ISRS_SW_INT1))
+		pr_info("unexpected spm irq0 status=0x%x\n", isr);
+
+	return IRQ_HANDLED;
+}
+
+static int mt6785_spm_suspend_valid(suspend_state_t state)
+{
+	return state == PM_SUSPEND_MEM;
+}
+
+static int mt6785_spm_suspend_enter(suspend_state_t state)
+{
+	u32 r12, raw_sta, wake_misc, timer_out, r13;
+	int ret;
+
+	if (state != PM_SUSPEND_MEM)
+		return -EINVAL;
+
+	if (!psci_ops.cpu_suspend || !spm_base)
+		return -EOPNOTSUPP;
+
+	if (mt6785_spm_fw_status() < 1) {
+		pr_err("SPM firmware is not ready, aborting deep sleep\n");
+		return -EPERM;
+	}
+
+	/* Arm 30s PCM watchdog during AP->ATF sleep transition. */
+	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS, SPM_ARGS_PCM_WDT, 1, 30, 0);
+
+	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_SUSPEND_ARGS,
+		       MTK_SPM_SUSPEND_PCM_FLAGS,
+		       MTK_SPM_SUSPEND_PCM_FLAGS1,
+		       MTK_SPM_TIMER_VAL, 0);
+
+	ret = psci_cpu_suspend_enter(MTK_SUSPEND_PSCI_PARAM);
+
+	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS, SPM_ARGS_PCM_WDT, 0, 0, 0);
+
+	r12 = readl(spm_base + SPM_SW_RSV_0);
+	raw_sta = readl(spm_base + SPM_WAKEUP_STA);
+	wake_misc = readl(spm_base + SPM_SW_RSV_5);
+	timer_out = readl(spm_base + SPM_SW_RSV_6);
+	r13 = readl(spm_base + PCM_REG13_DATA);
+
+	pr_info("resume: ret=%d r12=0x%x raw=0x%x misc=0x%x ticks=%u r13=0x%x\n",
+		ret, r12, raw_sta, wake_misc, timer_out, r13);
+
+	return ret;
+}
+
+static const struct platform_suspend_ops mt6785_spm_suspend_ops = {
+	.valid = mt6785_spm_suspend_valid,
+	.enter = mt6785_spm_suspend_enter,
+};
+
+static int __init mt6785_spm_suspend_init(void)
+{
+	struct device_node *np;
+	long fw_status, kick_ret, wake_src;
+	int err;
+
+	if (!of_machine_is_compatible("mediatek,mt6785"))
+		return 0;
+
+	np = of_find_compatible_node(NULL, NULL, "mediatek,sleep");
+	if (!np) {
+		pr_err("failed to find mediatek,sleep DT node\n");
+		return -ENODEV;
+	}
+
+	spm_base = of_iomap(np, 0);
+	spm_irq_0 = irq_of_parse_and_map(np, 0);
+	of_node_put(np);
+
+	if (!spm_base) {
+		pr_err("failed to iomap mediatek,sleep registers\n");
+		return -ENOMEM;
+	}
+
+	if (spm_irq_0) {
+		err = request_irq(spm_irq_0, mt6785_spm_irq0_handler,
+				  IRQF_NO_SUSPEND, "SPM", NULL);
+		if (err)
+			pr_warn("failed to request spm_irq_0=%u (%d)\n",
+				spm_irq_0, err);
+	} else {
+		pr_warn("spm_irq_0 missing from DT\n");
+	}
+
+	fw_status = mt6785_spm_fw_status();
+	pr_info("firmware status before kick: %ld\n", fw_status);
+
+	kick_ret = mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS,
+				  SPM_ARGS_SPMFW_IDX_KICK,
+				  SPMFW_IDX_DEFAULT,
+				  DRAM_STEPS_FREQ_DEFAULT, 0);
+	fw_status = mt6785_spm_fw_status();
+	pr_info("kick ret=%ld, firmware status after kick: %ld\n",
+		kick_ret, fw_status);
+
+	if (fw_status < 1) {
+		pr_warn("SPM firmware unavailable (%ld); keeping default suspend ops\n",
+			fw_status);
+		return 0;
+	}
+
+	wake_src = mt6785_spm_smc(MTK_SIP_KERNEL_SPM_GET_PWR_CTRL_ARGS,
+				  SPM_PWR_CTRL_SUSPEND, PW_WAKE_SRC, 0, 0);
+	pr_info("registered MT6785 SPM suspend_ops (irq=%u, wake_src=0x%lx)\n",
+		spm_irq_0, wake_src);
+
+	suspend_set_ops(&mt6785_spm_suspend_ops);
+
+	return 0;
+}
+late_initcall(mt6785_spm_suspend_init);

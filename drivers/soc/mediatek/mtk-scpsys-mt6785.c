@@ -78,7 +78,7 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 			BUS_PROT_IGN(IFR_TYPE, 0x02D4, 0x02D8, 0x02D0, 0x02EC,
 				MT6785_TOP_AXI_PROT_EN_MM_DISP),
 			BUS_PROT_IGN(SMI_TYPE, 0x03C4, 0x03C8, 0x03C0, 0x03C0,
-				GENMASK(7, 0)),
+				GENMASK(7, 0) & ~BIT(5)),
 			BUS_PROT_IGN(IFR_TYPE, 0x02A8, 0x02AC, 0x0250, 0x0258,
 				MT6785_TOP_AXI_PROT_EN_1_DISP),
 			BUS_PROT_IGN(IFR_TYPE, 0x02A0, 0x02A4, 0x0220, 0x0228,
@@ -176,6 +176,7 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 		.name = "mfg0",
 		.sta_mask = BIT(4),
 		.ctl_offs = 0x328,
+		.basic_clk_name = {"mfg"},
 		.caps = MTK_SCPD_BYPASS_INIT_ON,
 	},
 	[MT6785_POWER_DOMAIN_MFG1] = {
@@ -184,7 +185,6 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 		.ctl_offs = 0x32C,
 		.sram_pdn_bits = GENMASK(9, 8),
 		.sram_pdn_ack_bits = GENMASK(13, 12),
-		.basic_clk_name = {"mfg"},
 		.bp_table = {
 			BUS_PROT_IGN(IFR_TYPE, 0x02A8, 0x02AC, 0x0250, 0x0258,
 				MT6785_TOP_AXI_PROT_EN_1_MFG1),

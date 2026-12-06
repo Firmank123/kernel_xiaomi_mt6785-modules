@@ -224,6 +224,7 @@ static int __gpufreq_mfg2_probe(struct platform_device *pdev)
 
 	mfg2Dev = pdev;
 	pm_runtime_enable(&pdev->dev);
+	dev_pm_syscore_device(&pdev->dev, true);
 	return 0;
 }
 
@@ -236,6 +237,7 @@ static int __gpufreq_mfg3_probe(struct platform_device *pdev)
 
 	mfg3Dev = pdev;
 	pm_runtime_enable(&pdev->dev);
+	dev_pm_syscore_device(&pdev->dev, true);
 	return 0;
 }
 
@@ -248,6 +250,7 @@ static int __gpufreq_mfg4_probe(struct platform_device *pdev)
 
 	mfg4Dev = pdev;
 	pm_runtime_enable(&pdev->dev);
+	dev_pm_syscore_device(&pdev->dev, true);
 	return 0;
 }
 
@@ -260,6 +263,7 @@ static int __gpufreq_mfg5_probe(struct platform_device *pdev)
 
 	mfg5Dev = pdev;
 	pm_runtime_enable(&pdev->dev);
+	dev_pm_syscore_device(&pdev->dev, true);
 	return 0;
 }
 
@@ -1121,7 +1125,7 @@ void __gpufreq_set_timestamp(void)
 	 * [1] : 0: timer from internal module
 	 *     : 1: timer from soc
 	 */
-	writel(0x00000003, g_MFG_base + 0x130);
+	writel(0x00000001, g_MFG_base + 0x130);
 }
 /* API: enable/disable random OPP index substitution to do stress test */
 void __gpufreq_set_stress_test(unsigned int mode)
@@ -1395,16 +1399,18 @@ static int __gpufreq_freq_scale_gpu(unsigned int freq_old, unsigned int freq_new
 #endif
 
 	if (parking) {
+		clk_prepare_enable(g_clk->clk_main_parent);
 		__gpufreq_switch_clksrc(CLOCK_SUB);
 		/*
 		 * MFGPLL1_CON1[31:31] = MFGPLL_SDM_PCW_CHG
 		 * MFGPLL1_CON1[26:24] = MFGPLL_POSDIV
 		 * MFGPLL1_CON1[21:0]  = MFGPLL_SDM_PCW (dds)
 		 */
-		writel(pll,MFGPLL_CON1);
+		writel(pll, MFGPLL_CON1);
 		udelay(20);
 		/* mainpll_d5(218.4MHz) to mfgpll_ck */
 		__gpufreq_switch_clksrc(CLOCK_MAIN);
+		clk_disable_unprepare(g_clk->clk_main_parent);
 	} else {
 #if (GPUFREQ_FHCTL_ENABLE && IS_ENABLED(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING))
 		if (unlikely(!mtk_fh_set_rate)) {
@@ -2358,11 +2364,6 @@ static void __gpufreq_external_cg_control(void)
 	val = readl(g_MFG_base + 0x24);
 	val |= (1UL << 0);
 	writel(val, g_MFG_base + 0x24);
-
-	/* [M] MFG_I2M_PROTECTOR_CFG_00 0x13FB_FF60 [0] GPM_ENABLE = 0x1 */
-	val = readl(g_MFG_base + 0xF60);
-	val |= (1UL << 0);
-	writel(val, g_MFG_base + 0xF60);
 }
 
 static int __gpufreq_buck_control(enum gpufreq_power_state power)
@@ -2372,8 +2373,15 @@ static int __gpufreq_buck_control(enum gpufreq_power_state power)
 	GPUFREQ_TRACE_START("power=%d", power);
 	GPUFREQ_LOGD("buck control start power=%d", power);
 
-	/* power on */
+	/* power on: VSRAM_GPU must precede VGPU */
 	if (power == GPU_PWR_ON) {
+		ret = regulator_enable(g_pmic->reg_vsram_gpu);
+		if (unlikely(ret)) {
+			__gpufreq_abort("fail to enable VSRAM_GPU (%d)", ret);
+			goto done;
+		} else {
+			GPUFREQ_LOGD("enable VSRAM_GPU [SUCCESS]");
+		}
 		ret = regulator_enable(g_pmic->reg_vgpu);
 		if (unlikely(ret)) {
 			__gpufreq_abort("fail to enable VGPU (%d)", ret);
@@ -2381,31 +2389,22 @@ static int __gpufreq_buck_control(enum gpufreq_power_state power)
 		} else {
 			GPUFREQ_LOGD("enable VGPU [SUCCESS]");
 		}
-		ret = regulator_enable(g_pmic->reg_vsram_gpu);
-		if (unlikely(ret)) {
-			__gpufreq_abort("fail to enable VSRAM_GPU (%d)",
-			ret);
-			goto done;
-		} else {
-			GPUFREQ_LOGD("enable VSRAM_GPU [SUCCESS]");
-		}
 		g_gpu.buck_count++;
-	/* power off */
+	/* power off: VGPU must precede VSRAM_GPU */
 	} else {
-		ret = regulator_disable(g_pmic->reg_vsram_gpu);
-		if (unlikely(ret)) {
-			__gpufreq_abort("fail to disable VSRAM_GPU (%d)",
-			ret);
-			goto done;
-		} else {
-			GPUFREQ_LOGD("disable VSRAM_GPU [SUCCESS]");
-		}
 		ret = regulator_disable(g_pmic->reg_vgpu);
 		if (unlikely(ret)) {
 			__gpufreq_abort("fail to disable VGPU (%d)", ret);
 			goto done;
 		} else {
 			GPUFREQ_LOGD("disable VGPU [SUCCESS]");
+		}
+		ret = regulator_disable(g_pmic->reg_vsram_gpu);
+		if (unlikely(ret)) {
+			__gpufreq_abort("fail to disable VSRAM_GPU (%d)", ret);
+			goto done;
+		} else {
+			GPUFREQ_LOGD("disable VSRAM_GPU [SUCCESS]");
 		}
 		g_gpu.buck_count--;
 	}
