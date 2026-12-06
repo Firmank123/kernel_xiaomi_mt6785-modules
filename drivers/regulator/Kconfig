@@ -225,5 +225,13 @@ config DEVICE_MODULES_REGULATOR_RT6160
 	  The wide output range is from 2025mV to 5200mV and can be used on most
 	  common application scenario.
 
+config REGULATOR_WL2866D
+	tristate "Willsemi WL2866D 4-channel camera LDO regulator"
+	depends on I2C && GPIOLIB
+	select REGMAP_I2C
+	help
+	  Say Y here to support the Willsemi WL2866D quad LDO regulator
+	  used for camera sensor DVDD/AVDD rails on Xiaomi MT6785 devices.
+
 endif
 

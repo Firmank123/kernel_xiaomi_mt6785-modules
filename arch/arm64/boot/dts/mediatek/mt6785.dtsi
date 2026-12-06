@@ -1368,6 +1368,12 @@
 						regulator-max-microvolt = <3300000>;
 					};
 
+					mt_pmic_vcamio_ldo_reg: ldo-vcamio {
+						regulator-name = "vcamio";
+						regulator-min-microvolt = <1700000>;
+						regulator-max-microvolt = <1900000>;
+					};
+
 					mt6359p_va09_reg: ldo-va09 {
 						regulator-name = "va09";
 						regulator-min-microvolt = <800000>;
@@ -1863,6 +1869,71 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "okay";
+		};
+
+		i2c2: i2c@11009000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11009000 0 0x1000>,
+			      <0 0x11000180 0 0x180>;
+			interrupts = <GIC_SPI 107 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C2_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C0_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			ch-offset-i2c = <0x100>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+		};
+
+		i2c4: i2c@11011000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11011000 0 0x1000>,
+			      <0 0x11000380 0 0x180>;
+			interrupts = <GIC_SPI 109 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C4_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C0_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			ch-offset-i2c = <0x100>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+		};
+
+		i2c6: i2c@11005000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11005000 0 0x1000>,
+			      <0 0x11000580 0 0x100>;
+			interrupts = <GIC_SPI 111 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C6_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C0_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+		};
+
+		imgsys: syscon@15020000 {
+			compatible = "mediatek,mt6785-imgsys", "syscon";
+			reg = <0 0x15020000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		camsys: syscon@1a000000 {
+			compatible = "mediatek,mt6785-camsys", "syscon";
+			reg = <0 0x1a000000 0 0x1000>;
+			#clock-cells = <1>;
 		};
 
 		ssusb: mtu3@11201000 {
@@ -2790,6 +2861,52 @@
 
 	flashlight_core: flashlight_core {
 		compatible = "mediatek,flashlight_core";
+	};
+
+	seninf_top: seninf_top@1a040000 {
+		compatible = "mediatek,seninf_top";
+		reg = <0 0x1a040000 0 0x1000>;
+		power-domains = <&scpsys MT6785_POWER_DOMAIN_CAM>;
+		clocks = <&camsys CAMSYS_SENINF_CGPDN>,
+			 <&topckgen TOP_MUX_SENINF>,
+			 <&topckgen TOP_MUX_SENINF1>,
+			 <&topckgen TOP_MUX_SENINF2>,
+			 <&topckgen TOP_MUX_CAMTG>,
+			 <&topckgen TOP_MUX_CAMTG2>,
+			 <&topckgen TOP_MUX_CAMTG3>,
+			 <&topckgen TOP_MUX_CAMTG4>,
+			 <&topckgen TOP_MUX_CAMTG5>,
+			 <&clk26m>,
+			 <&topckgen TOP_UNIVP_192M_D8>,
+			 <&topckgen TOP_UNIVPLL_D3_D8>,
+			 <&topckgen TOP_UNIVP_192M_D4>,
+			 <&topckgen TOP_F26M_CK_D2>,
+			 <&topckgen TOP_UNIVP_192M_D16>,
+			 <&topckgen TOP_UNIVP_192M_D32>;
+		clock-names = "CAMSYS_SENINF_CGPDN",
+			      "TOP_MUX_SENINF",
+			      "TOP_MUX_SENINF1",
+			      "TOP_MUX_SENINF2",
+			      "TOP_MUX_CAMTG",
+			      "TOP_MUX_CAMTG2",
+			      "TOP_MUX_CAMTG3",
+			      "TOP_MUX_CAMTG4",
+			      "TOP_MUX_CAMTG5",
+			      "TOP_CLK26M",
+			      "TOP_UNIVP_192M_D8",
+			      "TOP_UNIVPLL_D3_D8",
+			      "TOP_UNIVP_192M_D4",
+			      "TOP_F26M_CK_D2",
+			      "TOP_UNIVP_192M_D16",
+			      "TOP_UNIVP_192M_D32";
+	};
+
+	kd_camera_hw1: kd_camera_hw1@1a040000 {
+		compatible = "mediatek,imgsensor";
+	};
+
+	camera_af_hw_node: camera_af_hw_node {
+		compatible = "mediatek,camera_af_lens";
 	};
 
 	fpsensor_fp_eint: fpsensor_fp_eint {

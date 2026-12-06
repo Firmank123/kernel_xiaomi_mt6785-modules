@@ -747,6 +747,28 @@ void cam_debug_log(const char *flag, const char *func, const int line, const cha
 #define CAM_DBG(__module, fmt, args...)                            \
 	cam_debug_log(__module, __func__, __LINE__, fmt, ##args)
 
+#define IMX355OFILM_SENSOR_ID                   0x0355
+#define IMX355SUNNY_SENSOR_ID                   0x0356
+#define OV64B40SEMCO_SENSOR_ID                  0x566442
+#define OV64B40OFILM_SENSOR_ID                  0x566443
+#define OV13B10SUNNY_SENSOR_ID                  0x560D42
+#define OV13B10OFILM_SENSOR_ID                  (0x560D42 + 1)
+#define OV02B1BOFILM_SENSOR_ID                  0x002b
+#define GC02M1OFILM_SENSOR_ID                   0x02E0
+#define GC02M1SUNNY_SENSOR_ID                   (0x02E0 + 1)
+#define GC02M1BSUNNY_SENSOR_ID                  (0x02E0 + 4)
+
+#define SENSOR_DRVNAME_IMX355OFILM_MIPI_RAW     "imx355ofilm_mipi_raw"
+#define SENSOR_DRVNAME_IMX355SUNNY_MIPI_RAW     "imx355sunny_mipi_raw"
+#define SENSOR_DRVNAME_OV64B40SEMCO_MIPI_RAW    "ov64b40semco_mipi_raw"
+#define SENSOR_DRVNAME_OV64B40OFILM_MIPI_RAW    "ov64b40ofilm_mipi_raw"
+#define SENSOR_DRVNAME_OV13B10SUNNY_MIPI_RAW    "ov13b10sunny_mipi_raw"
+#define SENSOR_DRVNAME_OV13B10OFILM_MIPI_RAW    "ov13b10ofilm_mipi_raw"
+#define SENSOR_DRVNAME_OV02B1BOFILM_MIPI_RAW    "ov02b1bofilm_mipi_raw"
+#define SENSOR_DRVNAME_GC02M1OFILM_MIPI_RAW     "gc02m1ofilm_mipi_raw"
+#define SENSOR_DRVNAME_GC02M1SUNNY_MIPI_RAW     "gc02m1sunny_mipi_raw"
+#define SENSOR_DRVNAME_GC02M1BSUNNY_MIPI_MONO   "gc02m1bsunny_mipi_mono"
+
 #define mDELAY(ms)     mdelay(ms)
 #define uDELAY(us)       udelay(us)
 #endif              /* _KD_IMGSENSOR_H */

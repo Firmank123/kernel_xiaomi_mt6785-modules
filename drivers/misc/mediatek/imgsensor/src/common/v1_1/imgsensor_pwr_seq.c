@@ -1213,6 +1213,139 @@ struct IMGSENSOR_HW_POWER_SEQ sensor_power_sequence[] = {
 	},
 #endif
 
+#if defined(IMX355OFILM_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_IMX355OFILM_MIPI_RAW,
+		{
+			{RST, Vol_Low, 1},
+			{DOVDD, Vol_1800, 0},
+			{DVDD, Vol_1200, 0},
+			{AVDD, Vol_2700, 0},
+			{SensorMCLK, Vol_High, 1},
+			{RST, Vol_High, 1}
+		},
+	},
+#endif
+#if defined(IMX355SUNNY_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_IMX355SUNNY_MIPI_RAW,
+		{
+			{RST, Vol_Low, 1},
+			{DOVDD, Vol_1800, 0},
+			{DVDD, Vol_1200, 0},
+			{AVDD, Vol_2700, 0},
+			{SensorMCLK, Vol_High, 1},
+			{RST, Vol_High, 1}
+		},
+	},
+#endif
+#if defined(OV64B40SEMCO_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_OV64B40SEMCO_MIPI_RAW,
+		{
+			{RST, Vol_Low, 1},
+			{AVDD, Vol_2800, 0},
+			{DVDD, Vol_1100, 0},
+			{DOVDD, Vol_1800, 1},
+			{SensorMCLK, Vol_High, 1},
+			{RST, Vol_High, 5}
+		},
+	},
+#endif
+#if defined(OV64B40OFILM_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_OV64B40OFILM_MIPI_RAW,
+		{
+			{RST, Vol_Low, 1},
+			{AVDD, Vol_2800, 0},
+			{DVDD, Vol_1100, 0},
+			{DOVDD, Vol_1800, 1},
+			{SensorMCLK, Vol_High, 1},
+			{RST, Vol_High, 5}
+		},
+	},
+#endif
+#if defined(OV13B10SUNNY_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_OV13B10SUNNY_MIPI_RAW,
+		{
+			{RST, Vol_Low, 1},
+			{AVDD, Vol_2800, 0},
+			{DVDD, Vol_1200, 0},
+			{DOVDD, Vol_1800, 1},
+#ifdef MIPI_SWITCH
+			{SWITCH_SEL, Vol_High, 1},
+#endif
+			{RST, Vol_High, 5},
+			{SensorMCLK, Vol_High, 1}
+		},
+	},
+#endif
+#if defined(OV13B10OFILM_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_OV13B10OFILM_MIPI_RAW,
+		{
+			{RST, Vol_Low, 1},
+			{AVDD, Vol_2800, 0},
+			{DVDD, Vol_1200, 0},
+			{DOVDD, Vol_1800, 1},
+#ifdef MIPI_SWITCH
+			{SWITCH_SEL, Vol_High, 1},
+#endif
+			{RST, Vol_High, 5},
+			{SensorMCLK, Vol_High, 1}
+		},
+	},
+#endif
+#if defined(OV02B1BOFILM_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_OV02B1BOFILM_MIPI_RAW,
+		{
+			{RST, Vol_Low, 0},
+			{DOVDD, Vol_1800, 0},
+			{AVDD, Vol_2800, 9},
+			{RST, Vol_High, 0},
+			{SensorMCLK, Vol_High, 1}
+		},
+	},
+#endif
+#if defined(GC02M1OFILM_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_GC02M1OFILM_MIPI_RAW,
+		{
+			{RST, Vol_Low, 1},
+			{DOVDD, Vol_1800, 0},
+			{AVDD, Vol_2800, 1},
+			{SensorMCLK, Vol_High, 1},
+			{RST, Vol_High, 1}
+		},
+	},
+#endif
+#if defined(GC02M1SUNNY_MIPI_RAW)
+	{
+		SENSOR_DRVNAME_GC02M1SUNNY_MIPI_RAW,
+		{
+			{RST, Vol_Low, 1},
+			{DOVDD, Vol_1800, 0},
+			{AVDD, Vol_2800, 1},
+			{SensorMCLK, Vol_High, 1},
+			{RST, Vol_High, 1}
+		},
+	},
+#endif
+#if defined(GC02M1BSUNNY_MIPI_MONO)
+	{
+		SENSOR_DRVNAME_GC02M1BSUNNY_MIPI_MONO,
+		{
+			{RST, Vol_Low, 1},
+			{DOVDD, Vol_1800, 1},
+			{AVDD, Vol_2800, 0},
+			{SensorMCLK, Vol_High, 1},
+			{RST, Vol_High, 2}
+		},
+	},
+#endif
+
 	/* add new sensor before this line */
 	{NULL,},
 };

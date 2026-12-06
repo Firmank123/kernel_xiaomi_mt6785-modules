@@ -12,6 +12,13 @@
 #define MAX_EEPROM_SIZE_32K 0x8000
 #define MAX_EEPROM_SIZE_16K 0x4000
 
+#if IS_ENABLED(CONFIG_MTK_IMGSENSOR_MT6785)
+extern unsigned int gc02m1bofilm_mipi_raw_read_otp_info(struct i2c_client *client,
+		unsigned int addr, unsigned char *data, unsigned int size);
+extern unsigned int ov02b1b_read_otp_info(struct i2c_client *client,
+		unsigned int addr, unsigned char *data, unsigned int size);
+#endif
+
 struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
 	/*Below is commom sensor */
 	{HI1339_SENSOR_ID, 0xB0, Common_read_region},
@@ -41,6 +48,18 @@ struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
 	{IMX350_SENSOR_ID, 0xA0, Common_read_region},
 	{IMX386_MONO_SENSOR_ID, 0xA0, Common_read_region},
 	{IMX499_SENSOR_ID, 0xA0, Common_read_region},
+#if IS_ENABLED(CONFIG_MTK_IMGSENSOR_MT6785)
+	{OV64B40SEMCO_SENSOR_ID, 0xA2, Common_read_region},
+	{OV64B40OFILM_SENSOR_ID, 0xA2, Common_read_region},
+	{OV13B10SUNNY_SENSOR_ID, 0xA2, Common_read_region},
+	{OV13B10OFILM_SENSOR_ID, 0xA2, Common_read_region},
+	{IMX355OFILM_SENSOR_ID, 0xA0, Common_read_region},
+	{IMX355SUNNY_SENSOR_ID, 0xA0, Common_read_region},
+	{GC02M1OFILM_SENSOR_ID, 0xA4, Common_read_region},
+	{GC02M1SUNNY_SENSOR_ID, 0xA4, Common_read_region},
+	{OV02B1BOFILM_SENSOR_ID, 0x78, ov02b1b_read_otp_info},
+	{GC02M1BSUNNY_SENSOR_ID, 0x6E, gc02m1bofilm_mipi_raw_read_otp_info},
+#endif
 	/*  ADD before this line */
 	{0, 0, 0}       /*end of list */
 };
