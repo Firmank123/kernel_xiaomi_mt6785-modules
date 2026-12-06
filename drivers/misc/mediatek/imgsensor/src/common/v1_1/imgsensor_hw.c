@@ -42,14 +42,14 @@ enum IMGSENSOR_RETURN imgsensor_hw_init(struct IMGSENSOR_HW *phw)
 	struct IMGSENSOR_HW_SENSOR_POWER      *psensor_pwr;
 	struct IMGSENSOR_HW_CFG               *pcust_pwr_cfg;
 	struct IMGSENSOR_HW_CUSTOM_POWER_INFO *ppwr_info;
-	unsigned int i, j, len;
+	unsigned int i, __maybe_unused j, __maybe_unused len;
 	char str_prop_name[LENGTH_FOR_SNPRINTF];
-	const char *pin_hw_id_name;
+	const char __maybe_unused *pin_hw_id_name;
 	const char *prj_name;
 	unsigned int custlen = 0;
 	struct device_node *of_node
 		= of_find_compatible_node(NULL, NULL, "mediatek,imgsensor");
-	int ret_snprintf = 0;
+	int __maybe_unused ret_snprintf = 0;
 
 	mutex_init(&phw->common.pinctrl_mutex);
 
@@ -61,6 +61,7 @@ enum IMGSENSOR_RETURN imgsensor_hw_init(struct IMGSENSOR_HW *phw)
 			&prj_name) == 0) {
 		custlen = strlen(prj_name);
 	}
+#if !IS_ENABLED(CONFIG_MTK_IMGSENSOR_MT6785)
 	/* update the imgsensor_custom_cfg by dts */
 	for (i = 0; i < IMGSENSOR_SENSOR_IDX_MAX_NUM; i++) {
 		PK_DBG("IMGSENSOR_SENSOR_IDX: %d\n", i);
@@ -157,6 +158,7 @@ enum IMGSENSOR_RETURN imgsensor_hw_init(struct IMGSENSOR_HW *phw)
 		}
 	}
 	/* update the imgsensor_custom_cfg by dts END */
+#endif
 
 	for (i = 0; i < IMGSENSOR_HW_ID_MAX_NUM; i++) {
 		if (hw_open[i] != NULL)
