@@ -20,7 +20,7 @@
 #define DVFS_STATUS_CMD_DISABLE	(-8)
 
 #define CLK_26M					(26)
-#define MAINPLL_273M			(273)
+#define MAINPLL_273M			(218)
 #define UNIVPLL_416M			(416)
 
 #include <linux/arm-smccc.h>

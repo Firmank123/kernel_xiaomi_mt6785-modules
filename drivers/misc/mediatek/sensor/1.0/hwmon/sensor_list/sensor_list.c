@@ -143,9 +143,10 @@ static void sensorlist_get_deviceinfo(struct work_struct *work)
 			pr_err("sensor(%d) not register\n", sensor);
 			continue;
 		}
+		devinfo.name[sizeof(devinfo.name) - 1] = '\0';
 		pr_err("sensor(%d) register: %s\n", sensor, devinfo.name);
 		spin_lock(&sensorlist_info_lock);
-		strlcpy(sensorlist_info[handle].name,
+		strscpy(sensorlist_info[handle].name,
 			devinfo.name,
 			sizeof(sensorlist_info[handle].name));
 		spin_unlock(&sensorlist_info_lock);

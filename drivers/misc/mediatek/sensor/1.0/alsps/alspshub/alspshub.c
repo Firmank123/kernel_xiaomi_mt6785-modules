@@ -424,14 +424,20 @@ static ssize_t test_rear_alsenable_store(struct device_driver *ddri, const char 
         pr_debug("value fail\n");
         return 0;
     }
+#if IS_ENABLED(CONFIG_MTK_REAR_ALS_HUB)
     ret = rearals_factory_enable_sensor(enable, 200);
+#endif
     return tCount;
 }
 
 static ssize_t test_rear_alsenable_show(struct device_driver *ddri, char *buf)
 {
     int res = 0;
+#if IS_ENABLED(CONFIG_MTK_REAR_ALS_HUB)
     int enable = rearals_factory_get_enable();
+#else
+    int enable = 0;
+#endif
     res = snprintf(buf, PAGE_SIZE,"%u\n", enable);
     return res;
 }
@@ -443,6 +449,7 @@ static ssize_t test_rear_alsgetch_show(struct device_driver *ddri, char *buf)
     uint32_t raw = 0;
     uint32_t ir  = 0;
     uint32_t clr = 0;
+#if IS_ENABLED(CONFIG_MTK_REAR_ALS_HUB)
     int   enable = 0;
     int      ret = 0;
     uint32_t data[3] = {0, 0, 0};
@@ -459,6 +466,7 @@ static ssize_t test_rear_alsgetch_show(struct device_driver *ddri, char *buf)
             clr = (data[2] >> 16) & 0xFFFF;
         }
     }
+#endif
 
     res = snprintf(buf, PAGE_SIZE,"%u %u %u %u\n", lux, raw, ir, clr);
     return res;
@@ -539,7 +547,7 @@ static void alspshub_init_done_work(struct work_struct *work)
 #ifndef MTK_OLD_FACTORY_CALIBRATION
 	int32_t cfg_data[2] = {0};
 #endif
-    //TN modified by db 20240720 BEGIN
+#ifdef FULL_PRODUCT_DEVICE_INFO
 	{
 		struct sensorInfo_t als_info;
 		int ret = sensor_set_cmd_to_hub(ID_LIGHT,
@@ -550,7 +558,7 @@ static void alspshub_init_done_work(struct work_struct *work)
 			FULL_PRODUCT_DEVICE_INFO(ID_LSENSOR, als_info.name);
 	}
 
-		{
+	{
 		struct sensorInfo_t ps_info;
 		int ret = sensor_set_cmd_to_hub(ID_PROXIMITY,
 			CUST_ACTION_GET_SENSOR_INFO, &ps_info);
@@ -559,7 +567,7 @@ static void alspshub_init_done_work(struct work_struct *work)
 		else
 			FULL_PRODUCT_DEVICE_INFO(ID_PSENSOR, ps_info.name);
 	}
-	//TN modified by db 20230720 END
+#endif
 
 	if (atomic_read(&obj->scp_init_done) == 0) {
 		pr_err("wait for nvram to set calibration\n");
@@ -982,13 +990,10 @@ static int als_set_cali(uint8_t *data, uint8_t count)
 /* +20240617 wnn add mtk sensor 1.0 flicker support start */
 static int rearals_set_cali(uint8_t *data, uint8_t count)
 {
+#if IS_ENABLED(CONFIG_MTK_REAR_ALS_HUB)
 	int32_t *buf = (int32_t *)data;
-//	struct alspshub_ipi_data *obj = obj_ipi_data;
-
-//	spin_lock(&calibration_lock);
-//	atomic_set(&obj->als_cali, buf[0]);
-//	spin_unlock(&calibration_lock);
 	rearals_set_caliobj_offset(buf[0]);
+#endif
 	return sensor_cfg_to_hub(ID_REAR_ALS, data, count);
 }
 /* -20240617 wnn add mtk sensor 1.0 flicker support end */

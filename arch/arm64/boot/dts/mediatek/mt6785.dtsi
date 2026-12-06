@@ -541,7 +541,8 @@
 	};
 
 	gpio: gpio@10005000 {
-		compatible = "mediatek,gpio";
+		compatible = "mediatek,gpio", "syscon";
+		reg = <0 0x10005000 0 0x1000>;
 	};
 
 	sleep: sleep@10006000 {
@@ -609,6 +610,11 @@
 		emi_dcm = <0>;
 	};
 
+	scp_infra: scp_infra@10001000 {
+		compatible = "mediatek,scpinfra";
+		reg = <0 0x10001000 0 0x1000>;
+	};
+
 	scp: scp@10500000 {
 		compatible = "mediatek,scp";
 		status = "okay";
@@ -617,6 +623,63 @@
 		      <0 0x105c4000 0 0x1000>,
 		      <0 0x105d4000 0 0x6000>;
 		interrupts = <GIC_SPI 201 IRQ_TYPE_LEVEL_HIGH>;
+		core_1 = "enable";
+		scp_sramSize = <0x000c0000>;
+		scp_mpuRegionId = <7>;
+		scp_feature_tbl = <0 5>,   /* vow */
+				  <1 356>, /* dsp */
+				  <2 62>,  /* sensor */
+				  <3 47>,  /* mp3 */
+				  <4 26>,  /* flp */
+				  <5 0>,   /* rtos */
+				  <6 200>, /* speaker */
+				  <7 0>,   /* vcore */
+				  <8 120>, /* barge in */
+				  <9 10>,  /* vow dump */
+				  <10 43>, /* vow vendor_m */
+				  <11 43>, /* vow vendor_a */
+				  <12 22>; /* vow vendor_g */
+		scp_mem_key = "mediatek,reserve-memory-scp_share";
+		scp_mem_tbl = <1 0x100000>, /* sensor */
+			      <3 0x001000>, /* flp */
+			      <4 0x180000>, /* logger */
+			      <5 0x19000>,  /* audio ipi */
+			      <8 0x5A00>;   /* bargin */
+	};
+
+	scp_dvfs: scp_dvfs {
+		compatible = "mediatek,scp_dvfs";
+		clocks = <&topckgen TOP_MUX_SCP>,
+			 <&clk26m>,
+			 <&topckgen TOP_MAINPLL_D2_D2>,
+			 <&topckgen TOP_MAINPLL_D2_D4>,
+			 <&topckgen TOP_MAINPLL_D3>,
+			 <&topckgen TOP_UNIVPLL_D3>,
+			 <&topckgen TOP_MAINPLL_D5>,
+			 <&topckgen TOP_MAINPLL_D3_D2>,
+			 <&topckgen TOP_OSC2_D3>;
+		clock-names = "clk_mux",
+			      "clk_pll_0",
+			      "clk_pll_1",
+			      "clk_pll_2",
+			      "clk_pll_3",
+			      "clk_pll_4",
+			      "clk_pll_5",
+			      "clk_pll_6",
+			      "clk_pll_7";
+		dvfsrc-opp-num = <6>;
+		dvfs-opp =
+			/* vcore   vsram   uv   rc  spm   freq mux */
+			< 575000  800000  0xff 0x0 0x0   110  1>,
+			< 600000  800000  0xff 0x0 0x0   130  1>,
+			< 650000  850000  0xff 0x0 0x1   165  2>,
+			< 650000  850000  0xff 0x0 0x1   218  5>,
+			< 700000  850000  0xff 0x1 0x12  330  2>,
+			< 800000  900000  0xff 0x2 0x28  416  4>;
+		gpio = <&gpio 1>;
+		gpio-feature = "gpio-mode";
+		gpio-feature-cfg = <1>;
+		gpio-mode-reg = <0x410 0x7 24 1>;
 	};
 
 	adsp_common: adsp_common@10600000 {
