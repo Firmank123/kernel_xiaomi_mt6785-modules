@@ -1419,7 +1419,8 @@
 			interrupts = <GIC_SPI 187 IRQ_TYPE_LEVEL_LOW>;
 			iommu_id = <0>;
 			iommu_type = "mm";
-			mediatek,larbs = <&smi_larb0 &smi_larb1>;
+			mediatek,larbs = <&smi_larb0 &smi_larb1
+					  &smi_larb2 &smi_larb3>;
 			#iommu-cells = <1>;
 			status = "okay";
 		};
@@ -2259,6 +2260,230 @@
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
 			init-power-on;
 			status = "okay";
+		};
+
+		vdec_gcon: vdec_gcon@16000000 {
+			compatible = "mediatek,mt6785-vdec", "syscon";
+			reg = <0 0x16000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		smi_larb2: larb@16010000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x16010000 0 0x1000>;
+			interrupts = <GIC_SPI 330 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,larb-id = <2>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&vdec_gcon VDEC_LARB1>,
+				 <&vdec_gcon VDEC_LARB1>;
+			clock-names = "apb", "smi";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_VDE>;
+			status = "okay";
+		};
+
+		venc_gcon: venc_gcon@17000000 {
+			compatible = "mediatek,mt6785-venc", "syscon";
+			reg = <0 0x17000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		smi_larb3: larb@17010000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x17010000 0 0x1000>;
+			interrupts = <GIC_SPI 269 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,larb-id = <3>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&venc_gcon VENC_GCON_LARB>,
+				 <&venc_gcon VENC_GCON_LARB>;
+			clock-names = "apb", "smi";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_VEN>;
+			status = "okay";
+		};
+
+		vcu: vcu@16000000 {
+			compatible = "mediatek-vcu";
+			mediatek,vcuid = <0>;
+			mediatek,vcuname = "vcu";
+			mediatek,vcu-off = <0>;
+			reg = <0 0x16000000 0 0x40000>,
+			      <0 0x17020000 0 0x10000>,
+			      <0 0x19002000 0 0x1000>;
+			iommus = <&iommu M4U_PORT_HW_VDEC_MC_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_UFO_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PP_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PRED_RD_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PRED_WR_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PPWRAP_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_TILE_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_VLD_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_VLD2_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_AVC_MV_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_UFO_ENC_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_RG_CTRL_DMA_EXT>;
+			mediatek,dec-gce-th-num = <1>;
+			mediatek,enc-gce-th-num = <1>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 16 0 CMDQ_THR_PRIO_1>,
+				 <&gce 17 0 CMDQ_THR_PRIO_1>;
+			gce-event-names = "vdec_pic_start",
+					  "vdec_decode_done",
+					  "vdec_pause",
+					  "vdec_dec_error",
+					  "vdec_mc_busy_overflow_timeout",
+					  "vdec_all_dram_req_done",
+					  "vdec_ini_fetch_rdy",
+					  "vdec_process_flag",
+					  "vdec_search_start_code_done",
+					  "vdec_ref_reorder_done",
+					  "vdec_wp_tble_done",
+					  "vdec_count_sram_clr_done",
+					  "venc_eof",
+					  "venc_cmdq_pause_done",
+					  "venc_mb_done",
+					  "venc_128B_cnt_done";
+			gce-events = <&gce CMDQ_EVENT_VDEC_EVENT_0>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_1>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_2>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_3>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_4>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_5>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_6>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_7>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_8>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_9>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_10>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_11>,
+				     <&gce CMDQ_EVENT_VENC_EOF>,
+				     <&gce CMDQ_EVENT_VENC_CMDQ_PAUSE_DONE>,
+				     <&gce CMDQ_EVENT_VENC_MB_DONE>,
+				     <&gce CMDQ_EVENT_VENC_128BYTE_CNT_DONE>;
+		};
+
+		vcu_iommu_venc {
+			compatible = "mediatek,vcu-io-venc";
+			mediatek,vcuid = <0>;
+			iommus = <&iommu M4U_PORT_VENC_RCPU>,
+				 <&iommu M4U_PORT_VENC_REC>,
+				 <&iommu M4U_PORT_VENC_BSDMA>,
+				 <&iommu M4U_PORT_VENC_SV_COMV>,
+				 <&iommu M4U_PORT_VENC_RD_COMV>,
+				 <&iommu M4U_PORT_VENC_NBM_RDMA>,
+				 <&iommu M4U_PORT_VENC_NBM_RDMA_LITE>,
+				 <&iommu M4U_PORT_VENC_NBM_WDMA>,
+				 <&iommu M4U_PORT_VENC_NBM_WDMA_LITE>,
+				 <&iommu M4U_PORT_VENC_CUR_LUMA>,
+				 <&iommu M4U_PORT_VENC_CUR_CHROMA>,
+				 <&iommu M4U_PORT_VENC_REF_LUMA>,
+				 <&iommu M4U_PORT_VENC_REF_CHROMA>;
+		};
+
+		vcodec_dec: vcodec_dec@16000000 {
+			compatible = "mediatek,mt6785-vcodec-dec";
+			mediatek,platform = "platform:mt6785";
+			mediatek,ipm = <1>;
+			reg = <0 0x16000000 0 0x1000>,
+			      <0 0x16020000 0 0x400>,
+			      <0 0x16021000 0 0x1000>,
+			      <0 0x16023000 0 0x1000>,
+			      <0 0x16025000 0 0x1000>;
+			reg-names = "VDEC_SYS",
+				    "VDEC_VLD",
+				    "VDEC_MC",
+				    "VDEC_MV",
+				    "VDEC_MISC";
+			iommus = <&iommu M4U_PORT_HW_VDEC_MC_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_UFO_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PP_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PRED_RD_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PRED_WR_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PPWRAP_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_TILE_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_VLD_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_VLD2_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_AVC_MV_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_UFO_ENC_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_RG_CTRL_DMA_EXT>;
+			m4u-ports = <M4U_PORT_HW_VDEC_MC_EXT>,
+				    <M4U_PORT_HW_VDEC_UFO_EXT>,
+				    <M4U_PORT_HW_VDEC_PP_EXT>,
+				    <M4U_PORT_HW_VDEC_PRED_RD_EXT>,
+				    <M4U_PORT_HW_VDEC_PRED_WR_EXT>,
+				    <M4U_PORT_HW_VDEC_PPWRAP_EXT>,
+				    <M4U_PORT_HW_VDEC_TILE_EXT>,
+				    <M4U_PORT_HW_VDEC_VLD_EXT>,
+				    <M4U_PORT_HW_VDEC_VLD2_EXT>,
+				    <M4U_PORT_HW_VDEC_AVC_MV_EXT>,
+				    <M4U_PORT_HW_VDEC_UFO_ENC_EXT>,
+				    <M4U_PORT_HW_VDEC_RG_CTRL_DMA_EXT>;
+			m4u-port-names = "M4U_PORT_VDEC_MC",
+					 "M4U_PORT_VDEC_UFO",
+					 "M4U_PORT_VDEC_PP",
+					 "M4U_PORT_VDEC_PRED_RD",
+					 "M4U_PORT_VDEC_PRED_WR",
+					 "M4U_PORT_VDEC_PPWRAP",
+					 "M4U_PORT_VDEC_TILE",
+					 "M4U_PORT_VDEC_VLD",
+					 "M4U_PORT_VDEC_VLD2",
+					 "M4U_PORT_VDEC_AVC_MV",
+					 "M4U_PORT_VDEC_UFO_ENC",
+					 "M4U_PORT_VDEC_RG_CTRL_DMA";
+			mediatek,larbs = <&smi_larb2>;
+			interrupts = <GIC_SPI 329 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,vcu = <&vcu>;
+			clocks = <&vdec_gcon VDEC_VDEC>;
+			clock-names = "CORE_MT_CG_VDEC";
+		};
+
+		vcodec_enc: vcodec_enc@17000000 {
+			compatible = "mediatek,mt6785-vcodec-enc";
+			mediatek,platform = "platform:mt6785";
+			mediatek,ipm = <1>;
+			reg = <0 0x17020000 0 0x2000>;
+			reg-names = "VENC_SYS";
+			iommus = <&iommu M4U_PORT_VENC_RCPU>,
+				 <&iommu M4U_PORT_VENC_REC>,
+				 <&iommu M4U_PORT_VENC_BSDMA>,
+				 <&iommu M4U_PORT_VENC_SV_COMV>,
+				 <&iommu M4U_PORT_VENC_RD_COMV>,
+				 <&iommu M4U_PORT_VENC_NBM_RDMA>,
+				 <&iommu M4U_PORT_VENC_NBM_RDMA_LITE>,
+				 <&iommu M4U_PORT_VENC_NBM_WDMA>,
+				 <&iommu M4U_PORT_VENC_NBM_WDMA_LITE>,
+				 <&iommu M4U_PORT_VENC_CUR_LUMA>,
+				 <&iommu M4U_PORT_VENC_CUR_CHROMA>,
+				 <&iommu M4U_PORT_VENC_REF_LUMA>,
+				 <&iommu M4U_PORT_VENC_REF_CHROMA>;
+			m4u-ports = <M4U_PORT_VENC_RCPU>,
+				    <M4U_PORT_VENC_REC>,
+				    <M4U_PORT_VENC_BSDMA>,
+				    <M4U_PORT_VENC_SV_COMV>,
+				    <M4U_PORT_VENC_RD_COMV>,
+				    <M4U_PORT_VENC_NBM_RDMA>,
+				    <M4U_PORT_VENC_NBM_RDMA_LITE>,
+				    <M4U_PORT_VENC_NBM_WDMA>,
+				    <M4U_PORT_VENC_NBM_WDMA_LITE>,
+				    <M4U_PORT_VENC_CUR_LUMA>,
+				    <M4U_PORT_VENC_CUR_CHROMA>,
+				    <M4U_PORT_VENC_REF_LUMA>,
+				    <M4U_PORT_VENC_REF_CHROMA>;
+			m4u-port-names = "M4U_PORT_VENC_RCPU",
+					 "M4U_PORT_VENC_REC",
+					 "M4U_PORT_VENC_BSDMA",
+					 "M4U_PORT_VENC_SV_COMV",
+					 "M4U_PORT_VENC_RD_COMV",
+					 "M4U_PORT_VENC_NBM_RDMA",
+					 "M4U_PORT_VENC_NBM_RDMA_LITE",
+					 "M4U_PORT_VENC_NBM_WDMA",
+					 "M4U_PORT_VENC_NBM_WDMA_LITE",
+					 "M4U_PORT_VENC_CUR_LUMA",
+					 "M4U_PORT_VENC_CUR_CHROMA",
+					 "M4U_PORT_VENC_REF_LUMA",
+					 "M4U_PORT_VENC_REF_CHROMA";
+			mediatek,larbs = <&smi_larb3>;
+			interrupts = <GIC_SPI 270 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,vcu = <&vcu>;
+			clocks = <&venc_gcon VENC_GCON_VENC>;
+			clock-names = "MT_CG_VENC";
 		};
 
 		smi_common: smi@14019000 {
