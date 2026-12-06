@@ -562,11 +562,33 @@
 
 	mddriver: mddriver {
 		compatible = "mediatek,mddriver";
-		mediatek,mdhif_type = <6>;
-		mediatek,md_id = <0>;
-		mediatek,ap_plat_info = <6785>;
-		mediatek,md_generation = <6295>;
-		mediatek,cldma_capability = <6>;
+		mediatek,mdhif-type = <6>;
+		mediatek,md-id = <0>;
+		mediatek,ap-plat-info = <6785>;
+		mediatek,md-generation = <6295>;
+		mediatek,cldma-capability = <6>;
+		mediatek,offset-epon-md1 = <0x1C24>;
+		mediatek,boot-status-value = <0x5443000c>;
+		mediatek,power-flow-config = <0x21>;
+		interrupts = <GIC_SPI 77 IRQ_TYPE_EDGE_FALLING>;
+		power-domains = <&scpsys MT6785_POWER_DOMAIN_MD>;
+		ccci-infracfg = <&infracfg_ao>;
+	};
+
+	md_auxadc: md-auxadc {
+		compatible = "mediatek,md_auxadc";
+		io-channels = <&auxadc 2>;
+		io-channel-names = "md-channel";
+	};
+
+	md1_sim1_hot_plug_eint: md1_sim1_hot_plug_eint {
+		compatible = "mediatek,md1_sim1_hot_plug_eint-eint";
+		interrupts = <0 8>;
+		debounce = <0 50000>;
+		dedicated = <0 0>;
+		src_pin = <0 1>;
+		sockettype = <0 0>;
+		status = "okay";
 	};
 
 	hwrng: hwrng {
@@ -2100,6 +2122,57 @@
 			pinctrl-2 = <&gpslna_pins_oh>;
 			pinctrl-3 = <&gpslna_pins_ol>;
 			status = "okay";
+		};
+
+		wifi: wifi@18000000 {
+			compatible = "mediatek,wifi";
+			reg = <0 0x18000000 0 0x100000>;
+			interrupts = <GIC_SPI 322 IRQ_TYPE_LEVEL_LOW>;
+			memory-region = <&wifi_mem>;
+		};
+
+		security_ao: security_ao@1001a000 {
+			compatible = "mediatek,security_ao";
+			reg = <0 0x1001a000 0 0x1000>;
+		};
+
+		dpmaif: dpmaif@10014000 {
+			compatible = "mediatek,dpmaif";
+			reg = <0 0x10014000 0 0x1000>,
+			      <0 0x1022d000 0 0x1000>,
+			      <0 0x1022c000 0 0x1000>,
+			      <0 0x1022e000 0 0x1000>;
+			interrupts = <GIC_SPI 199 IRQ_TYPE_LEVEL_HIGH>;
+			mediatek,dpmaif-ver = <1>;
+			mediatek,dpmaif-cap = <6>;
+			mediatek,plat-info = <6785>;
+			clocks = <&infracfg_ao INFRACFG_AO_DPMAIF_CK>;
+			clock-names = "infra-dpmaif-clk";
+			dpmaif-infracfg = <&infracfg_ao>;
+		};
+
+		ccifdriver: ccifdriver@10209000 {
+			compatible = "mediatek,ccci_ccif";
+			reg = <0 0x10209000 0 0x1000>,
+			      <0 0x1020a000 0 0x1000>;
+			mediatek,sram-size = <512>;
+			interrupts = <GIC_SPI 174 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 175 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_CCIF_AP_CG>,
+				 <&infracfg_ao INFRACFG_AO_CCIF_MD_CG>,
+				 <&infracfg_ao INFRACFG_AO_CCIF1_AP_CG>,
+				 <&infracfg_ao INFRACFG_AO_CCIF1_MD_CG>,
+				 <&infracfg_ao INFRACFG_AO_CCIF4_MD_CG>;
+			clock-names = "infra-ccif-ap",
+				      "infra-ccif-md",
+				      "infra-ccif1-ap",
+				      "infra-ccif1-md",
+				      "infra-ccif4-md";
+		};
+
+		md_ccif4: md_ccif4@1024d000 {
+			compatible = "mediatek,md_ccif4";
+			reg = <0 0x1024d000 0 0x1000>;
 		};
 	};
 };

@@ -50,14 +50,15 @@ endif
 
 ifeq ($(CONFIG_MTK_ECCCI_DRIVER), y)
 
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/port/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/ccmni/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/inc
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/eccci/platform
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/mt6873
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/base/power/mt6873
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/base/power/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/conn_md/include/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/mt6873
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 
 
@@ -68,6 +69,15 @@ ccci_hif_all-y := ccci_hif.o \
 		ccci_hif_cldma.o
 
 ccci_hif_all-y += ccci_ringbuf.o ccci_hif_ccif.o
+
+ccci_hif_all-y += net_pool.o md_spd_dvfs_fn.o md_spd_dvfs_method.o net_speed.o \
+		ccci_dpmaif_com.o ccci_dpmaif_bat.o ccci_dpmaif_debug.o ccci_dpmaif_resv_mem.o \
+		ccci_dpmaif_drv_com.o ccci_dpmaif_drv_v1.o ccci_dpmaif_drv_v2.o ccci_dpmaif_drv_v3.o
+
+ifeq ($(CONFIG_PAGE_POOL), y)
+ccflags-y += -DRX_PAGE_POOL
+ccci_hif_all-y += ccci_dpmaif_page_pool.o
+endif
 
 endif
 

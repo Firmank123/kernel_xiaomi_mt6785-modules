@@ -393,7 +393,7 @@ int fsm_ccism_init_ack_handler(int data)
 }
 
 /*when reciver md init done, then transmit md state to scp */
-static int fsm_ccism_init_done_handler(int data)
+static int __maybe_unused fsm_ccism_init_done_handler(int data)
 {
 #ifdef FEATURE_SCP_CCCI_SUPPORT
 	data = ccci_fsm_get_md_state_for_user();
