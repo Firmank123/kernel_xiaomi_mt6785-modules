@@ -1498,7 +1498,7 @@
 
 					mt6360_ldo1: ldo1 {
 						regulator-compatible = "LDO1";
-						regulator-name = "mt6360,ldo1";
+						regulator-name = "VFP";
 						regulator-min-microvolt = <1200000>;
 						regulator-max-microvolt = <3600000>;
 					};
@@ -2174,6 +2174,87 @@
 			compatible = "mediatek,md_ccif4";
 			reg = <0 0x1024d000 0 0x1000>;
 		};
+
+		pwm: pwm@11006000 {
+			compatible = "mediatek,pwm";
+			reg = <0 0x11006000 0 0x1000>;
+			interrupts = <GIC_SPI 200 IRQ_TYPE_LEVEL_LOW>;
+			pwmsrcclk = <&infracfg_ao>;
+			mediatek,pwm-topclk-ctl-reg = <0x410>;
+			mediatek,pwm-bclk-sw-ctrl-offset = <12>;
+			mediatek,pwm1-bclk-sw-ctrl-offset = <0>;
+			mediatek,pwm2-bclk-sw-ctrl-offset = <2>;
+			mediatek,pwm3-bclk-sw-ctrl-offset = <4>;
+			mediatek,pwm4-bclk-sw-ctrl-offset = <6>;
+			clocks = <&infracfg_ao INFRACFG_AO_PWM1_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM2_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM3_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM4_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM_HCLK_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM_CG>;
+			clock-names = "PWM1-main",
+				      "PWM2-main",
+				      "PWM3-main",
+				      "PWM4-main",
+				      "PWM-HCLK-main",
+				      "PWM-main";
+		};
+	};
+
+	aw8622 {
+		compatible = "awinic,aw8622";
+		hwen-gpio = <&pio 202 0x00>;
+		pwm_ch = <0>;
+		waveform_sample_period = <41666>;
+		center_freq = <208>;
+		default_pwm_freq = <26000>;
+		pinctrl-names = "haptic_gpio_aw8622_default", "haptic_gpio_aw8622_set";
+		pinctrl-0 = <&haptic_gpio_aw8622_default>;
+		pinctrl-1 = <&haptic_gpio_aw8622_set>;
+		status = "okay";
+	};
+
+	spi0: spi0@1100a000 {
+		compatible = "mediatek,mt6765-spi";
+		mediatek,pad-select = <0>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		reg = <0 0x1100a000 0 0x1000>;
+		interrupts = <GIC_SPI 143 IRQ_TYPE_LEVEL_LOW>;
+		clocks = <&topckgen TOP_MAINPLL_D5_D2>,
+			 <&topckgen TOP_MUX_SPI>,
+			 <&infracfg_ao INFRACFG_AO_SPI0_CG>;
+		clock-names = "parent-clk", "sel-clk", "spi-clk";
+		status = "okay";
+
+		fpc_tee@0 {
+			compatible = "fpc,fpc_spi";
+			reg = <0>;
+			fpc,enable-wakeup;
+			spi-max-frequency = <10000000>;
+			netlink-event = <31>;
+			VFP-supply = <&mt6360_ldo1>;
+			power-type = <1>;
+			status = "okay";
+		};
+	};
+
+	fpsensor_fp_eint: fpsensor_fp_eint {
+		compatible = "mediatek,fpsensor_fp_eint";
+		int-gpios = <&pio 5 0>;
+		interrupt-parent = <&pio>;
+		interrupts = <5 IRQ_TYPE_EDGE_FALLING>;
+		status = "okay";
+	};
+
+	fpsensor_finger: fpsensor_finger {
+		compatible = "mediatek,fingerprint", "mediatek,goodix-fp";
+		fpc,enable-wakeup;
+		VFP-supply = <&mt6360_ldo1>;
+		pinctrl-names = "fpsensor_fpc_rst_low", "fpsensor_fpc_rst_high";
+		pinctrl-0 = <&fpsensor_fpc_rst_low>;
+		pinctrl-1 = <&fpsensor_fpc_rst_high>;
+		status = "okay";
 	};
 };
 
@@ -2203,6 +2284,38 @@
 			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
 			slew-rate = <1>;
 			output-low;
+		};
+	};
+
+	haptic_gpio_aw8622_default: haptic_gpio_aw8622_default@gpio26 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO26__FUNC_GPIO26>;
+			slew-rate = <1>;
+			bias-disable;
+			output-low;
+			input-schmitt-enable = <0>;
+		};
+	};
+
+	haptic_gpio_aw8622_set: haptic_gpio_aw8622_set@gpio26 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO26__FUNC_PWM_0>;
+			slew-rate = <1>;
+			output-high;
+		};
+	};
+
+	fpsensor_fpc_rst_low: fpsensor_fpc_rst_low {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO30__FUNC_GPIO30>;
+			output-low;
+		};
+	};
+
+	fpsensor_fpc_rst_high: fpsensor_fpc_rst_high {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO30__FUNC_GPIO30>;
+			output-high;
 		};
 	};
 };

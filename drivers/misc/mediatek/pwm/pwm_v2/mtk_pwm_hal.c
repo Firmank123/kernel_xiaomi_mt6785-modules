@@ -696,6 +696,9 @@ void mt_pwm_clk_sel_hal(u32 pwm_no, u32 clk_src)
 {
 	int pwm_x_offset = 0;
 
+	if (IS_ERR_OR_NULL(pwm_src_regmap))
+		return;
+
 	if (pwm_no > PWM_MAX)
 		pr_info("PWM: invalid pwm_no\n");
 

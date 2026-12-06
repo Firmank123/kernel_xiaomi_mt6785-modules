@@ -81,6 +81,7 @@ source "$(KCONFIG_EXT_PREFIX)drivers/mmc/host/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/gpu/drm/mediatek/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/Kconfig"
+source "$(KCONFIG_EXT_PREFIX)drivers/input/fingerprint/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/gpu/drm/panel/Kconfig"
 
@@ -99,6 +100,7 @@ source "$(KCONFIG_EXT_PREFIX)drivers/net/phy/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/devfreq/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/mediatek/Kconfig"
+source "$(KCONFIG_EXT_PREFIX)drivers/misc/aw8622_haptic/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)sound/soc/codecs/Kconfig"
 
