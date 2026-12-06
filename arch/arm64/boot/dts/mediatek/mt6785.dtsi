@@ -510,6 +510,22 @@
 			alloc-ranges = <0 0x40000000 0 0x50000000>;
 		};
 
+		consys_mem: consys-reserve-memory {
+			compatible = "mediatek,consys-reserve-memory";
+			no-map;
+			size = <0 0x400000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0x40000000 0 0x80000000>;
+		};
+
+		wifi_mem: wifi-reserve-memory {
+			compatible = "shared-dma-pool";
+			no-map;
+			size = <0 0x300000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0x40000000 0 0x80000000>;
+		};
+
 		ramoops: pstore-reserved-memory@61000000 {
 			compatible = "ramoops";
 			no-map;
@@ -1205,6 +1221,27 @@
 						regulator-ramp-delay = <7500>;
 						regulator-enable-ramp-delay = <240>;
 						regulator-always-on;
+					};
+
+					mt6359p_vcn18_reg: ldo-vcn18 {
+						regulator-name = "vcn18";
+						regulator-min-microvolt = <1800000>;
+						regulator-max-microvolt = <1800000>;
+						regulator-enable-ramp-delay = <240>;
+					};
+
+					mt6359p_vcn33_1_wifi_reg: ldo-vcn33-1-wifi {
+						regulator-name = "vcn33_1_wifi";
+						regulator-min-microvolt = <2800000>;
+						regulator-max-microvolt = <3500000>;
+						regulator-enable-ramp-delay = <240>;
+					};
+
+					mt6359p_vcn33_2_wifi_reg: ldo-vcn33-2-wifi {
+						regulator-name = "vcn33_2_wifi";
+						regulator-min-microvolt = <2800000>;
+						regulator-max-microvolt = <3500000>;
+						regulator-enable-ramp-delay = <240>;
 					};
 				};
 
@@ -2016,6 +2053,83 @@
 			mediatek,smi-id = <0>;
 			iommus = <&iommu M4U_PORT_DISP_POSTMASK0>;
 			status = "okay";
+		};
+
+		btif: btif@1100c000 {
+			compatible = "mediatek,btif";
+			reg = <0 0x1100c000 0 0x1000>,
+			      <0 0x11000b80 0 0x80>,
+			      <0 0x11000c00 0 0x80>;
+			interrupts = <GIC_SPI 138 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 155 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 154 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_BTIF_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>;
+			clock-names = "btifc", "apdmac";
+		};
+
+		consys: consys@18002000 {
+			compatible = "mediatek,mt6785-consys";
+			reg = <0 0x18002000 0 0x1000>,
+			      <0 0x10007000 0 0x0100>,
+			      <0 0x10001000 0 0x1000>,
+			      <0 0x10006000 0 0x1000>,
+			      <0 0x18007000 0 0x1000>,
+			      <0 0x180b1000 0 0x1000>,
+			      <0 0x180a3000 0 0x1000>,
+			      <0 0x180a5000 0 0x800>,
+			      <0 0x180c1000 0 0x1000>,
+			      <0 0x18004000 0 0x1000>,
+			      <0 0x1024c000 0 0x40>,
+			      <0 0x10003000 0 0x1000>;
+			interrupts = <GIC_SPI 321 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 78 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 323 IRQ_TYPE_EDGE_RISING>;
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_CONN>;
+			clocks = <&infracfg_ao INFRACFG_AO_CCIF4_AP_CG>;
+			clock-names = "ccif";
+			memory-region = <&consys_mem>;
+			pmic = <&pmic>;
+			vcn18-supply = <&mt6359p_vcn18_reg>;
+			vcn33_1_wifi-supply = <&mt6359p_vcn33_1_wifi_reg>;
+			vcn33_2_wifi-supply = <&mt6359p_vcn33_2_wifi_reg>;
+			pinctrl-names = "default", "gps_lna_state_init",
+					"gps_lna_state_oh", "gps_lna_state_ol";
+			pinctrl-0 = <&consys_pins_default>;
+			pinctrl-1 = <&gpslna_pins_init>;
+			pinctrl-2 = <&gpslna_pins_oh>;
+			pinctrl-3 = <&gpslna_pins_ol>;
+			status = "okay";
+		};
+	};
+};
+
+&pio {
+	consys_pins_default: consys-default {
+	};
+
+	gpslna_pins_init: gpslna-init {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
+			slew-rate = <0>;
+			bias-disable;
+			output-low;
+		};
+	};
+
+	gpslna_pins_oh: gpslna-oh {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
+			slew-rate = <1>;
+			output-high;
+		};
+	};
+
+	gpslna_pins_ol: gpslna-ol {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
+			slew-rate = <1>;
+			output-low;
 		};
 	};
 };

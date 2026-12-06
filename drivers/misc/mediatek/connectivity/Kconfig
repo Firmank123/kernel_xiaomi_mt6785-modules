@@ -107,6 +107,22 @@ config MTK_COMBO_CHIP_CONSYS_6768
 	  is
 	  MT6768(BT/WIFI/GPS/FM combo chip)
 
+config MTK_COMBO_CHIP_CONSYS_6785
+	bool "MTK MT6785 combo chip support"
+	help
+	  this config is used to decided SOC consys version
+	  in current platform
+	  is
+	  MT6785(BT/WIFI/GPS/FM combo chip)
+
+config WLAN_DRV_BUILD_IN
+	bool "Build MediaTek CONSYS Wi-Fi/BT/GPS drivers built-in"
+	depends on MTK_COMBO=y
+	help
+	  Build MediaTek CONSYS WMT, Wi-Fi (gen4m), BT, and GPS drivers
+	  directly into the monolithic kernel image instead of loadable
+	  kernel modules.
+
 config MTK_COMBO_CHIP_CONSYS_8167
 	bool "MTK MT8167 combo chip support"
 	help
