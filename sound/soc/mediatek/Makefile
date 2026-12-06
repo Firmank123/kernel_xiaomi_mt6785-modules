@@ -42,6 +42,9 @@ endif
 ifneq ($(wildcard $(srctree)/$(src)/mt6781/Makefile),)
 obj-$(CONFIG_SND_SOC_MT6781) += mt6781/
 endif
+ifneq ($(wildcard $(srctree)/$(src)/mt6785/Makefile),)
+obj-$(CONFIG_SND_SOC_MT6785) += mt6785/
+endif
 ifneq ($(wildcard $(srctree)/$(src)/mt6833/Makefile),)
 obj-$(CONFIG_SND_SOC_MT6833) += mt6833/
 endif
