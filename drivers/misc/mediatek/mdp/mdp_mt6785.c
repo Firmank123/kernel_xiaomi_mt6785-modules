@@ -392,13 +392,13 @@ static void cmdq_mdp_enable_clock(bool enable, u32 engine)
 
 static void cmdq_mdp_init_module_clk(void)
 {
-	cmdq_dev_get_module_clock_by_name("mmsys-config", "CAM_MDP_TX",
+	cmdq_dev_get_module_clock_by_name("mdpsys_config", "CAM_MDP_TX",
 					  &gCmdqMdpModuleClock.clk_CAM_MDP_TX);
-	cmdq_dev_get_module_clock_by_name("mmsys-config", "CAM_MDP_RX",
+	cmdq_dev_get_module_clock_by_name("mdpsys_config", "CAM_MDP_RX",
 					  &gCmdqMdpModuleClock.clk_CAM_MDP_RX);
-	cmdq_dev_get_module_clock_by_name("mmsys-config", "CAM_MDP2_TX",
+	cmdq_dev_get_module_clock_by_name("mdpsys_config", "CAM_MDP2_TX",
 					  &gCmdqMdpModuleClock.clk_CAM_MDP2_TX);
-	cmdq_dev_get_module_clock_by_name("mmsys-config", "CAM_MDP2_RX",
+	cmdq_dev_get_module_clock_by_name("mdpsys_config", "CAM_MDP2_RX",
 					  &gCmdqMdpModuleClock.clk_CAM_MDP2_RX);
 	cmdq_dev_get_module_clock_by_name("mdp_rdma0", "MDP_RDMA0",
 					  &gCmdqMdpModuleClock.clk_MDP_RDMA0);
