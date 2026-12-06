@@ -1960,7 +1960,11 @@ static int mtk_bm_probe(struct platform_device *pdev)
 	psy = devm_power_supply_get_by_phandle(&pdev->dev,
 								 "gauge1");
 
-	if (psy == NULL || IS_ERR(psy)) {
+	if (IS_ERR(psy)) {
+		if (PTR_ERR(psy) == -EPROBE_DEFER)
+			return -EPROBE_DEFER;
+		pr_err("[%s]can not get gauge1 psy\n", __func__);
+	} else if (psy == NULL) {
 		pr_err("[%s]can not get gauge1 psy\n", __func__);
 	} else {
 		gauge = (struct mtk_gauge *)power_supply_get_drvdata(psy);

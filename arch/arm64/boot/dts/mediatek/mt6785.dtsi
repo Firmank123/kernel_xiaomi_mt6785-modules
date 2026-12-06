@@ -89,6 +89,7 @@
 			operating-points-v2 = <&cluster0_opp>;
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
 		};
 
 		cpu1: cpu@100 {
@@ -103,6 +104,7 @@
 			operating-points-v2 = <&cluster0_opp>;
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
 		};
 
 		cpu2: cpu@200 {
@@ -117,6 +119,7 @@
 			operating-points-v2 = <&cluster0_opp>;
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
 		};
 
 		cpu3: cpu@300 {
@@ -131,6 +134,7 @@
 			operating-points-v2 = <&cluster0_opp>;
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
 		};
 
 		cpu4: cpu@400 {
@@ -145,6 +149,7 @@
 			operating-points-v2 = <&cluster0_opp>;
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
 		};
 
 		cpu5: cpu@500 {
@@ -159,6 +164,7 @@
 			operating-points-v2 = <&cluster0_opp>;
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
 		};
 
 		cpu6: cpu@600 {
@@ -173,6 +179,7 @@
 			operating-points-v2 = <&cluster1_opp>;
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc1_reg>;
+			sram-supply = <&mt6359p_vsram_proc1_reg>;
 		};
 
 		cpu7: cpu@700 {
@@ -187,6 +194,7 @@
 			operating-points-v2 = <&cluster1_opp>;
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc1_reg>;
+			sram-supply = <&mt6359p_vsram_proc1_reg>;
 		};
 	};
 
@@ -197,6 +205,7 @@
 		clock-names = "cci", "intermediate";
 		operating-points-v2 = <&cci_opp>;
 		proc-supply = <&mt6359p_vproc2_reg>;
+		sram-supply = <&mt6359p_vsram_proc2_reg>;
 	};
 
 	cci_opp: opp-table-cci {
@@ -679,8 +688,6 @@
 		temp_t1_threshold = <15>;
 		temp_t0_threshold = <(-10)>;
 	};
-
-#include "bat_setting/mt6785_battery_prop.dtsi"
 
 	mtk_ctd: mtk_ctd {
 		compatible = "mediatek,mtk_ctd";
@@ -1179,6 +1186,24 @@
 						regulator-name = "vsram_others";
 						regulator-min-microvolt = <500000>;
 						regulator-max-microvolt = <1193750>;
+						regulator-always-on;
+					};
+
+					mt6359p_vsram_proc1_reg: ldo-vsram-proc1 {
+						regulator-name = "vsram_proc1";
+						regulator-min-microvolt = <500000>;
+						regulator-max-microvolt = <1293750>;
+						regulator-ramp-delay = <7500>;
+						regulator-enable-ramp-delay = <240>;
+						regulator-always-on;
+					};
+
+					mt6359p_vsram_proc2_reg: ldo-vsram-proc2 {
+						regulator-name = "vsram_proc2";
+						regulator-min-microvolt = <500000>;
+						regulator-max-microvolt = <1293750>;
+						regulator-ramp-delay = <7500>;
+						regulator-enable-ramp-delay = <240>;
 						regulator-always-on;
 					};
 				};
@@ -1996,3 +2021,4 @@
 };
 
 #include "trusty.dtsi"
+#include "bat_setting/mt6785_battery_prop.dtsi"

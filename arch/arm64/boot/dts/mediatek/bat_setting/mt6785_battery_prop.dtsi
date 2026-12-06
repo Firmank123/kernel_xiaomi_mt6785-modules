@@ -2,10 +2,19 @@
 /*
  * Copyright (c) 2019 MediaTek Inc.
 */
-bat_gm30: battery{
-	compatible = "mediatek,bat_gm30";
-	io-channels = <&auxadc 4>;
-	io-channel-names = "batteryID-channel";
+&mtk_gauge {
+	io-channels = <&mt6359p_auxadc AUXADC_BAT_TEMP>,
+		      <&mt6359p_auxadc AUXADC_BATADC>,
+		      <&mt6359p_auxadc AUXADC_VBIF>,
+		      <&mt6359p_auxadc AUXADC_IMP>,
+		      <&mt6359p_auxadc AUXADC_IMIX_R>,
+		      <&auxadc 4>;
+	io-channel-names = "pmic_battery_temp",
+			   "pmic_battery_voltage",
+			   "pmic_bif_voltage",
+			   "pmic_ptim_voltage",
+			   "pmic_ptim_r",
+			   "batteryID-channel";
 	DIFFERENCE_FULLOCV_ITH = <(250)>;
 /*	Charging termination current*/
 	SHUTDOWN_1_TIME = <(30)>;
