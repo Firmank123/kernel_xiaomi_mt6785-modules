@@ -21,7 +21,7 @@ mtk_charger_framework-objs := mtk_charger.o mtk_charger_intf.o mtk_basic_charger
 mtk_pd_charging-objs := mtk_pd.o mtk_pd_hal.o
 obj-$(CONFIG_CHARGER_RT9465)	+= rt9465.o
 #obj-$(CONFIG_BATTERY_MT6359P) += mt6359p_battery.o
-obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360) += mt6360_charger.o
+#obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360) += mt6360_charger.o
 obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6370)	+= mt6370-charger.o
 obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360)	+= mt6360_pmu_chg.o
 obj-$(CONFIG_CHARGER_MT6362)	+= mt6362-chg.o
@@ -33,7 +33,7 @@ mt6375-battery-objs := mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_a
 ifneq ($(wildcard $(srctree)/$(src)/k6985v1_64_alpha),)
 obj-$(CONFIG_GAUGE_BQ28Z610)      += k6985v1_64_alpha/
 endif
-mtk_battery_manager-objs := mtk-battery-manager.o mtk_battery_interface.o
+mtk_battery_manager-objs := mtk-battery-manager.o
 mt6357_battery-objs := mt6357-gauge.o mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_algo.o mtk_battery_daemon.o mtk_battery_interface.o
 obj-$(CONFIG_BATTERY_MT6357) += mt6357_battery.o mtk_battery_manager.o
 mt6358_battery-objs := mt6358-gauge.o mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_algo.o mtk_battery_daemon.o mtk_battery_interface.o

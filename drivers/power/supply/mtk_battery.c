@@ -183,10 +183,15 @@ int find_battery_id(const char *target)
 }
 void fgauge_set_profile_id(struct mtk_battery *gm)
 {
+#if IS_ENABLED(CONFIG_OEM_DEVINFO)
 	const char *bat_info = NULL;
 	int bat_info_index;
 
 	bat_info = oem_battery_sn();
+	if (!bat_info) {
+		gm->battery_id = 0;
+		return;
+	}
 	bat_info_index = find_battery_sn(bat_info);
 	if (bat_info_index < 0) {
 		bat_info_index = find_battery_id(bat_info);
@@ -222,6 +227,9 @@ void fgauge_set_profile_id(struct mtk_battery *gm)
 			break;
 	}
 	bm_err(gm, "battery profile id: %d, index: %d\n", gm->battery_id, bat_info_index);
+#else
+	gm->battery_id = 0;
+#endif
 }
 int fgauge_get_profile_id(struct mtk_battery *gm)
 {
