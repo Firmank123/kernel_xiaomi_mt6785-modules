@@ -3167,6 +3167,26 @@ static const struct mtk_gate apu_vcore_clks[] = {
 #endif
 };
 
+static const struct mtk_gate_regs top_cg_regs = {
+	.sta_ofs = 0x110,
+	.clr_ofs = 0x110,
+	.set_ofs = 0x110,
+};
+
+#define GATE_TOP(_id, _name, _parent, _shift) {			\
+		.id = _id,					\
+		.name = _name,					\
+		.parent_name = _parent,				\
+		.regs = &top_cg_regs,				\
+		.shift = _shift,				\
+		.ops = &mtk_clk_gate_ops_no_setclr_inv,		\
+	}
+
+static const struct mtk_gate top_clks[] = {
+	GATE_TOP(TOP_ARMPLL_DIV_PLL1, "armpll_div_pll1", "mainpll", 4),
+	GATE_TOP(TOP_ARMPLL_DIV_PLL2, "armpll_div_pll2", "univ2pll", 5),
+};
+
 static int  mtk_topckgen_init(struct platform_device *pdev)
 {
 	struct clk_onecell_data *clk_data;
@@ -3189,6 +3209,7 @@ static int  mtk_topckgen_init(struct platform_device *pdev)
 		ARRAY_SIZE(top_muxes), node, &mt6785_clk_lock, clk_data);
 	mtk_clk_register_composites(top_audmuxes, ARRAY_SIZE(top_audmuxes),
 		base, &mt6785_clk_lock, clk_data);
+	mtk_clk_register_gates(node, top_clks, ARRAY_SIZE(top_clks), clk_data);
 	r = of_clk_add_provider(node, of_clk_src_onecell_get, clk_data);
 
 	if (r) {
@@ -3338,9 +3359,35 @@ static int mtk_infracfg_ao_init(struct platform_device *pdev)
 			_tuner_reg, _tuner_en_reg, _tuner_en_bit,	\
 			_pcw_reg, _pcw_shift, NULL)
 
+static const struct mtk_pll_div_table armpll_ll_div_table[] = {
+	{ .div = 0, .freq = MT6785_PLL_FMAX },
+	{ .div = 1, .freq = 1700 * MHZ },
+	{ .div = 2, .freq = 850 * MHZ },
+	{ .div = 3, .freq = 425 * MHZ },
+	{ .div = 4, .freq = 212500000 },
+	{ /* sentinel */ }
+};
+
+static const struct mtk_pll_div_table armpll_bl_div_table[] = {
+	{ .div = 0, .freq = MT6785_PLL_FMAX },
+	{ .div = 1, .freq = 1600 * MHZ },
+	{ .div = 2, .freq = 800 * MHZ },
+	{ .div = 3, .freq = 400 * MHZ },
+	{ .div = 4, .freq = 200 * MHZ },
+	{ /* sentinel */ }
+};
+
 static const struct mtk_pll_data plls[] = {
 	/* FIXME: need to fix flags/div_table/tuner_reg/table */
 #if MT_CCF_BRINGUP
+	PLL_B(APMIXED_ARMPLL_LL, "armpll_ll", 0x0200, 0x020C, BIT(0),
+		PLL_AO, 0, 22, 0x0204, 24, 0, 0, 0, 0x0204, 0,
+		armpll_ll_div_table),
+	PLL_B(APMIXED_ARMPLL_BL, "armpll_bl", 0x0210, 0x021C, BIT(0),
+		PLL_AO, 0, 22, 0x0214, 24, 0, 0, 0, 0x0214, 0,
+		armpll_bl_div_table),
+	PLL(APMIXED_CCIPLL, "ccipll", 0x02A0, 0x02AC, BIT(0),
+		PLL_AO, 0, 22, 0x02A4, 24, 0, 0, 0, 0x02A4, 0),
 	PLL(APMIXED_MAINPLL, "mainpll", 0x0230, 0x023C, BIT(0),
 		(HAVE_RST_BAR | PLL_AO), BIT(24),
 		22,
@@ -3410,6 +3457,14 @@ static const struct mtk_pll_data plls[] = {
 		0x02D8, 0),
 
 #else
+	PLL_B(APMIXED_ARMPLL_LL, "armpll_ll", 0x0200, 0x020C, BIT(0),
+		PLL_AO, 0, 22, 0x0204, 24, 0, 0, 0, 0x0204, 0,
+		armpll_ll_div_table),
+	PLL_B(APMIXED_ARMPLL_BL, "armpll_bl", 0x0210, 0x021C, BIT(0),
+		PLL_AO, 0, 22, 0x0214, 24, 0, 0, 0, 0x0214, 0,
+		armpll_bl_div_table),
+	PLL(APMIXED_CCIPLL, "ccipll", 0x02A0, 0x02AC, BIT(0),
+		PLL_AO, 0, 22, 0x02A4, 24, 0, 0, 0, 0x02A4, 0),
 	PLL(APMIXED_MAINPLL, "mainpll", 0x0230, 0x023C, BIT(0),
 		(HAVE_RST_BAR | PLL_AO), BIT(24),
 		22,
@@ -4400,6 +4455,63 @@ void aud_intbus_mux_sel(unsigned int aud_idx)
 	clk_writel(CLK_CFG_UPDATE, 0x04000000);/*[26]*/
 }
 
+static const char * const mcu_armpll_ll_parents[] = {
+	"clk26m",
+	"armpll_ll",
+	"armpll_div_pll1",
+	"armpll_div_pll2"
+};
+
+static const char * const mcu_armpll_bl_parents[] = {
+	"clk26m",
+	"armpll_bl",
+	"armpll_div_pll1",
+	"armpll_div_pll2"
+};
+
+static const char * const mcu_armpll_bus_parents[] = {
+	"clk26m",
+	"ccipll",
+	"armpll_div_pll1",
+	"armpll_div_pll2"
+};
+
+static const struct mtk_composite mcu_muxes[] = {
+	MUX(MCU_ARMPLL_LL, "mcu_armpll_ll", mcu_armpll_ll_parents, 0x2a0, 9, 2),
+	MUX(MCU_ARMPLL_BL, "mcu_armpll_bl", mcu_armpll_bl_parents, 0x2a4, 9, 2),
+	MUX(MCU_ARMPLL_BUS, "mcu_armpll_bus", mcu_armpll_bus_parents, 0x2e0, 9, 2),
+};
+
+static int mtk_mcusys_init(struct platform_device *pdev)
+{
+	struct clk_onecell_data *clk_data;
+	void __iomem *base;
+	struct device_node *node = pdev->dev.of_node;
+	int r;
+
+	base = of_iomap(node, 0);
+	if (!base) {
+		pr_notice("%s(): ioremap failed\n", __func__);
+		return -EINVAL;
+	}
+
+	clk_data = mtk_alloc_clk_data(MCU_NR_CLK);
+	if (!clk_data)
+		return -ENOMEM;
+
+	mtk_clk_register_composites(mcu_muxes, ARRAY_SIZE(mcu_muxes),
+		base, &mt6785_clk_lock, clk_data);
+
+	r = of_clk_add_provider(node, of_clk_src_onecell_get, clk_data);
+	if (r) {
+		pr_notice("%s(): could not register clock provider: %d\n",
+			__func__, r);
+		kfree(clk_data);
+	}
+
+	return r;
+}
+
 static const struct of_device_id of_match_clk_mt6785[] = {
 	{
 		.compatible = "mediatek,mt6785-apmixedsys",
@@ -4443,6 +4555,9 @@ static const struct of_device_id of_match_clk_mt6785[] = {
 	}, {
 		.compatible = "mediatek,apu_conn",
 		.data = mtk_apu_conn_init,
+	}, {
+		.compatible = "mediatek,mt6785-mcusys",
+		.data = mtk_mcusys_init,
 	}
 };
 

@@ -161,7 +161,9 @@
 #define TOP_OSC_D10 151
 #define TOP_UNIVPLL_D3_D16 152
 #define TOP_APUPLL_CK	153
-#define TOP_NR_CLK	154
+#define TOP_ARMPLL_DIV_PLL1 154
+#define TOP_ARMPLL_DIV_PLL2 155
+#define TOP_NR_CLK	156
 
 /* APMIXED */
 #define APMIXED_ARMPLL_LL 1
@@ -492,5 +494,11 @@
 #define SCP_SYS_VPU_CORE2_SHUTDOWN  23
 #define SCP_SYS_MFG4  24
 #define SCP_NR_SYSS  25
+
+/* MCUSYS */
+#define MCU_ARMPLL_LL	0
+#define MCU_ARMPLL_BL	1
+#define MCU_ARMPLL_BUS	2
+#define MCU_NR_CLK	3
 
 #endif				/* _DT_BINDINGS_CLK_MT6779_H */
