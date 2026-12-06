@@ -5273,8 +5273,16 @@ static void dump_cg_state(const char *clkname)
 
 unsigned int cam_if_on(void)
 {
-	unsigned int sta = spm_read(PWR_STATUS);
-	unsigned int sta_s = spm_read(PWR_STATUS_2ND);
+	unsigned int sta, sta_s;
+
+	if (!spm_base) {
+		spm_base = ioremap(0x10006000, 0x1000);
+		if (!spm_base)
+			return 0;
+	}
+
+	sta = spm_read(PWR_STATUS);
+	sta_s = spm_read(PWR_STATUS_2ND);
 
 	if ((sta & CAM_PWR_STA_MASK) && (sta_s & CAM_PWR_STA_MASK))
 		return 1;
@@ -5284,11 +5292,16 @@ unsigned int cam_if_on(void)
 
 void subsys_if_on(void)
 {
-	unsigned int sta = spm_read(PWR_STATUS);
-	unsigned int sta_s = spm_read(PWR_STATUS_2ND);
-	unsigned int sta_md1 = spm_read(MD1_PWR_CON);
+	unsigned int sta, sta_s, sta_md1;
 	int ret = 0;
 	int i = 0;
+
+	if (!spm_base)
+		return;
+
+	sta = spm_read(PWR_STATUS);
+	sta_s = spm_read(PWR_STATUS_2ND);
+	sta_md1 = spm_read(MD1_PWR_CON);
 	size_t cam_num, img_num, mm_num, venc_num, vdec_num = 0;
 	/*size_t num, cam_num, img_num, mm_num, venc_num, vdec_num = 0;*/
 
