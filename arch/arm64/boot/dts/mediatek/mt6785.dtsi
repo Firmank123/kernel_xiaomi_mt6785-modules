@@ -2142,6 +2142,14 @@
 				     "syscon";
 			reg = <0 0x14000000 0 0x1000>;
 			#clock-cells = <1>;
+			clocks = <&mmsys_config MMSYS_MDP_DL_TXCK>,
+				 <&mmsys_config MMSYS_MDP_DL_RX_CK>,
+				 <&mmsys_config MMSYS_IPU_DL_TXCK>,
+				 <&mmsys_config MMSYS_IPU_DL_RX_CK>;
+			clock-names = "CAM_MDP_TX",
+				      "CAM_MDP_RX",
+				      "CAM_MDP2_TX",
+				      "CAM_MDP2_RX";
 		};
 
 		dispsys_config: dispsys_config@14000000 {
@@ -2512,6 +2520,164 @@
 		cam_mem: cam_mem {
 			compatible = "mediatek,cam_mem";
 			iommus = <&iommu M4U_PORT_IMGO>;
+			status = "okay";
+		};
+
+		mdp_rdma0: mdp_rdma0@14001000 {
+			compatible = "mediatek,mdp_rdma0";
+			reg = <0 0x14001000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_RDMA0>;
+			clock-names = "MDP_RDMA0";
+		};
+
+		mdp_rdma1: mdp_rdma1@14002000 {
+			compatible = "mediatek,mdp_rdma1";
+			reg = <0 0x14002000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_RDMA1>;
+			clock-names = "MDP_RDMA1";
+		};
+
+		mdp_rsz0: mdp_rsz0@14003000 {
+			compatible = "mediatek,mdp_rsz0";
+			reg = <0 0x14003000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_RSZ0>;
+			clock-names = "MDP_RSZ0";
+		};
+
+		mdp_rsz1: mdp_rsz1@14004000 {
+			compatible = "mediatek,mdp_rsz1";
+			reg = <0 0x14004000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_RSZ1>;
+			clock-names = "MDP_RSZ1";
+		};
+
+		mdp_wrot0: mdp_wrot0@14005000 {
+			compatible = "mediatek,mdp_wrot0";
+			reg = <0 0x14005000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_WROT0>;
+			clock-names = "MDP_WROT0";
+		};
+
+		mdp_wrot1: mdp_wrot1@14020000 {
+			compatible = "mediatek,mdp_wrot1";
+			reg = <0 0x14020000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_WROT1>;
+			clock-names = "MDP_WROT1";
+		};
+
+		mdp_tdshp0: mdp_tdshp0@14007000 {
+			compatible = "mediatek,mdp_tdshp0";
+			reg = <0 0x14007000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_TDSHP>;
+			clock-names = "MDP_TDSHP";
+		};
+
+		mdp_color0: mdp_color0@1400e000 {
+			compatible = "mediatek,mdp_color0";
+			reg = <0 0x1400e000 0 0x1000>;
+		};
+
+		mdp_aal0: mdp_aal0@1401b000 {
+			compatible = "mediatek,mdp_aal0";
+			reg = <0 0x1401b000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_AAL>;
+			clock-names = "MDP_AAL";
+		};
+
+		mdp_hdr0: mdp_hdr0@1401c000 {
+			compatible = "mediatek,mdp_hdr0";
+			reg = <0 0x1401c000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_HDR>;
+			clock-names = "MDP_HDR";
+		};
+
+		mdp: mdp@14001000 {
+			compatible = "mediatek,mdp";
+			reg = <0 0x10228000 0 0x4000>;
+			mmsys-config = <&mmsys_config>;
+			mm-mutex = <&disp_mutex>;
+			mdp_rdma0 = <&mdp_rdma0>;
+			mdp_rdma1 = <&mdp_rdma1>;
+			mdp_rsz0 = <&mdp_rsz0>;
+			mdp_rsz1 = <&mdp_rsz1>;
+			mdp_wrot0 = <&mdp_wrot0>;
+			mdp_wrot1 = <&mdp_wrot1>;
+			mdp_tdshp0 = <&mdp_tdshp0>;
+			mdp_color0 = <&mdp_color0>;
+			mdp_aal0 = <&mdp_aal0>;
+			mdp_hdr0 = <&mdp_hdr0>;
+			mediatek,larb = <&smi_larb1>;
+			mediatek,mailbox-gce = <&gce>;
+			thread-count = <24>;
+			mboxes = <&gce 19 0 CMDQ_THR_PRIO_1>,
+				 <&gce 20 0 CMDQ_THR_PRIO_1>,
+				 <&gce 21 0 CMDQ_THR_PRIO_1>,
+				 <&gce 22 0 CMDQ_THR_PRIO_1>;
+			clocks = <&infracfg_ao INFRACFG_AO_GCE_CG>,
+				 <&infracfg_ao INFRACFG_AO_GCE_26M_CG>;
+			clock-names = "GCE", "GCE_TIMER";
+			disp_mutex_reg = <0x14016000 0x1000>;
+			g3d_config_base = <0x13000000 0 0xffff0000>;
+			mmsys_config_base = <0x14000000 1 0xffff0000>;
+			disp_dither_base = <0x14010000 2 0xffff0000>;
+			mm_na_base = <0x14020000 3 0xffff0000>;
+			imgsys_base = <0x15020000 4 0xffff0000>;
+			vdec_gcon_base = <0x18800000 5 0xffff0000>;
+			venc_gcon_base = <0x18810000 6 0xffff0000>;
+			camsys_base = <0x18080000 27 0xffff0000>;
+			camsys1_base = <0x180a0000 28 0xffff0000>;
+			camsys2_base = <0x180b0000 29 0xffff0000>;
+			mdp-rdma0-sof = <2>;
+			mdp-rdma1-sof = <3>;
+			mdp-rsz0-sof = <4>;
+			mdp-rsz1-sof = <5>;
+			mdp-tdshp0-sof = <6>;
+			mdp-wrot0-sof = <7>;
+			mdp-wrot1-sof = <8>;
+			mdp-aal0-sof = <23>;
+			mdp-ccorr0-sof = <24>;
+			mdp-rdma0-frame-done = <30>;
+			mdp-rdma1-frame-done = <31>;
+			mdp-rsz0-frame-done = <32>;
+			mdp-rsz1-frame-done = <33>;
+			mdp-tdshp0-frame-done = <34>;
+			mdp-wrot0-write-frame-done = <35>;
+			mdp-wrot1-write-frame-done = <36>;
+			mdp-aal0-frame-done = <50>;
+			mdp-ccorr0-frame-done = <51>;
+			stream-done-0 = <130>;
+			stream-done-1 = <131>;
+			stream-done-2 = <132>;
+			stream-done-3 = <133>;
+			stream-done-4 = <134>;
+			stream-done-5 = <135>;
+			stream-done-6 = <136>;
+			stream-done-7 = <137>;
+			stream-done-8 = <138>;
+			stream-done-9 = <139>;
+			stream-done-10 = <140>;
+			stream-done-11 = <141>;
+			mdp-wrot0-rst-done = <153>;
+			mdp-rdma0-rst-done = <154>;
+			dip-cq-thread0-frame-done = <257>;
+			dip-cq-thread1-frame-done = <258>;
+			dip-cq-thread2-frame-done = <259>;
+			dip-cq-thread3-frame-done = <260>;
+			dip-cq-thread4-frame-done = <261>;
+			dip-cq-thread5-frame-done = <262>;
+			dip-cq-thread6-frame-done = <263>;
+			dip-cq-thread7-frame-done = <264>;
+			dip-cq-thread8-frame-done = <265>;
+			dip-cq-thread9-frame-done = <266>;
+			dip-cq-thread10-frame-done = <267>;
+			dip-cq-thread11-frame-done = <268>;
+			dip-cq-thread12-frame-done = <269>;
+			dip-cq-thread13-frame-done = <270>;
+			dip-cq-thread14-frame-done = <271>;
+			dip-cq-thread15-frame-done = <272>;
+			dip-cq-thread16-frame-done = <273>;
+			dip-cq-thread17-frame-done = <274>;
+			dip-cq-thread18-frame-done = <275>;
 			status = "okay";
 		};
 

@@ -20,6 +20,12 @@ config MTK_MDP_MT6781
 	  and aee db. Enable performance tools which add instruction
 	  inside packet and profiling
 
+config MTK_MDP_MT6785
+	tristate "enable MDP MT6785 driver extension"
+	depends on MTK_MDP
+	help
+	  Enable MediaTek MDP driver extension for MT6785.
+
 config MTK_MDP_MT6853
 	tristate "enable MDP MT6853 driver extension"
 	help
