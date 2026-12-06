@@ -35,6 +35,8 @@
 	aliases {
 		serial0 = &apuart0;
 		serial1 = &apuart1;
+		spi0 = &spi0;
+		spi3 = &spi3;
 		ovl0 = &disp_ovl0;
 		ovl3 = &disp_ovl0_2l;
 		rdma0 = &disp_rdma0;
@@ -1000,6 +1002,15 @@
 				};
 			};
 
+			i2c3_pins: i2c3-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO55__FUNC_SCL3>,
+						 <PINMUX_GPIO56__FUNC_SDA3>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
 			i2c5_pins: i2c5-pins {
 				pins-bus {
 					pinmux = <PINMUX_GPIO28__FUNC_SCL5>,
@@ -1498,6 +1509,34 @@
 			};
 		};
 
+		i2c3: i2c@1100f000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x1100f000 0 0x1000>,
+			      <0 0x11000300 0 0x80>;
+			interrupts = <GIC_SPI 108 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C3_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>;
+			clock-names = "main", "dma";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c3_pins>;
+			scl-gpio-id = <55>;
+			sda-gpio-id = <56>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			st21nfc: st21nfc@8 {
+				compatible = "st,st21nfc";
+				reg = <0x08>;
+				irq-gpios = <&pio 31 GPIO_ACTIVE_HIGH>;
+				reset-gpios = <&pio 32 GPIO_ACTIVE_HIGH>;
+				status = "okay";
+			};
+		};
+
 		lvts: lvts@1100b000 {
 			compatible = "mediatek,mt6785-lvts";
 			reg = <0 0x1100b000 0 0x1000>;
@@ -1623,6 +1662,38 @@
 				mt6360_adc: adc {
 					compatible = "mediatek,mt6360-adc";
 					#io-channel-cells = <1>;
+				};
+
+				mt6360_led: led {
+					compatible = "mediatek,mt6360-led";
+					rgbon-sync = <0>;
+
+					fled {
+						#address-cells = <1>;
+						#size-cells = <0>;
+
+						flash@0 {
+							reg = <0>;
+							label = "mt6360_flash_ch1";
+							led-max-microamp = <400000>;
+							flash-max-microamp = <1500000>;
+							flash-max-timeout = <1248000>;
+							type = <0>;
+							ct = <0>;
+							part = <0>;
+						};
+
+						flash@1 {
+							reg = <1>;
+							label = "mt6360_flash_ch2";
+							led-max-microamp = <400000>;
+							flash-max-microamp = <1500000>;
+							flash-max-timeout = <1248000>;
+							type = <0>;
+							ct = <1>;
+							part = <0>;
+						};
+					};
 				};
 
 				mt6360_pmic: regulator {
@@ -2385,6 +2456,31 @@
 			power-type = <1>;
 			status = "okay";
 		};
+	};
+
+	spi3: spi3@11013000 {
+		compatible = "mediatek,mt6765-spi";
+		mediatek,pad-select = <0>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		reg = <0 0x11013000 0 0x1000>;
+		interrupts = <GIC_SPI 153 IRQ_TYPE_LEVEL_LOW>;
+		clocks = <&topckgen TOP_MAINPLL_D5_D2>,
+			 <&topckgen TOP_MUX_SPI>,
+			 <&infracfg_ao INFRACFG_AO_SPI3_CG>;
+		clock-names = "parent-clk", "sel-clk", "spi-clk";
+		status = "okay";
+
+		spidev3: spi@0 {
+			compatible = "ir,ir_spi";
+			reg = <0>;
+			spi-max-frequency = <960000>;
+			spi-cpol;
+		};
+	};
+
+	flashlight_core: flashlight_core {
+		compatible = "mediatek,flashlight_core";
 	};
 
 	fpsensor_fp_eint: fpsensor_fp_eint {
