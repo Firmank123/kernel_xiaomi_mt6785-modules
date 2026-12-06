@@ -961,6 +961,36 @@ static u8 mtk_smi_larb_mt6781_bw_thrt_en[MTK_LARB_NR_MAX][2] = {
 };
 /* End mt6781 */
 
+/* Start mt6785 */
+static u8 mtk_smi_larb_mt6785_cmd_group[MTK_LARB_NR_MAX][2] = {
+	/* From mt6785/smi_conf.h, smi_larb_cmd_gp_en_port */
+	{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
+};
+
+static u8 mtk_smi_larb_mt6785_bwl[MTK_LARB_NR_MAX][SMI_LARB_PORT_NR_MAX] = {
+	/* From mt6785/smi_conf.h, smi_larbX_init_pair */
+	{0x2, 0x2, 0x1, 0x1f, 0x1, 0x1, 0xa, 0xa, 0x28}, /* Larb0 */
+	{0x2, 0x1, 0x1c, 0x1c, 0xa, 0x1, 0x1, 0xd, 0xd, 0xe, 0x1, 0xe, 0x1,
+	 0x28}, /* Larb1 */
+	{0x18, 0x1, 0x8, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1, 0x2, 0x1, 0x1}, /* Larb2 */
+	{0x1, 0x3, 0x2, 0x1, 0x1, 0x1, 0x1, 0x4, 0x2, 0x1, 0x4, 0x1, 0x1,
+	 0x1, 0x1, 0x4, 0xb, 0x13, 0x14}, /* Larb3 */
+	{0x1, 0x1, 0x1}, /* Larb4 */
+	{0xc, 0x1, 0x4, 0x4, 0x1, 0x2, 0x2, 0x6, 0x1, 0x9, 0x2, 0x2, 0x2,
+	 0x1, 0x6, 0x9, 0x1, 0x1, 0x6, 0x4, 0x4, 0x1, 0x1, 0x1, 0x1, 0x2}, /* Larb5 */
+	{0x1f, 0x14, 0x2, 0x2, 0x2, 0x1, 0x16, 0x8, 0x2, 0x2, 0x2, 0x1, 0xa,
+	 0xa, 0x4, 0x2, 0x2, 0x2, 0x2, 0x2, 0x2, 0x2, 0x2, 0x2, 0x2, 0x1,
+	 0x1, 0x1, 0x1, 0x1, 0x1}, /* Larb6 */
+	{0x1f, 0x14, 0x1f, 0x1f, 0x14}, /* Larb7 */
+};
+
+static u8 mtk_smi_larb_mt6785_bw_thrt_en[MTK_LARB_NR_MAX][2] = {
+	/* From mt6785/smi_conf.h, smi_larb_bw_thrt_en_port */
+	{0, 0}, {5, 14}, {0, 12}, {0, 19},
+	{0, 0}, {0, 26}, {0, 0}, {0, 0},
+};
+/* End mt6785 */
+
 static u8
 mtk_smi_larb_mt6853_cmd_group[MTK_LARB_NR_MAX][2] = {
 	/* From mt6853/smi_conf.h, smi_larb_cmd_gp_en_port */
@@ -2664,6 +2694,20 @@ static struct mtk_smi_reg_pair mtk_smi_larb_mt6781_misc[MTK_LARB_NR_MAX][SMI_LAR
 };
 /* End mt6781 */
 
+/* Start mt6785 */
+static struct mtk_smi_reg_pair mtk_smi_larb_mt6785_misc[MTK_LARB_NR_MAX][SMI_LARB_MISC_NR] = {
+	/* From mt6785/smi_conf.h, smi_larbX_conf_pair */
+	{{SMI_LARB_CMD_THRT_CON, 0x370256}, {SMI_LARB_SW_FLAG, 0x1},},
+	{{SMI_LARB_CMD_THRT_CON, 0x370256}, {SMI_LARB_SW_FLAG, 0x1},},
+	{{SMI_LARB_CMD_THRT_CON, 0x300256}, {SMI_LARB_SW_FLAG, 0x1},},
+	{{SMI_LARB_CMD_THRT_CON, 0x370256}, {SMI_LARB_SW_FLAG, 0x1},},
+	{{SMI_LARB_CMD_THRT_CON, 0x300256}, {SMI_LARB_SW_FLAG, 0x1},},
+	{{SMI_LARB_CMD_THRT_CON, 0x300256}, {SMI_LARB_SW_FLAG, 0x1},},
+	{{SMI_LARB_CMD_THRT_CON, 0x370256}, {SMI_LARB_SW_FLAG, 0x1},},
+	{{SMI_LARB_CMD_THRT_CON, 0x370256}, {SMI_LARB_SW_FLAG, 0x1},},
+};
+/* End mt6785 */
+
 static struct mtk_smi_reg_pair
 mtk_smi_larb_mt6853_misc[MTK_LARB_NR_MAX][SMI_LARB_MISC_NR] = {
 	/* From mt6853/smi_conf.h, smi_larbX_conf_pair & smi_conf_pair */
@@ -3227,6 +3271,19 @@ static const struct mtk_smi_larb_gen mtk_smi_larb_mt6781 = {
 	.misc = (struct mtk_smi_reg_pair *)mtk_smi_larb_mt6781_misc,
 };
 
+static const struct mtk_smi_larb_gen mtk_smi_larb_mt6785 = {
+	.port_in_larb_gen2          = {9, 14, 12, 19, 3, 26, 31, 5,},
+	.config_port                = mtk_smi_larb_config_port_gen2_general,
+	.larb_direct_to_common_mask = BIT(4) | BIT(7),
+	.has_bwl                    = true,
+	.has_grouping               = true,
+	.has_bw_thrt                = true,
+	.bwl                        = (u8 *)mtk_smi_larb_mt6785_bwl,
+	.cmd_group                  = (u8 *)mtk_smi_larb_mt6785_cmd_group,
+	.bw_thrt_en                 = (u8 *)mtk_smi_larb_mt6785_bw_thrt_en,
+	.misc = (struct mtk_smi_reg_pair *)mtk_smi_larb_mt6785_misc,
+};
+
 static const struct mtk_smi_larb_gen mtk_smi_larb_mt6853 = {
 	/* From mt6853/smi_port.h, SMI_LARB_PORT_NUM */
 	.port_in_larb_gen2 = {4, 5, 5, 0, 12, 0, 0, 13, 0, 29,
@@ -3553,6 +3610,10 @@ static const struct of_device_id mtk_smi_larb_of_ids[] = {
 	{
 		.compatible = "mediatek,mt6781-smi-larb",
 		.data = &mtk_smi_larb_mt6781
+	},
+	{
+		.compatible = "mediatek,mt6785-smi-larb",
+		.data = &mtk_smi_larb_mt6785
 	},
 	{
 		.compatible = "mediatek,mt6853-smi-larb",
@@ -4222,6 +4283,10 @@ static u32 mtk_smi_common_mt6873_bwl[SMI_COMMON_LARB_NR_MAX] = {
 	0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000,
 };
 
+static u32 mtk_smi_common_mt6785_bwl[SMI_COMMON_LARB_NR_MAX] = {
+	0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
+};
+
 /* Start mt6781 */
 static u32 mtk_smi_common_mt6781_bwl[MTK_COMMON_NR_MAX][SMI_COMMON_LARB_NR_MAX] = {
 	{0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0, 0x0},
@@ -4499,6 +4564,16 @@ mtk_smi_common_mt6873_misc[SMI_COMMON_MISC_NR] = {
 	{SMI_L1LEN, 0xb},
 	{SMI_M4U_TH, 0xe100e10},
 	{SMI_FIFO_TH1, 0x90a090a},
+	{SMI_FIFO_TH2, 0x506090a},
+	{SMI_DCM, 0x4f1},
+	{SMI_DUMMY, 0x1},
+};
+
+static struct mtk_smi_reg_pair
+mtk_smi_common_mt6785_misc[SMI_COMMON_MISC_NR] = {
+	{SMI_L1LEN, 0xb},
+	{SMI_M4U_TH, 0xe100e10},
+	{SMI_FIFO_TH1, 0x506090a},
 	{SMI_FIFO_TH2, 0x506090a},
 	{SMI_DCM, 0x4f1},
 	{SMI_DUMMY, 0x1},
@@ -5102,6 +5177,16 @@ static const struct mtk_smi_common_plat mtk_smi_common_mt6781 = {
 	.misc     = (struct mtk_smi_reg_pair *)mtk_smi_common_mt6781_misc,
 };
 
+static const struct mtk_smi_common_plat mtk_smi_common_mt6785 = {
+	.gen      = MTK_SMI_GEN2,
+	.has_gals = true,
+	.bus_sel  = F_MMU1_LARB(1) | F_MMU1_LARB(2) | F_MMU1_LARB(4) |
+		    F_MMU1_LARB(5) | F_MMU1_LARB(6) | F_MMU1_LARB(7),
+	.has_bwl  = true,
+	.bwl      = mtk_smi_common_mt6785_bwl,
+	.misc     = mtk_smi_common_mt6785_misc,
+};
+
 static const struct mtk_smi_common_plat mtk_smi_common_mt6853 = {
 	/* From smi/mt6853/smi_port.h SMI_COMM_BUS_SEL  */
 	.gen      = MTK_SMI_GEN3,
@@ -5307,6 +5392,10 @@ static const struct of_device_id mtk_smi_common_of_ids[] = {
 	{
 		.compatible = "mediatek,mt6781-smi-common",
 		.data = &mtk_smi_common_mt6781,
+	},
+	{
+		.compatible = "mediatek,mt6785-smi-common",
+		.data = &mtk_smi_common_mt6785,
 	},
 	{
 		.compatible = "mediatek,mt6853-smi-common",

@@ -106,7 +106,7 @@ mtk_smi_larb_bw_set(struct device *dev, const u32 port, const u32 val) { }
 static inline void
 mtk_smi_set_hrt_perm(struct device *dev, const u32 port, bool is_hrt) { }
 static inline
-int mtk_smi_larb_bw_thr(struct device *larbdev, const u32 port, bool is_bw_thr) { }
+int mtk_smi_larb_bw_thr(struct device *larbdev, const u32 port, bool is_bw_thr) { return 0; }
 static inline void
 mtk_smi_larb_port_dis_ultra(struct device *dev, const u32 port, bool is_dis_ultra) { }
 static inline s32 mtk_smi_dbg_hang_detect(char *user)
