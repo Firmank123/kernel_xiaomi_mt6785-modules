@@ -2085,6 +2085,32 @@
 			compatible = "mediatek,dip1";
 			reg = <0 0x15022000 0 0x6000>;
 			interrupts = <GIC_SPI 292 IRQ_TYPE_LEVEL_LOW>;
+			iommus = <&iommu M4U_PORT_IMGI>,
+				 <&iommu M4U_PORT_IMG2O>,
+				 <&iommu M4U_PORT_IMG3O>,
+				 <&iommu M4U_PORT_VIPI>,
+				 <&iommu M4U_PORT_LCEI>,
+				 <&iommu M4U_PORT_SMXI>,
+				 <&iommu M4U_PORT_SMXO>,
+				 <&iommu M4U_PORT_WPE0_RDMA1>,
+				 <&iommu M4U_PORT_WPE0_RDMA0>,
+				 <&iommu M4U_PORT_WPE0_WDMA>,
+				 <&iommu M4U_PORT_FDVT_RDB>,
+				 <&iommu M4U_PORT_FDVT_WRA>,
+				 <&iommu M4U_PORT_FDVT_RDA>,
+				 <&iommu M4U_PORT_WPE1_RDMA0>,
+				 <&iommu M4U_PORT_WPE1_RDMA1>,
+				 <&iommu M4U_PORT_WPE1_WDMA>,
+				 <&iommu M4U_PORT_DPE_RDMA>,
+				 <&iommu M4U_PORT_DPE_WDMA>,
+				 <&iommu M4U_PORT_MFB_RDMA0>,
+				 <&iommu M4U_PORT_MFB_RDMA1>,
+				 <&iommu M4U_PORT_MFB_WDMA>,
+				 <&iommu M4U_PORT_RSC_RDMA0>,
+				 <&iommu M4U_PORT_RSC_WDMA>,
+				 <&iommu M4U_PORT_OWE_RDMA>,
+				 <&iommu M4U_PORT_OWE_WDMA>,
+				 <&iommu M4U_PORT_FDVT_WRB>;
 		};
 
 		camsys: syscon@1a000000 {
@@ -2666,7 +2692,36 @@
 
 		cam_mem: cam_mem {
 			compatible = "mediatek,cam_mem";
-			iommus = <&iommu M4U_PORT_IMGO>;
+			iommus = <&iommu M4U_PORT_IMGO>,
+				 <&iommu M4U_PORT_RRZO>,
+				 <&iommu M4U_PORT_AAO>,
+				 <&iommu M4U_PORT_AFO>,
+				 <&iommu M4U_PORT_LSCI_0>,
+				 <&iommu M4U_PORT_LSCI_1>,
+				 <&iommu M4U_PORT_PDO>,
+				 <&iommu M4U_PORT_BPCI>,
+				 <&iommu M4U_PORT_LSCO>,
+				 <&iommu M4U_PORT_RSSO_A>,
+				 <&iommu M4U_PORT_UFEO>,
+				 <&iommu M4U_PORT_SOCO>,
+				 <&iommu M4U_PORT_SOC1>,
+				 <&iommu M4U_PORT_SOC2>,
+				 <&iommu M4U_PORT_CCUI>,
+				 <&iommu M4U_PORT_CCUO>,
+				 <&iommu M4U_PORT_RAWI_A>,
+				 <&iommu M4U_PORT_CCUG>,
+				 <&iommu M4U_PORT_PSO>,
+				 <&iommu M4U_PORT_AFO_1>,
+				 <&iommu M4U_PORT_LSCI_2>,
+				 <&iommu M4U_PORT_PDI>,
+				 <&iommu M4U_PORT_FLKO>,
+				 <&iommu M4U_PORT_LMVO>,
+				 <&iommu M4U_PORT_UFGO>,
+				 <&iommu M4U_PORT_SPARE>,
+				 <&iommu M4U_PORT_SPARE_2>,
+				 <&iommu M4U_PORT_SPARE_3>,
+				 <&iommu M4U_PORT_SPARE_4>,
+				 <&iommu M4U_PORT_SPARE_5>;
 			status = "okay";
 		};
 
@@ -2768,6 +2823,14 @@
 			mdp_aal0 = <&mdp_aal0>;
 			mdp_hdr0 = <&mdp_hdr0>;
 			mediatek,larb = <&smi_larb1>;
+			iommus = <&iommu M4U_PORT_MDP_PVRIC0>,
+				 <&iommu M4U_PORT_MDP_PVRIC1>,
+				 <&iommu M4U_PORT_MDP_RDMA0>,
+				 <&iommu M4U_PORT_MDP_RDMA1>,
+				 <&iommu M4U_PORT_MDP_WROT0_R>,
+				 <&iommu M4U_PORT_MDP_WROT0_W>,
+				 <&iommu M4U_PORT_MDP_WROT1_R>,
+				 <&iommu M4U_PORT_MDP_WROT1_W>;
 			mediatek,mailbox-gce = <&gce>;
 			thread-count = <24>;
 			mboxes = <&gce 19 0 CMDQ_THR_PRIO_1>,
