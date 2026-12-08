@@ -3648,7 +3648,8 @@ static const struct mtk_iommu_plat_data mt6785_data = {
 	.iova_region_nr = ARRAY_SIZE(single_domain),
 	.iommu_id      = DISP_IOMMU,
 	.iommu_type    = MM_IOMMU,
-	.larbid_remap  = {{0}, {1}, {2}, {3}, {5}, {6}, {7}, {8}},
+	.larbid_remap  = {{0}, {1}, {2}, {3}, {5}, {MTK_LARB_NR_MAX},
+			  {MTK_LARB_NR_MAX}, {6}},
 };
 
 /* use the same data as mt6873 */
