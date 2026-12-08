@@ -6089,6 +6089,7 @@ static int __init ISP_Init(void)
 	#if (SMI_LARB_MMU_CTL == 1)
 	do {
 		char *comp_str = NULL;
+		u32 larb_id = 0;
 
 		comp_str = kmalloc(64, GFP_KERNEL);
 		if (comp_str == NULL) {
@@ -6112,6 +6113,7 @@ static int __init ISP_Init(void)
 				continue;
 			}
 			SMI_LARB_BASE[i] = of_iomap(node, 0);
+			of_node_put(node);
 			if (!SMI_LARB_BASE[i]) {
 				LOG_NOTICE(
 					"unable to map SMI_LARB_BASE registers!\n");
@@ -6120,8 +6122,18 @@ static int __init ISP_Init(void)
 			LOG_INF("SMI_LARB%d_BASE: %p\n", i, SMI_LARB_BASE[i]);
 		}
 
-		/* if (comp_str) coverity: no need if, kfree is safe */
 		kfree(comp_str);
+
+		for_each_compatible_node(node, NULL, "mediatek,mt6785-smi-larb") {
+			if (of_property_read_u32(node, "mediatek,larb-id", &larb_id))
+				continue;
+			if (larb_id >= ARRAY_SIZE(SMI_LARB_BASE) || SMI_LARB_BASE[larb_id])
+				continue;
+			SMI_LARB_BASE[larb_id] = of_iomap(node, 0);
+			if (SMI_LARB_BASE[larb_id])
+				LOG_INF("SMI_LARB%u_BASE: %p\n", larb_id,
+					SMI_LARB_BASE[larb_id]);
+		}
 	} while (0);
 	#endif
 	node = of_find_compatible_node(NULL, NULL, "mediatek,mmsys_config");
