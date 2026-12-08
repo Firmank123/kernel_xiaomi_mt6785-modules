@@ -2072,6 +2072,21 @@
 			#clock-cells = <1>;
 		};
 
+		imgsys_config: imgsys_config@15020000 {
+			compatible = "mediatek,imgsys";
+			reg = <0 0x15020000 0 0x1000>;
+			clocks = <&imgsys IMG_LARB5>,
+				 <&imgsys IMG_DIP>;
+			clock-names = "DIP_CG_IMG_LARB5",
+				      "DIP_CG_IMG_DIP";
+		};
+
+		dip1: dip@15022000 {
+			compatible = "mediatek,dip1";
+			reg = <0 0x15022000 0 0x6000>;
+			interrupts = <GIC_SPI 292 IRQ_TYPE_LEVEL_LOW>;
+		};
+
 		camsys: syscon@1a000000 {
 			compatible = "mediatek,mt6785-camsys", "syscon";
 			reg = <0 0x1a000000 0 0x1000>;
