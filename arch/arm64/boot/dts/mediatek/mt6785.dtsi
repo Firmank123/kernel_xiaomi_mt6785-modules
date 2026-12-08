@@ -2658,8 +2658,9 @@
 			mediatek,larb-id = <5>;
 			mediatek,smi-supply = <&smi_common 0>;
 			clocks = <&imgsys IMG_LARB5>,
-				 <&imgsys IMG_LARB5>;
-			clock-names = "apb", "smi";
+				 <&imgsys IMG_LARB5>,
+				 <&mmsys_config MMSYS_GALS_IMG2MM>;
+			clock-names = "apb", "smi", "gals";
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
 			status = "okay";
 		};
@@ -2671,8 +2672,9 @@
 			mediatek,larb-id = <6>;
 			mediatek,smi-supply = <&smi_common 0>;
 			clocks = <&camsys CAMSYS_LARB6_CGPDN>,
-				 <&camsys CAMSYS_LARB6_CGPDN>;
-			clock-names = "apb", "smi";
+				 <&camsys CAMSYS_LARB6_CGPDN>,
+				 <&mmsys_config MMSYS_GALS_CAM2MM>;
+			clock-names = "apb", "smi", "gals";
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_CAM>;
 			status = "okay";
 		};
@@ -2684,8 +2686,9 @@
 			mediatek,larb-id = <7>;
 			mediatek,smi-supply = <&smi_common 0>;
 			clocks = <&camsys CAMSYS_LARB7_CGPDN>,
-				 <&camsys CAMSYS_LARB7_CGPDN>;
-			clock-names = "apb", "smi";
+				 <&camsys CAMSYS_LARB7_CGPDN>,
+				 <&mmsys_config MMSYS_GALS_CCU2MM>;
+			clock-names = "apb", "smi", "gals";
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_CAM>;
 			status = "okay";
 		};
