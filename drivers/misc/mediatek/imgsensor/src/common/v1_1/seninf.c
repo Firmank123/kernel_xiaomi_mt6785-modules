@@ -390,6 +390,23 @@ static long seninf_ioctl(struct file *pfile,
 		ret = imgsensor_dfs_ctrl(DFS_CUR_ISP_CLOCK, pbuff);
 		break;
 	/*mmdvfs end*/
+#elif !defined(DFS_CTRL_BY_OPP) && IS_ENABLED(CONFIG_MTK_IMGSENSOR_MT6785)
+	case KDSENINFIOC_DFS_UPDATE:
+		ret = 0;
+		break;
+	case KDSENINFIOC_GET_SUPPORTED_ISP_CLOCKS: {
+		struct IMAGESENSOR_GET_SUPPORTED_ISP_CLK *pIspclks =
+			(struct IMAGESENSOR_GET_SUPPORTED_ISP_CLK *)pbuff;
+
+		pIspclks->clklevelcnt = 3;
+		pIspclks->clklevel[0] = 320;
+		pIspclks->clklevel[1] = 416;
+		pIspclks->clklevel[2] = 546;
+		break;
+	}
+	case KDSENINFIOC_GET_CUR_ISP_CLOCK:
+		*(unsigned int *)pbuff = 546;
+		break;
 #endif
 #ifdef CONFIG_MTK_CAM_SECURITY_SUPPORT
 	case KDSENINFIOC_X_SECURE_DUMP:

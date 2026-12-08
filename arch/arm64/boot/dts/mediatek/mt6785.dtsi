@@ -3329,6 +3329,8 @@
 			 <&topckgen TOP_MUX_SENINF>,
 			 <&topckgen TOP_MUX_SENINF1>,
 			 <&topckgen TOP_MUX_SENINF2>,
+			 <&apmixed APMIXED_MIPIC0_26M>,
+			 <&apmixed APMIXED_MIPIC1_26M>,
 			 <&topckgen TOP_MUX_CAMTG>,
 			 <&topckgen TOP_MUX_CAMTG2>,
 			 <&topckgen TOP_MUX_CAMTG3>,
@@ -3345,6 +3347,8 @@
 			      "TOP_MUX_SENINF",
 			      "TOP_MUX_SENINF1",
 			      "TOP_MUX_SENINF2",
+			      "APMIXED_MIPIC0_26M",
+			      "APMIXED_MIPIC1_26M",
 			      "TOP_MUX_CAMTG",
 			      "TOP_MUX_CAMTG2",
 			      "TOP_MUX_CAMTG3",
@@ -4038,61 +4042,61 @@
 	camera0_mclk_2ma: camera0_mclk_2ma@gpio116 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO116__FUNC_CMMCLK0>;
-			drive-strength = <0>;
+			drive-strength = <2>;
 		};
 	};
 	camera0_mclk_4ma: camera0_mclk_4ma@gpio116 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO116__FUNC_CMMCLK0>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera0_mclk_6ma: camera0_mclk_6ma@gpio116 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO116__FUNC_CMMCLK0>;
-			drive-strength = <2>;
+			drive-strength = <6>;
 		};
 	};
 	camera0_mclk_8ma: camera0_mclk_8ma@gpio116 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO116__FUNC_CMMCLK0>;
-			drive-strength = <3>;
+			drive-strength = <8>;
 		};
 	};
 	camera0_mclk_off: camera0_mclk_gpio_mode@gpio116 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO116__FUNC_GPIO116>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera1_mclk_2ma: camera1_mclk_2ma@gpio120 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO120__FUNC_CMMCLK2>;
-			drive-strength = <0>;
+			drive-strength = <2>;
 		};
 	};
 	camera1_mclk_4ma: camera1_mclk_4ma@gpio120 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO120__FUNC_CMMCLK2>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera1_mclk_6ma: camera1_mclk_6ma@gpio120 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO120__FUNC_CMMCLK2>;
-			drive-strength = <2>;
+			drive-strength = <6>;
 		};
 	};
 	camera1_mclk_8ma: camera1_mclk_8ma@gpio120 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO120__FUNC_CMMCLK2>;
-			drive-strength = <3>;
+			drive-strength = <8>;
 		};
 	};
 	camera1_mclk_off: camera1_mclk_gpio_mode@gpio120 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO120__FUNC_GPIO120>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera1_mipisel_off: camera1_mipisel_off@gpio21 {
@@ -4110,91 +4114,91 @@
 	camera2_mclk_2ma: camera2_mclk_2ma@gpio121 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO121__FUNC_CMMCLK3>;
-			drive-strength = <0>;
+			drive-strength = <2>;
 		};
 	};
 	camera2_mclk_4ma: camera2_mclk_4ma@gpio121 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO121__FUNC_CMMCLK3>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera2_mclk_6ma: camera2_mclk_6ma@gpio121 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO121__FUNC_CMMCLK3>;
-			drive-strength = <2>;
+			drive-strength = <6>;
 		};
 	};
 	camera2_mclk_8ma: camera2_mclk_8ma@gpio121 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO121__FUNC_CMMCLK3>;
-			drive-strength = <3>;
+			drive-strength = <8>;
 		};
 	};
 	camera2_mclk_off: camera2_mclk_gpio_mode@gpio121 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO121__FUNC_GPIO121>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera3_mclk_2ma: camera3_mclk_2ma@gpio196 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO196__FUNC_CMMCLK4>;
-			drive-strength = <0>;
+			drive-strength = <2>;
 		};
 	};
 	camera3_mclk_4ma: camera3_mclk_4ma@gpio196 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO196__FUNC_CMMCLK4>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera3_mclk_6ma: camera3_mclk_6ma@gpio196 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO196__FUNC_CMMCLK4>;
-			drive-strength = <2>;
+			drive-strength = <6>;
 		};
 	};
 	camera3_mclk_8ma: camera3_mclk_8ma@gpio196 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO196__FUNC_CMMCLK4>;
-			drive-strength = <3>;
+			drive-strength = <8>;
 		};
 	};
 	camera3_mclk_off: camera3_mclk_gpio_mode@gpio196 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO196__FUNC_GPIO196>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera4_mclk_2ma: camera4_mclk_2ma@gpio117 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO117__FUNC_CMMCLK1>;
-			drive-strength = <0>;
+			drive-strength = <2>;
 		};
 	};
 	camera4_mclk_4ma: camera4_mclk_4ma@gpio117 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO117__FUNC_CMMCLK1>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera4_mclk_6ma: camera4_mclk_6ma@gpio117 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO117__FUNC_CMMCLK1>;
-			drive-strength = <2>;
+			drive-strength = <6>;
 		};
 	};
 	camera4_mclk_8ma: camera4_mclk_8ma@gpio117 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO117__FUNC_CMMCLK1>;
-			drive-strength = <3>;
+			drive-strength = <8>;
 		};
 	};
 	camera4_mclk_off: camera4_mclk_gpio_mode@gpio117 {
 		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO117__FUNC_GPIO117>;
-			drive-strength = <1>;
+			drive-strength = <4>;
 		};
 	};
 	camera_pins_default: camdefault {
