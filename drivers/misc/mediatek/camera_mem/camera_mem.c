@@ -459,7 +459,9 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 		if (likely(copy_from_user(&IonNode, (void *)Param,
 			sizeof(struct CAM_MEM_DEV_ION_NODE_STRUCT)) == 0)) {
 			dma_addr_t dmaPa = 0, found_dmaPa = 0;
-			struct list_head *pos;
+			struct list_head *pos, *q;
+			LIST_HEAD(stale_list);
+			struct dma_buf *caller_buf;
 			/* tmp ION_BUFFER_LIST node to add into the list. */
 			struct ION_BUFFER_LIST *tmp;
 			struct ION_BUFFER_LIST *entry;
@@ -475,19 +477,47 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 				break;
 			}
 
+			caller_buf = dma_buf_get(IonNode.memID);
+			if (IS_ERR(caller_buf)) {
+				LOG_NOTICE(
+					"[CAM_MEM_ION_MAP_PA] dma_buf_get failed memID(%d)\n",
+					IonNode.memID);
+				Ret = -ENOMEM;
+				break;
+			}
+
 			bucketID = IonNode.memID % HASH_BUCKET_NUM;
 			mutex_lock(&cam_mem_ion_mutex[bucketID]);
-			/* Check if already mapped. */
-			list_for_each(pos, &g_ion_buf_list[bucketID].list) {
+			/* Check if already mapped; reap stale entries if fd was recycled. */
+			list_for_each_safe(pos, q, &g_ion_buf_list[bucketID].list) {
 				entry = list_entry(pos, struct ION_BUFFER_LIST, list);
 				if (unlikely(entry->memID != IonNode.memID))
 					continue;
+
+				if (unlikely(entry->dmaBuf != caller_buf)) {
+					list_move(pos, &stale_list);
+					continue;
+				}
 
 				entry->refCnt++;
 				refCnt = entry->refCnt;
 				found_dmaPa = entry->dmaAddr;
 			}
 			mutex_unlock(&cam_mem_ion_mutex[bucketID]);
+			dma_buf_put(caller_buf);
+
+			list_for_each_safe(pos, q, &stale_list) {
+				struct ION_BUFFER stale_buf = {NULL, NULL, NULL, 0};
+
+				entry = list_entry(pos, struct ION_BUFFER_LIST, list);
+				stale_buf.dmaBuf = entry->dmaBuf;
+				stale_buf.attach = entry->attach;
+				stale_buf.sgt = entry->sgt;
+				stale_buf.need_sec_handle = entry->need_sec_handle;
+				cam_mem_mmu_put_dma_buffer(&stale_buf);
+				list_del(pos);
+				kfree(entry);
+			}
 
 			/* Map iova. */
 			/*TZMP1 non-support get iova, support get secure handle*/
