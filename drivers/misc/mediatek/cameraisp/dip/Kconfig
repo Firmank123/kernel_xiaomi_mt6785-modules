@@ -1,3 +1,10 @@
+config MTK_CAMERA_DIP_ISP50
+	tristate "[DIP] Digital Image Process (ISP 5.0)"
+	depends on MTK_CAMERA_ISP_SUPPORT
+	help
+	  Digital Image Process driver for MediaTek ISP 5.0 platforms
+	  such as MT6785 (/dev/camera-dip).
+
 config MTK_CAMERA_DIP_ISP6S
 	tristate "[DIP] Digital Image Process"
 	depends on MTK_CAMERA_ISP_SUPPORT
