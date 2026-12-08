@@ -9,14 +9,14 @@
 #include <linux/types.h>
 #include "inc/cam_qos.h"
 
-/* MT6785 ISP clock OPP steps (Hz) */
+/* The camera HAL passes ISP clock levels in MHz. */
 static const unsigned int mt6785_isp_clk_steps[] = {
-	320000000,
-	416000000,
-	546000000,
+	320,
+	416,
+	546,
 };
 
-static unsigned int target_clk = 546000000;
+static unsigned int target_clk = 546;
 
 int ISP_SetPMQOS(enum E_QOS_OP cmd, enum ISP_IRQ_TYPE_ENUM module,
 		 unsigned int *pvalue)
