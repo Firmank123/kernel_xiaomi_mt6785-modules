@@ -2162,7 +2162,7 @@
 			#clock-cells = <1>;
 		};
 
-		ssusb: mtu3@11201000 {
+		ssusb: usb0@11201000 {
 			compatible = "mediatek,mt6785-mtu3", "mediatek,mtu3";
 			reg = <0 0x11201000 0 0x2e00>,
 			      <0 0x11203e00 0 0x100>;
