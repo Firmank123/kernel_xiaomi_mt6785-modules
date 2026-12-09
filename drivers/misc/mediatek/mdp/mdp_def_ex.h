@@ -105,6 +105,13 @@ struct mdp_submit {
 	struct cmdqSecDataStruct secData;
 };
 
+/* MT6785 CMDQ v3 has two more fields at the end of secData. */
+struct mdp_submit_mt6785 {
+	struct mdp_submit submit;
+	uint8_t mtee;
+	int32_t sec_id;
+};
+
 struct mdp_read_v1 {
 	uint32_t count;
 	/* [OUT] values output buffer */
@@ -160,6 +167,8 @@ struct mdp_simulate {
 
 #define CMDQ_IOCTL_ASYNC_EXEC _IOW(CMDQ_IOCTL_MAGIC_NUMBER, 20, \
 	struct mdp_submit)
+#define CMDQ_IOCTL_ASYNC_EXEC_MT6785 _IOW(CMDQ_IOCTL_MAGIC_NUMBER, 20, \
+	struct mdp_submit_mt6785)
 #define CMDQ_IOCTL_ASYNC_WAIT _IOR(CMDQ_IOCTL_MAGIC_NUMBER, 21, \
 	struct mdp_wait)
 

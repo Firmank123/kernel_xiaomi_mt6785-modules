@@ -76,6 +76,7 @@ ifeq ($(CONFIG_MTK_MDP), y)
 obj-$(CONFIG_MTK_MDP_MT6768) += mdp_drv_mt6768.o
 obj-$(CONFIG_MTK_MDP_MT6761) += mdp_drv_mt6761.o
 obj-$(CONFIG_MTK_MDP_MT6765) += mdp_drv_mt6765.o
+obj-$(CONFIG_MTK_MDP_MT6785) += mdp_drv_mt6785.o
 else
 ifneq ($(wildcard $(srctree)/$(src)/mdp_mt6886.c),)
 obj-$(CONFIG_MTK_MDP) += mdp_drv_mt6886.o
@@ -276,6 +277,20 @@ mdp_drv_mt6765-objs := mdp_mt6765.o\
 	mdp_dpc.o
 
 mdp_drv_mt6781-objs := mdp_mt6781.o\
+	mdp_driver.o \
+	mdp_ioctl_ex.o \
+	mdp_common.o \
+	cmdq_record.o \
+	cmdq_virtual.o \
+	cmdq_device.o \
+	mdp_event_common.o \
+	cmdq_subsys_common.o \
+	cmdq_helper_ext.o \
+	cmdq_mmp.o \
+	mdp_fence.o \
+	mdp_dpc.o
+
+mdp_drv_mt6785-objs := mdp_mt6785.o\
 	mdp_driver.o \
 	mdp_ioctl_ex.o \
 	mdp_common.o \

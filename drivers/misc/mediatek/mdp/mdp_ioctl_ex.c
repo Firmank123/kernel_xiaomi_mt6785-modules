@@ -278,6 +278,16 @@ static void mdp_ion_free_dma_buf(struct dma_buf *buf,
 	dma_buf_put(buf);
 }
 
+static void mdp_free_job_mapping(struct mdp_job_mapping *mapping_job)
+{
+	u32 i;
+
+	for (i = 0; i < mapping_job->handle_count; i++)
+		mdp_ion_free_dma_buf(mapping_job->dma_bufs[i],
+			mapping_job->attaches[i], mapping_job->sgts[i]);
+	kfree(mapping_job);
+}
+
 static unsigned long translate_fd(struct op_meta *meta,
 				struct mdp_job_mapping *mapping_job,
 				struct cmdqRecStruct *handle)
@@ -693,8 +703,8 @@ static s32 translate_user_job(struct mdp_submit *user_job,
 		copy_size = copy_count * sizeof(struct op_meta);
 		if (copy_from_user(metas, cur_src, copy_size)) {
 			CMDQ_ERR("copy metas from user fail:%u\n", copy_size);
-			kfree(metas);
-			return -EINVAL;
+			status = -EINVAL;
+			break;
 		}
 
 		for (i = 0; i < copy_count; i++) {
@@ -711,13 +721,14 @@ static s32 translate_user_job(struct mdp_submit *user_job,
 					i, status, metas[i].op,
 					metas[i].engine, metas[i].offset,
 					metas[i].value, metas[i].mask);
-				break;
+				goto out;
 			}
 		}
 		remain_count -= copy_count;
 		cur_src += copy_size;
 	}
 
+out:
 	kfree(metas);
 	return status;
 }
@@ -817,40 +828,50 @@ static int mdp_implement_read_v1(struct mdp_submit *user_job,
 
 #define CMDQ_MAX_META_COUNT 0x100000
 
-s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
+#if IS_ENABLED(CONFIG_MTK_MDP_MT6785)
+static_assert(offsetof(struct mdp_submit, job_id) == 64);
+static_assert(offsetof(struct mdp_submit_mt6785, mtee) == 336);
+static_assert(sizeof(struct mdp_submit_mt6785) == 344);
+#endif
+
+s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param, const s16 *v3_events)
 {
-	struct mdp_submit user_job = {0};
+	struct mdp_submit_mt6785 request = {};
+	struct mdp_submit *job = &request.submit;
+	size_t size = v3_events ? sizeof(request) : sizeof(*job);
 	struct task_private desc_private = {0};
 	struct cmdqRecStruct *handle = NULL;
 	s32 status;
 	u64 trans_cost = 0, exec_cost = sched_clock();
-	struct cmdq_command_buffer cmd_buf;
+	struct cmdq_command_buffer cmd_buf = { .v3_hw_events = v3_events };
 	struct mdp_job_mapping *mapping_job = NULL;
 
 	CMDQ_TRACE_FORCE_BEGIN("%s\n", __func__);
 
-	mapping_job = kzalloc(sizeof(*mapping_job), GFP_KERNEL);
-	if (!mapping_job) {
-		status = -ENOMEM;
-		goto done;
-	}
-
-	if (copy_from_user(&user_job, (void *)param, sizeof(user_job))) {
+	if (copy_from_user(&request, (void __user *)param, size)) {
 		CMDQ_ERR("copy mdp_submit from user fail\n");
-		kfree(mapping_job);
 		status = -EFAULT;
 		goto done;
 	}
+	/* The v3 secure metadata ABI is not handled by this driver. */
+	if (v3_events && job->secData.is_secure) {
+		status = -EOPNOTSUPP;
+		goto done;
+	}
 
-	if (user_job.read_count_v1 > CMDQ_MAX_DUMP_REG_COUNT ||
-		!user_job.meta_count ||
-		user_job.meta_count > CMDQ_MAX_META_COUNT ||
-		user_job.prop_size > CMDQ_MAX_USER_PROP_SIZE) {
+	if (job->read_count_v1 > CMDQ_MAX_DUMP_REG_COUNT ||
+		!job->meta_count ||
+		job->meta_count > CMDQ_MAX_META_COUNT ||
+		job->prop_size > CMDQ_MAX_USER_PROP_SIZE) {
 		CMDQ_ERR("invalid read count:%u meta count:%u prop size:%u\n",
-			user_job.read_count_v1,
-			user_job.meta_count, user_job.prop_size);
-		kfree(mapping_job);
+			job->read_count_v1, job->meta_count, job->prop_size);
 		status = -EINVAL;
+		goto done;
+	}
+
+	mapping_job = kzalloc(sizeof(*mapping_job), GFP_KERNEL);
+	if (!mapping_job) {
+		status = -ENOMEM;
 		goto done;
 	}
 
@@ -871,7 +892,7 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	}
 
 	desc_private.node_private_data = pf->private_data;
-	status = cmdq_mdp_handle_setup(&user_job, &desc_private, handle);
+	status = cmdq_mdp_handle_setup(job, &desc_private, handle);
 	if (status < 0) {
 		CMDQ_ERR("%s setup fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);
@@ -881,7 +902,7 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	}
 
 	/* setup secure data */
-	status = cmdq_mdp_handle_sec_setup(&user_job.secData, handle);
+	status = cmdq_mdp_handle_sec_setup(&job->secData, handle);
 	if (status < 0) {
 		CMDQ_ERR("%s config sec fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);
@@ -899,30 +920,30 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	/* Make command from user job */
 	CMDQ_TRACE_FORCE_BEGIN("mdp_translate_user_job\n");
 	trans_cost = sched_clock();
-	status = translate_user_job(&user_job, mapping_job, handle, &cmd_buf);
+	status = translate_user_job(job, mapping_job, handle, &cmd_buf);
 	trans_cost = div_s64(sched_clock() - trans_cost, 1000);
 	CMDQ_TRACE_FORCE_END();
 
 	if (status < 0) {
 		CMDQ_ERR("%s translate fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);
-		kfree(mapping_job);
+		mdp_free_job_mapping(mapping_job);
 		kfree(cmd_buf.va_base);
 		goto done;
 	}
 
-	status = mdp_implement_read_v1(&user_job, handle, &cmd_buf);
+	status = mdp_implement_read_v1(job, handle, &cmd_buf);
 	if (status < 0) {
 		CMDQ_ERR("%s read_v1 fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);
-		kfree(mapping_job);
+		mdp_free_job_mapping(mapping_job);
 		kfree(cmd_buf.va_base);
 		goto done;
 	}
 
 	if (cmdq_handle_flush_cmd_buf(handle, &cmd_buf)) {
 		cmdq_task_destroy(handle);
-		kfree(mapping_job);
+		mdp_free_job_mapping(mapping_job);
 		kfree(cmd_buf.va_base);
 		status = -EFAULT;
 		goto done;
@@ -936,7 +957,7 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	if (status < 0) {
 		CMDQ_ERR("%s flush fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);
-		kfree(mapping_job);
+		mdp_free_job_mapping(mapping_job);
 		goto done;
 	}
 
@@ -945,14 +966,14 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	if (job_mapping_idx == 0)
 		job_mapping_idx = 1;
 	mapping_job->id = job_mapping_idx;
-	user_job.job_id = job_mapping_idx;
+	job->job_id = job_mapping_idx;
 	job_mapping_idx++;
 	mapping_job->job = handle;
 	mapping_job->node = pf->private_data;
 	list_add_tail(&mapping_job->list_entry, &job_mapping_list);
 	mutex_unlock(&mdp_job_mapping_list_mutex);
 
-	if (copy_to_user((void *)param, &user_job, sizeof(user_job))) {
+	if (copy_to_user((void __user *)param, &request, size)) {
 		CMDQ_ERR("CMDQ_IOCTL_ASYNC_EXEC copy_to_user failed\n");
 		status = -EFAULT;
 		goto done;
@@ -964,10 +985,10 @@ done:
 	exec_cost = div_u64(sched_clock() - exec_cost, 1000);
 	if (exec_cost > 3000)
 		CMDQ_LOG("[warn]%s job:%u cost translate:%lluus exec:%lluus\n",
-			__func__, user_job.meta_count, trans_cost, exec_cost);
+			__func__, job->meta_count, trans_cost, exec_cost);
 	else
 		CMDQ_MSG("%s job:%u cost translate:%lluus exec:%lluus\n",
-			__func__, user_job.meta_count, trans_cost, exec_cost);
+			__func__, job->meta_count, trans_cost, exec_cost);
 
 	return status;
 }
@@ -976,7 +997,6 @@ void mdp_check_pending_task(struct mdp_job_mapping *mapping_job)
 {
 	struct cmdqRecStruct *handle = mapping_job->job;
 	u64 cost = div_u64(sched_clock() - handle->submit, 1000);
-	u32 i;
 
 	if (cost <= MDP_TASK_PAENDING_TIME_MAX)
 		return;
@@ -991,10 +1011,7 @@ void mdp_check_pending_task(struct mdp_job_mapping *mapping_job)
 	cmdq_pkt_auto_release_task(handle, true);
 
 	list_del(&mapping_job->list_entry);
-	for (i = 0; i < mapping_job->handle_count; i++)
-		mdp_ion_free_dma_buf(mapping_job->dma_bufs[i],
-			mapping_job->attaches[i], mapping_job->sgts[i]);
-	kfree(mapping_job);
+	mdp_free_job_mapping(mapping_job);
 }
 
 s32 mdp_ioctl_async_wait(unsigned long param)
@@ -1002,7 +1019,7 @@ s32 mdp_ioctl_async_wait(unsigned long param)
 	struct mdp_wait job_result;
 	struct cmdqRecStruct *handle = NULL;
 	/* backup value after task release */
-	s32 status, i;
+	s32 status;
 	u64 exec_cost = sched_clock();
 	struct mdp_job_mapping *mapping_job = NULL, *tmp = NULL;
 
@@ -1075,11 +1092,7 @@ s32 mdp_ioctl_async_wait(unsigned long param)
 		CMDQ_LOG("[warn]job wait and close cost:%lluus handle:0x%p\n",
 			exec_cost, handle);
 
-	for (i = 0; i < mapping_job->handle_count; i++)
-		mdp_ion_free_dma_buf(mapping_job->dma_bufs[i],
-			mapping_job->attaches[i], mapping_job->sgts[i]);
-
-	kfree(mapping_job);
+	mdp_free_job_mapping(mapping_job);
 	CMDQ_SYSTRACE_BEGIN("%s destroy\n", __func__);
 	/* task now can release */
 	cmdq_task_destroy(handle);
@@ -1426,6 +1439,8 @@ s32 mdp_ioctl_simulate(unsigned long param)
 	/* Make command from user job */
 	exec_cost = sched_clock();
 	status = translate_user_job(&submit, mapping_job, handle, &cmd_buf);
+	if (status < 0)
+		goto done;
 	if (cmdq_handle_flush_cmd_buf(handle, &cmd_buf)) {
 		CMDQ_ERR("%s do flush final cmd fail\n", __func__);
 		status = -EFAULT;
@@ -1475,7 +1490,8 @@ s32 mdp_ioctl_simulate(unsigned long param)
 	CMDQ_LOG("%s done\n", __func__);
 
 done:
-	kfree(mapping_job);
+	if (mapping_job)
+		mdp_free_job_mapping(mapping_job);
 	kfree(cmd_buf.va_base);
 	vfree(result_buffer);
 	if (handle)
@@ -1487,7 +1503,6 @@ done:
 
 void mdp_ioctl_free_job_by_node(void *node)
 {
-	uint32_t i;
 	struct mdp_job_mapping *mapping_job = NULL, *tmp = NULL;
 
 	/* verify job handle */
@@ -1501,10 +1516,7 @@ void mdp_ioctl_free_job_by_node(void *node)
 			__func__, mapping_job->job);
 
 		list_del(&mapping_job->list_entry);
-		for (i = 0; i < mapping_job->handle_count; i++)
-			mdp_ion_free_dma_buf(mapping_job->dma_bufs[i],
-				mapping_job->attaches[i], mapping_job->sgts[i]);
-		kfree(mapping_job);
+		mdp_free_job_mapping(mapping_job);
 	}
 	mutex_unlock(&mdp_job_mapping_list_mutex);
 }
