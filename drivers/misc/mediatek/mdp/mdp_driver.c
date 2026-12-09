@@ -21,6 +21,7 @@
 
 #include <linux/kernel.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/pm.h>
 #include <linux/proc_fs.h>
@@ -1016,9 +1017,15 @@ static long cmdq_ioctl(struct file *pf, unsigned int code,
 	case CMDQ_IOCTL_NOTIFY_ENGINE:
 		status = cmdq_driver_ioctl_notify_engine(param);
 		break;
+	case CMDQ_IOCTL_ASYNC_EXEC_MT6785:
+		if (!IS_ENABLED(CONFIG_MTK_MDP_MT6785) ||
+		    !of_machine_is_compatible("mediatek,mt6785"))
+			return -ENOIOCTLCMD;
+		fallthrough;
 	case CMDQ_IOCTL_ASYNC_EXEC:
 		CMDQ_MSG("ioctl CMDQ_IOCTL_ASYNC_EXEC\n");
-		status = mdp_ioctl_async_exec(pf, param);
+		status = mdp_ioctl_async_exec(pf, param,
+					     code == CMDQ_IOCTL_ASYNC_EXEC_MT6785);
 		break;
 	case CMDQ_IOCTL_ASYNC_WAIT:
 		CMDQ_MSG("ioctl CMDQ_IOCTL_ASYNC_WAIT\n");
@@ -1069,6 +1076,7 @@ static long cmdq_ioctl_compat(struct file *pFile, unsigned int code,
 	case CMDQ_IOCTL_QUERY_DTS:
 	case CMDQ_IOCTL_NOTIFY_ENGINE:
 	case CMDQ_IOCTL_ASYNC_EXEC:
+	case CMDQ_IOCTL_ASYNC_EXEC_MT6785:
 	case CMDQ_IOCTL_ASYNC_WAIT:
 	case CMDQ_IOCTL_ALLOC_READBACK_SLOTS:
 	case CMDQ_IOCTL_FREE_READBACK_SLOTS:

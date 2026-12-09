@@ -817,9 +817,17 @@ static int mdp_implement_read_v1(struct mdp_submit *user_job,
 
 #define CMDQ_MAX_META_COUNT 0x100000
 
-s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
+#if IS_ENABLED(CONFIG_MTK_MDP_MT6785)
+static_assert(offsetof(struct mdp_submit, job_id) == 64);
+static_assert(offsetof(struct mdp_submit_mt6785, mtee) == 336);
+static_assert(sizeof(struct mdp_submit_mt6785) == 344);
+#endif
+
+s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param, bool mt6785_abi)
 {
-	struct mdp_submit user_job = {0};
+	struct mdp_submit_mt6785 request = {};
+	struct mdp_submit *job = &request.submit;
+	size_t size = mt6785_abi ? sizeof(request) : sizeof(*job);
 	struct task_private desc_private = {0};
 	struct cmdqRecStruct *handle = NULL;
 	s32 status;
@@ -829,28 +837,30 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 
 	CMDQ_TRACE_FORCE_BEGIN("%s\n", __func__);
 
-	mapping_job = kzalloc(sizeof(*mapping_job), GFP_KERNEL);
-	if (!mapping_job) {
-		status = -ENOMEM;
-		goto done;
-	}
-
-	if (copy_from_user(&user_job, (void *)param, sizeof(user_job))) {
+	if (copy_from_user(&request, (void __user *)param, size)) {
 		CMDQ_ERR("copy mdp_submit from user fail\n");
-		kfree(mapping_job);
 		status = -EFAULT;
 		goto done;
 	}
+	/* The v3 secure metadata ABI is not handled by this driver. */
+	if (mt6785_abi && job->secData.is_secure) {
+		status = -EOPNOTSUPP;
+		goto done;
+	}
 
-	if (user_job.read_count_v1 > CMDQ_MAX_DUMP_REG_COUNT ||
-		!user_job.meta_count ||
-		user_job.meta_count > CMDQ_MAX_META_COUNT ||
-		user_job.prop_size > CMDQ_MAX_USER_PROP_SIZE) {
+	if (job->read_count_v1 > CMDQ_MAX_DUMP_REG_COUNT ||
+		!job->meta_count ||
+		job->meta_count > CMDQ_MAX_META_COUNT ||
+		job->prop_size > CMDQ_MAX_USER_PROP_SIZE) {
 		CMDQ_ERR("invalid read count:%u meta count:%u prop size:%u\n",
-			user_job.read_count_v1,
-			user_job.meta_count, user_job.prop_size);
-		kfree(mapping_job);
+			job->read_count_v1, job->meta_count, job->prop_size);
 		status = -EINVAL;
+		goto done;
+	}
+
+	mapping_job = kzalloc(sizeof(*mapping_job), GFP_KERNEL);
+	if (!mapping_job) {
+		status = -ENOMEM;
 		goto done;
 	}
 
@@ -871,7 +881,7 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	}
 
 	desc_private.node_private_data = pf->private_data;
-	status = cmdq_mdp_handle_setup(&user_job, &desc_private, handle);
+	status = cmdq_mdp_handle_setup(job, &desc_private, handle);
 	if (status < 0) {
 		CMDQ_ERR("%s setup fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);
@@ -881,7 +891,7 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	}
 
 	/* setup secure data */
-	status = cmdq_mdp_handle_sec_setup(&user_job.secData, handle);
+	status = cmdq_mdp_handle_sec_setup(&job->secData, handle);
 	if (status < 0) {
 		CMDQ_ERR("%s config sec fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);
@@ -899,7 +909,7 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	/* Make command from user job */
 	CMDQ_TRACE_FORCE_BEGIN("mdp_translate_user_job\n");
 	trans_cost = sched_clock();
-	status = translate_user_job(&user_job, mapping_job, handle, &cmd_buf);
+	status = translate_user_job(job, mapping_job, handle, &cmd_buf);
 	trans_cost = div_s64(sched_clock() - trans_cost, 1000);
 	CMDQ_TRACE_FORCE_END();
 
@@ -911,7 +921,7 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 		goto done;
 	}
 
-	status = mdp_implement_read_v1(&user_job, handle, &cmd_buf);
+	status = mdp_implement_read_v1(job, handle, &cmd_buf);
 	if (status < 0) {
 		CMDQ_ERR("%s read_v1 fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);
@@ -945,14 +955,14 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param)
 	if (job_mapping_idx == 0)
 		job_mapping_idx = 1;
 	mapping_job->id = job_mapping_idx;
-	user_job.job_id = job_mapping_idx;
+	job->job_id = job_mapping_idx;
 	job_mapping_idx++;
 	mapping_job->job = handle;
 	mapping_job->node = pf->private_data;
 	list_add_tail(&mapping_job->list_entry, &job_mapping_list);
 	mutex_unlock(&mdp_job_mapping_list_mutex);
 
-	if (copy_to_user((void *)param, &user_job, sizeof(user_job))) {
+	if (copy_to_user((void __user *)param, &request, size)) {
 		CMDQ_ERR("CMDQ_IOCTL_ASYNC_EXEC copy_to_user failed\n");
 		status = -EFAULT;
 		goto done;
@@ -964,10 +974,10 @@ done:
 	exec_cost = div_u64(sched_clock() - exec_cost, 1000);
 	if (exec_cost > 3000)
 		CMDQ_LOG("[warn]%s job:%u cost translate:%lluus exec:%lluus\n",
-			__func__, user_job.meta_count, trans_cost, exec_cost);
+			__func__, job->meta_count, trans_cost, exec_cost);
 	else
 		CMDQ_MSG("%s job:%u cost translate:%lluus exec:%lluus\n",
-			__func__, user_job.meta_count, trans_cost, exec_cost);
+			__func__, job->meta_count, trans_cost, exec_cost);
 
 	return status;
 }

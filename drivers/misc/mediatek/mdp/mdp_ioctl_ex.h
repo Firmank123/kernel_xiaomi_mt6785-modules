@@ -11,7 +11,7 @@
 
 extern int gMdpRegMSBSupport;
 
-s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param);
+s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param, bool mt6785_abi);
 s32 mdp_ioctl_async_wait(unsigned long param);
 s32 mdp_ioctl_alloc_readback_slots(void *fp, unsigned long param);
 s32 mdp_ioctl_free_readback_slots(void *fp, unsigned long param);
