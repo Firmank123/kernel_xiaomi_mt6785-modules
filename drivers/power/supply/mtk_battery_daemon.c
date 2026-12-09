@@ -4455,8 +4455,27 @@ static void mtk_battery_daemon_handler(struct mtk_battery *gm, void *nl_data,
 	break;
 	case FG_DAEMON_CMD_SET_BAT_CYCLES:
 	{
+		static int last_bat_cycle = INT_MIN;
+
 		memcpy(&int_value, &msg->data[0], sizeof(int_value));
 		gm->bat_cycle = int_value;
+		if (last_bat_cycle == INT_MIN) {
+			last_bat_cycle = gm->bat_cycle;
+		} else if (gm->bat_cycle > last_bat_cycle) {
+			struct power_supply *verify_psy;
+			union power_supply_propval prop = { .intval = 1 };
+
+			verify_psy = power_supply_get_by_name("batt_verify");
+			if (verify_psy) {
+				while (last_bat_cycle < gm->bat_cycle) {
+					power_supply_set_property(verify_psy,
+						POWER_SUPPLY_PROP_CYCLE_COUNT,
+						&prop);
+					last_bat_cycle++;
+				}
+				power_supply_put(verify_psy);
+			}
+		}
 		bm_debug(gm, "FG_DAEMON_CMD_SET_BAT_CYCLES %d\n",
 		gm->bat_cycle);
 	}

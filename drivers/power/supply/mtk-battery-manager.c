@@ -1120,6 +1120,21 @@ static int bs_psy_get_property(struct power_supply *psy,
 		val->intval = bs_data->bat_technology;
 		break;
 	case POWER_SUPPLY_PROP_CYCLE_COUNT: //sum(cycle * qmax) / sum(qmax)
+	{
+		struct power_supply *verify_psy;
+		union power_supply_propval verify_val = { 0 };
+
+		verify_psy = power_supply_get_by_name("batt_verify");
+		if (verify_psy) {
+			ret = power_supply_get_property(verify_psy,
+				POWER_SUPPLY_PROP_CYCLE_COUNT, &verify_val);
+			power_supply_put(verify_psy);
+			if (!ret && verify_val.intval >= 0) {
+				val->intval = verify_val.intval;
+				break;
+			}
+		}
+	}
 		if (bm->gm1 != NULL)
 			if(!bm->gm1->bat_plug_out) {
 				cycle += (bm->gm1->bat_cycle + 1) *
