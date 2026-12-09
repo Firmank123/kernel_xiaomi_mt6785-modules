@@ -808,6 +808,32 @@
 		bootmode = <&chosen>;
 	};
 
+	onewire_gpio: onewire_gpio {
+		compatible = "xiaomi,onewire_gpio";
+		label = "xm_onewire";
+		xiaomi,version = <1>;
+		ow-gpios = <&pio 67 GPIO_ACTIVE_HIGH>;
+		xiaomi,gpio_number = <67>;
+		mi,onewire-gpio-dir-addr = <0x10005020>;
+		mi,onewire-gpio-dir-set-addr = <0x10005024>;
+		mi,onewire-gpio-dir-clr-addr = <0x10005028>;
+		mi,onewire-gpio-dout-addr = <0x10005120>;
+		mi,onewire-gpio-dout-set-addr = <0x10005124>;
+		mi,onewire-gpio-dout-clr-addr = <0x10005128>;
+		mi,onewire-gpio-din-addr = <0x10005220>;
+		pinctrl-names = "onewire_active", "onewire_sleep";
+		pinctrl-0 = <&onewire_gpio_active>;
+		pinctrl-1 = <&onewire_gpio_sleep>;
+		status = "okay";
+	};
+
+	maxim_ds28e16: maxim_ds28e16 {
+		compatible = "maxim,ds28e16";
+		label = "max_ds28e16";
+		maxim,version = <1>;
+		status = "okay";
+	};
+
 	charger: charger {
 		compatible = "mediatek,charger";
 		gauge = <&mtk_gauge>;
@@ -1124,6 +1150,22 @@
 					input-enable;
 				};
 			};
+
+			onewire_gpio_active: onewire_gpio_active@gpio67 {
+				pins_cmd_dat {
+					pinmux = <PINMUX_GPIO67__FUNC_GPIO67>;
+					drive-strength = <4>;
+					output-high;
+				};
+			};
+
+			onewire_gpio_sleep: onewire_gpio_sleep@gpio67 {
+				pins_cmd_dat {
+					pinmux = <PINMUX_GPIO67__FUNC_GPIO67>;
+					drive-strength = <4>;
+					output-high;
+				};
+			};
 		};
 
 		eint: apirq@1000b000 {
@@ -1224,6 +1266,15 @@
 
 				mt6359p_rtc: rtc {
 					compatible = "mediatek,mt6359p-rtc";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					fg_init: fg-init {
+						reg = <0 0x1>;
+					};
+					fg_soc: fg-soc {
+						reg = <1 0x1>;
+					};
 				};
 
 				mt6359p_auxadc: mt635x-auxadc {
@@ -1514,6 +1565,8 @@
 							   "pmic_bif_voltage",
 							   "pmic_ptim_voltage",
 							   "pmic_ptim_r";
+					nvmem-cells = <&fg_init>, <&fg_soc>;
+					nvmem-cell-names = "initialization", "state-of-charge";
 				};
 			};
 		};
