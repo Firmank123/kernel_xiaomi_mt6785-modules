@@ -26,7 +26,7 @@ ifneq (,$(filter $(CONFIG_MTK_CAM_CAL_ISP4_C), m y))
 obj-$(CONFIG_MTK_CAM_CAL_ISP4_C) += isp4_c/
 endif
 
-ifneq (,$(filter $(CONFIG_MTK_CAM_CAL), m))
+ifneq (,$(filter $(CONFIG_MTK_CAM_CAL), m y))
 obj-$(CONFIG_MTK_CAM_CAL) += custom/
 endif
 

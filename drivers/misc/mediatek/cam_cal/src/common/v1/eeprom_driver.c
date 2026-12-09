@@ -462,7 +462,8 @@ static inline int EEPROM_get_read(void *pBuff)
 		return -EFAULT;
 	}
 
-	if (pCmdInfo != NULL && g_lastDevID != pInfo->deviceID) {
+	if (pCmdInfo != NULL &&
+	    (g_lastDevID != pInfo->deviceID || pCmdInfo->client == NULL)) {
 		if (EEPROM_set_i2c_bus(pInfo->deviceID, pCmdInfo) != 0) {
 			pr_debug("deviceID Error!\n");
 			kfree(pu1Params);
@@ -564,7 +565,8 @@ static inline int EEPROM_set_write(void *pBuff)
 		return -EFAULT;
 	}
 
-	if (pCmdInfo != NULL && g_lastDevID != pInfo->deviceID) {
+	if (pCmdInfo != NULL &&
+	    (g_lastDevID != pInfo->deviceID || pCmdInfo->client == NULL)) {
 		if (EEPROM_set_i2c_bus(pInfo->deviceID, pCmdInfo) != 0) {
 			pr_debug("deviceID Error!\n");
 			kfree(pu1Params);
@@ -880,9 +882,9 @@ static void EEPROM_chrdev_unregister(void)
 {
 	/*Release char driver */
 
-	class_destroy(g_drvClass);
-
 	device_destroy(g_drvClass, g_devNum);
+
+	class_destroy(g_drvClass);
 
 	cdev_del(g_charDrv);
 
