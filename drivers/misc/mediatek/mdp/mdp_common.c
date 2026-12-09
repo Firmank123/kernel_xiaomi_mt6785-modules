@@ -2834,12 +2834,12 @@ static void cmdq_mdp_begin_task_virtual(struct cmdqRecStruct *handle,
 		goto done;
 
 	if (cmdq_mdp_get_func()->mdpIsCaminSupport() && !isp_pmqos_freq) {
-		CMDQ_ERR("%s isp_pmqos_freq not available\n", __func__);
+		CMDQ_MSG("%s isp_pmqos_freq not available\n", __func__);
 		goto done;
 	}
 
 	if (!mdp_pmqos_freq) {
-		CMDQ_ERR("%s mdp_pmqos_freq not available\n", __func__);
+		CMDQ_MSG("%s mdp_pmqos_freq not available\n", __func__);
 		goto done;
 	}
 
@@ -3114,12 +3114,12 @@ static void cmdq_mdp_end_task_virtual(struct cmdqRecStruct *handle,
 		return;
 
 	if (cmdq_mdp_get_func()->mdpIsCaminSupport() && !isp_pmqos_freq) {
-		CMDQ_ERR("%s isp_pmqos_freq not available\n", __func__);
+		CMDQ_MSG("%s isp_pmqos_freq not available\n", __func__);
 		return;
 	}
 
 	if (!mdp_pmqos_freq) {
-		CMDQ_ERR("%s mdp_pmqos_freq not available\n", __func__);
+		CMDQ_MSG("%s mdp_pmqos_freq not available\n", __func__);
 		return;
 	}
 
