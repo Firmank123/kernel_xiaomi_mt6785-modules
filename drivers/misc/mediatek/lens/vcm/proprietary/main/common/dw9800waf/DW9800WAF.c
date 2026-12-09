@@ -44,8 +44,10 @@ static int i2c_read(u8 a_u2Addr, u8 *a_puBuff)
 	int i4RetValue = 0;
 	char puReadCmd[1] = { (char)(a_u2Addr) };
 
+	g_pstAF_I2Cclient->addr = AF_I2C_SLAVE_ADDR >> 1;
+
 	i4RetValue = i2c_master_send(g_pstAF_I2Cclient, puReadCmd, 1);
-	if (i4RetValue != 2) {
+	if (i4RetValue != 1) {
 		LOG_INF(" I2C write failed!!\n");
 		return -1;
 	}
@@ -132,6 +134,8 @@ static int initdrv(void)
 		puSendCmdArray[1]);
 	LOG_INF("InitDrv[2] %p, %p\n", &(puSendCmdArray[2][0]),
 		puSendCmdArray[2]);
+
+	g_pstAF_I2Cclient->addr = AF_I2C_SLAVE_ADDR >> 1;
 
 	for (cmd_number = 0; cmd_number < 7; cmd_number++) {
 		if (puSendCmdArray[cmd_number][0] != 0xFE) {
@@ -279,9 +283,33 @@ int DW9800WAF_Release(struct inode *a_pstInode, struct file *a_pstFile)
 int DW9800WAF_SetI2Cclient(struct i2c_client *pstAF_I2Cclient,
 	spinlock_t *pAF_SpinLock, int *pAF_Opened)
 {
+	int ret = 0;
+	unsigned short InitPos = 0;
+
 	g_pstAF_I2Cclient = pstAF_I2Cclient;
 	g_pAF_SpinLock = pAF_SpinLock;
 	g_pAF_Opened = pAF_Opened;
+
+	if (*g_pAF_Opened == 1) {
+		initdrv();
+		ret = s4DW9800WAF_ReadReg(&InitPos);
+
+		if (ret == 0) {
+			LOG_INF("Init Pos %6d\n", InitPos);
+
+			spin_lock(g_pAF_SpinLock);
+			g_u4CurrPosition = (unsigned long)InitPos;
+			spin_unlock(g_pAF_SpinLock);
+		} else {
+			spin_lock(g_pAF_SpinLock);
+			g_u4CurrPosition = 0;
+			spin_unlock(g_pAF_SpinLock);
+		}
+
+		spin_lock(g_pAF_SpinLock);
+		*g_pAF_Opened = 2;
+		spin_unlock(g_pAF_SpinLock);
+	}
 
 	return 1;
 }

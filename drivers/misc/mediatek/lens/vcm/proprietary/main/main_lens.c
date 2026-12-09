@@ -15,13 +15,12 @@
 #include <linux/fs.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/uaccess.h>
 #ifdef CONFIG_COMPAT
 #include <linux/compat.h>
 #endif
-#include <linux/sched.h>
-#include <linux/kthread.h>
 /* kernel standard */
 #include <linux/regulator/consumer.h>
 #include <linux/pinctrl/consumer.h>
@@ -80,8 +79,71 @@ static struct stAF_OisPosInfo OisPosInfo;
 /* ------------------------- */
 
 static struct stAF_DrvList g_stAF_DrvList[MAX_NUM_OF_LENS] = {
+	{1, AFDRV_DW9718TAF, DW9718TAF_SetI2Cclient, DW9718TAF_Ioctl,
+	 DW9718TAF_Release, DW9718TAF_GetFileName, NULL},
+	{1, AFDRV_GT9772AF, GT9772AF_SetI2Cclient, GT9772AF_Ioctl,
+	 GT9772AF_Release, GT9772AF_GetFileName, NULL},
+	{1, AFDRV_AK7371AF, AK7371AF_SetI2Cclient, AK7371AF_Ioctl,
+	 AK7371AF_Release, AK7371AF_GetFileName, NULL},
+	{1, AFDRV_BU6424AF, BU6424AF_SetI2Cclient, BU6424AF_Ioctl,
+	 BU6424AF_Release, BU6424AF_GetFileName, NULL},
+	{1, AFDRV_BU6429AF, BU6429AF_SetI2Cclient, BU6429AF_Ioctl,
+	 BU6429AF_Release, BU6429AF_GetFileName, NULL},
+	{1, AFDRV_BU64748AF, bu64748af_SetI2Cclient_Main, bu64748af_Ioctl_Main,
+	 bu64748af_Release_Main, bu64748af_GetFileName_Main, NULL},
+	{1, AFDRV_BU64253GWZAF, BU64253GWZAF_SetI2Cclient, BU64253GWZAF_Ioctl,
+	 BU64253GWZAF_Release, BU64253GWZAF_GetFileName, NULL},
+	{1,
+#ifdef CONFIG_MTK_LENS_BU63165AF_SUPPORT
+	 AFDRV_BU63165AF, BU63165AF_SetI2Cclient, BU63165AF_Ioctl,
+	 BU63165AF_Release, BU63165AF_GetFileName, NULL
+#else
+	 AFDRV_BU63169AF, BU63169AF_SetI2Cclient, BU63169AF_Ioctl,
+	 BU63169AF_Release, BU63169AF_GetFileName, NULL
+#endif
+	},
+	{1, AFDRV_DW9714AF, DW9714AF_SetI2Cclient, DW9714AF_Ioctl,
+	 DW9714AF_Release, DW9714AF_GetFileName, NULL},
+	{1, AFDRV_DW9718SAF, DW9718SAF_SetI2Cclient, DW9718SAF_Ioctl,
+	 DW9718SAF_Release, DW9718SAF_GetFileName, NULL},
+	{1, AFDRV_DW9719TAF, DW9719TAF_SetI2Cclient, DW9719TAF_Ioctl,
+	 DW9719TAF_Release, DW9719TAF_GetFileName, NULL},
+	{1, AFDRV_DW9763AF, DW9763AF_SetI2Cclient, DW9763AF_Ioctl,
+	 DW9763AF_Release, DW9763AF_GetFileName, NULL},
+	{1, AFDRV_LC898212XDAF, LC898212XDAF_SetI2Cclient, LC898212XDAF_Ioctl,
+	 LC898212XDAF_Release, LC898212XDAF_GetFileName, NULL},
+	{1, AFDRV_DW9800WAF, DW9800WAF_SetI2Cclient, DW9800WAF_Ioctl,
+	 DW9800WAF_Release, DW9800WAF_GetFileName, NULL},
+	{1, AFDRV_DW9814AF, DW9814AF_SetI2Cclient, DW9814AF_Ioctl,
+	 DW9814AF_Release, DW9814AF_GetFileName, NULL},
+	{1, AFDRV_DW9839AF, DW9839AF_SetI2Cclient, DW9839AF_Ioctl,
+	 DW9839AF_Release, DW9839AF_GetFileName, NULL},
+	{1, AFDRV_FP5510E2AF, FP5510E2AF_SetI2Cclient, FP5510E2AF_Ioctl,
+	 FP5510E2AF_Release, FP5510E2AF_GetFileName, NULL},
+	{1, AFDRV_DW9718AF, DW9718AF_SetI2Cclient, DW9718AF_Ioctl,
+	 DW9718AF_Release, DW9718AF_GetFileName, NULL},
 	{1, AFDRV_GT9764AF, GT9764AF_SetI2Cclient, GT9764AF_Ioctl,
-	GT9764AF_Release, GT9764AF_GetFileName, NULL, GT9764AF_GetCurrentPos},
+	 GT9764AF_Release, GT9764AF_GetFileName, NULL},
+	{1, AFDRV_GT9768AF, GT9768AF_SetI2Cclient, GT9768AF_Ioctl,
+	 GT9768AF_Release, GT9768AF_GetFileName, NULL},
+	{1, AFDRV_LC898212AF, LC898212AF_SetI2Cclient, LC898212AF_Ioctl,
+	 LC898212AF_Release, LC898212AF_GetFileName, NULL},
+	{1, AFDRV_LC898214AF, LC898214AF_SetI2Cclient, LC898214AF_Ioctl,
+	 LC898214AF_Release, LC898214AF_GetFileName, NULL},
+	{1, AFDRV_LC898217AF, LC898217AF_SetI2Cclient, LC898217AF_Ioctl,
+	 LC898217AF_Release, LC898217AF_GetFileName, NULL},
+	{1, AFDRV_LC898217AFA, LC898217AFA_SetI2Cclient, LC898217AFA_Ioctl,
+	 LC898217AFA_Release, LC898217AFA_GetFileName, NULL},
+	{1, AFDRV_LC898217AFB, LC898217AFB_SetI2Cclient, LC898217AFB_Ioctl,
+	 LC898217AFB_Release, LC898217AFB_GetFileName, NULL},
+	{1, AFDRV_LC898217AFC, LC898217AFC_SetI2Cclient, LC898217AFC_Ioctl,
+	 LC898217AFC_Release, LC898217AFC_GetFileName, NULL},
+	{1, AFDRV_LC898229AF, LC898229AF_SetI2Cclient, LC898229AF_Ioctl,
+	 LC898229AF_Release, LC898229AF_GetFileName, NULL},
+	{1, AFDRV_LC898122AF, LC898122AF_SetI2Cclient, LC898122AF_Ioctl,
+	 LC898122AF_Release, LC898122AF_GetFileName, NULL},
+	{1, AFDRV_WV511AAF, WV511AAF_SetI2Cclient, WV511AAF_Ioctl,
+	 WV511AAF_Release, WV511AAF_GetFileName, NULL},
 };
 
 static struct stAF_DrvList *g_pstAF_CurDrv;
@@ -102,177 +164,6 @@ static struct pinctrl_state *vcamaf_pio_off;
 #define CAMAF_PMIC     "camaf_m1_pmic"
 #define CAMAF_GPIO_ON  "camaf_m1_gpio_on"
 #define CAMAF_GPIO_OFF "camaf_m1_gpio_off"
-
-#define AF_RESONANCE_SCHEME
-#ifdef AF_RESONANCE_SCHEME
-static void camaf_power_init(void);
-static void camaf_power_on(void);
-static void camaf_power_off(void);
-static int s4AF_WriteReg(u16 a_u2Data);
-#define GT9764AF_SLAVE_ADDR 0x18
-#define AF_NOISE_ELIMINATION_POS        0
-
-static spinlock_t vibrate_lock;
-static struct work_struct vibrate_work;
-static void af_noise_vibrate_work(struct work_struct *work);
-static struct work_struct vibrate_stop_work;
-static void af_stop_vibrate_work(struct work_struct *work);
-
-volatile static int g_VibeInfoCnt = 11;
-volatile static int af_noise_start = 0, af_noise_stop = 0, af_noise_pownon_flag = 0;
-
-static struct hrtimer my_timer;
-static enum hrtimer_restart my_timer_func(struct hrtimer *timer)
-{
-	g_VibeInfoCnt--;
-	//LOG_INF("my_timer_func.af_noise_stop=0x%x,g_VibeInfoCnt=%d\n",af_noise_stop,g_VibeInfoCnt);
-	if ((g_VibeInfoCnt < 10) && (af_noise_stop == 0xaa)) {
-		//if(af_noise_stop == 0xaa) {
-
-			schedule_work(&vibrate_stop_work);
-		//}
-		return HRTIMER_NORESTART;
-	}
-	hrtimer_forward_now(timer, ktime_set(1000 / 1000,(1000 % 1000) * 1000000));
-	return HRTIMER_RESTART;
-}
-
-static int my_timer_init(void)
-{
-	printk("Lamu af Resonance scheme %s enter!\n", __func__);
-	hrtimer_init(&my_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	my_timer.function = my_timer_func;
-	printk("Lamu af Resonance scheme %s exit!\n", __func__);
-	return 0;
-}
-
-static void af_stop_vibrate_work(struct work_struct *work)
-{
-	spin_lock(&vibrate_lock);
-	printk("Lamu af Resonance scheme %s enter!\n", __func__);
-	camaf_power_off();
-	af_noise_start = 0;
-	printk("Lamu af Resonance scheme %s enter!\n", __func__);
-	spin_unlock(&vibrate_lock);
-}
-
-static void af_noise_vibrate_work(struct work_struct *work)
-{
-
-	int i=0;
-	int step = 1, temp1 = 512;
-
-	printk("Lamu af Resonance scheme %s starting...!\n", __func__);
-	for(i = 0; i < 200; i++) {
-		if ((temp1 - step) > 400) {
-			step = 20;
-		} else {
-			step = 10;
-		}
-
-		if((temp1 - step) < 10)
-			break;
-		mdelay(2);
-		s4AF_WriteReg(temp1 - step);
-		temp1 = temp1 - step;
-		//printk("af_noise_vibrate_work temp1 value : %d\n", temp1);
-	}
-
-	mdelay(2);
-
-	printk("Lamu af Resonance scheme value : %d\n", AF_NOISE_ELIMINATION_POS);
-	s4AF_WriteReg(AF_NOISE_ELIMINATION_POS);
-
-	spin_lock(&vibrate_lock);
-	//af_noise_start = 0x00;
-	g_VibeInfoCnt = 11;
-	hrtimer_start(&my_timer,
-			ktime_set(1000 / 1000,
-			(1000 % 1000) * 1000000),
-			HRTIMER_MODE_REL);
-	printk("Lamu af Resonance scheme %s stoping...!\n", __func__);
-	spin_unlock(&vibrate_lock);
-}
-
-static int s4AF_WriteReg(u16 a_u2Data)
-{
-	int i4RetValue = 0;
-
-	char puSendCmd[3] = { 0x03, (char)(a_u2Data >> 8),
-		(char)(a_u2Data & 0xFF) };
-
-	g_pstAF_I2Cclient->addr = GT9764AF_SLAVE_ADDR;
-
-	g_pstAF_I2Cclient->addr = g_pstAF_I2Cclient->addr >> 1;
-
-	i4RetValue = i2c_master_send(g_pstAF_I2Cclient, puSendCmd, 3);
-
-	if (i4RetValue < 0) {
-		LOG_INF("I2C send failed!!\n");
-		return -1;
-	}
-
-	return 0;
-}
-
-/******************************************************************************
- * SYSFS
- *****************************************************************************/
-/* af_noise strobe sysfs */
-static ssize_t af_noise_show(struct device *dev,
-		struct device_attribute *attr, char *buf)
-{
-	LOG_INF("Lamu af Resonance scheme show\n");
-	return scnprintf(buf, PAGE_SIZE,"0->off : 1->on\n");
-}
-
-static ssize_t af_noise_store(struct device *dev,
-		struct device_attribute *attr, const char *buf, size_t size)
-{
-	int temp;
-	LOG_INF("Lamu af Resonance scheme store\n");
-
-	g_VibeInfoCnt = 11;
-	temp = simple_strtol(buf, NULL, 10);//char to int
-	if(temp == 0) {
-		LOG_INF("Lamu af Resonance scheme disable\n");
-		spin_lock(&g_AF_SpinLock);
-		if (g_s4AF_Opened) {
-			spin_unlock(&g_AF_SpinLock);
-			LOG_INF("The device is opened\n");
-			return -1;
-		}
-		spin_unlock(&g_AF_SpinLock);
-
-		af_noise_stop = 0xaa;
-		if(af_noise_start != 0x00) return size;
-		//camaf_power_off();
-	} else if ((temp == 1) || (temp == 2)) {
-		LOG_INF("Lamu af Resonance scheme enable\n");
-		spin_lock(&g_AF_SpinLock);
-		if (g_s4AF_Opened) {
-			spin_unlock(&g_AF_SpinLock);
-			LOG_INF("The device is opened\n");
-			return -1;
-		}
-		spin_unlock(&g_AF_SpinLock);
-		LOG_INF("af_noise_store.af_noise_start=%d\n",af_noise_start);
-		if (af_noise_start == 0x55) {
-			LOG_INF("...3355\n");
-			return size;
-		}
-		camaf_power_init();
-		camaf_power_on();
-		af_noise_start = 0x55;
-		schedule_work(&vibrate_work);
-	} else {
-		LOG_INF("Lamu af Resonance scheme val is unknow\n");
-	}
-	LOG_INF("Lamu af Resonance scheme store...finish...\n");
-	return size;
-}
-static DEVICE_ATTR_RW(af_noise);
-#endif
 
 static void camaf_power_init(void)
 {
@@ -330,33 +221,25 @@ static void camaf_power_init(void)
 static void camaf_power_on(void)
 {
 	int ret;
-#ifdef AF_RESONANCE_SCHEME
-	if (vcamaf_ldo && (af_noise_pownon_flag <= 0)) {
-#else
+
 	if (vcamaf_ldo) {
-#endif
 		ret = regulator_enable(vcamaf_ldo);
-#ifdef AF_RESONANCE_SCHEME
-	af_noise_pownon_flag = 1;
-#endif
 		LOG_INF("regulator enable (%d)\n", ret);
 	}
 
 	if (vcamaf_pio && vcamaf_pio_on) {
 		ret = pinctrl_select_state(vcamaf_pio, vcamaf_pio_on);
 		LOG_INF("pinctrl enable (%d)\n", ret);
+		usleep_range(5000, 5500);
 	}
 }
 
 static void camaf_power_off(void)
 {
 	int ret;
-	LOG_INF("ig_s4AF_Opened (%d)\n", g_s4AF_Opened);
-	if (vcamaf_ldo && g_s4AF_Opened<=0) {
+
+	if (vcamaf_ldo) {
 		ret = regulator_disable(vcamaf_ldo);
-#ifdef AF_RESONANCE_SCHEME
-	af_noise_pownon_flag = 0;
-#endif
 		LOG_INF("regulator disable (%d)\n", ret);
 	}
 
@@ -364,9 +247,6 @@ static void camaf_power_off(void)
 		ret = pinctrl_select_state(vcamaf_pio, vcamaf_pio_off);
 		LOG_INF("pinctrl disable (%d)\n", ret);
 	}
-#ifdef AF_RESONANCE_SCHEME
-	af_noise_stop = 0x55;
-#endif
 }
 
 #ifdef CONFIG_MACH_MT6765
@@ -415,16 +295,33 @@ static long AF_SetMotorName(__user struct stAF_MotorName *pstMotorName)
 	return i4RetValue;
 }
 
+static long AF_ControlParam(unsigned long a_u4Param)
+{
+	long i4RetValue = -1;
+	__user struct stAF_CtrlCmd *pCtrlCmd =
+			(__user struct stAF_CtrlCmd *)a_u4Param;
+	struct stAF_CtrlCmd CtrlCmd;
+
+	if (copy_from_user(&CtrlCmd, pCtrlCmd, sizeof(struct stAF_CtrlCmd))) {
+		LOG_INF("copy to user failed\n");
+		return -EFAULT;
+	}
+
+	switch (CtrlCmd.i8CmdID) {
+	case CONVERT_CCU_TIMESTAMP:
+		i4RetValue = 1;
+		break;
+	default:
+		i4RetValue = -1;
+		break;
+	}
+
+	return i4RetValue;
+}
+
 static inline int64_t getCurNS(void)
 {
-	int64_t ns;
-	struct timespec64 time;
-
-	time.tv_sec = time.tv_nsec = 0;
-	/* get_monotonic_boottime(&time); */
-	ns = time.tv_sec * 1000000000LL + time.tv_nsec;
-
-	return ns;
+	return (int64_t)ktime_get_boottime_ns();
 }
 
 /* OIS/EIS Timer & Workqueue */
@@ -568,6 +465,14 @@ static long AF_Ioctl(struct file *a_pstFile, unsigned int a_u4Command,
 		}
 		break;
 
+	case AFIOC_X_CTRLPARA:
+		if (AF_ControlParam(a_u4Param) <= 0) {
+			if (g_pstAF_CurDrv && g_pstAF_CurDrv->pAF_Ioctl)
+				i4RetValue = g_pstAF_CurDrv->pAF_Ioctl(
+					a_pstFile, a_u4Command, a_u4Param);
+		}
+		break;
+
 	default:
 		if (g_pstAF_CurDrv) {
 			if (g_pstAF_CurDrv->pAF_Ioctl)
@@ -636,64 +541,21 @@ static int AF_Open(struct inode *a_pstInode, struct file *a_pstFile)
 /* 2.Shut down the device on last close. */
 /* 3.Only called once on last time. */
 /* Q1 : Try release multiple times. */
-struct RemoveNoiseParam {
-    struct inode *a_pstInode;
-    struct file  *a_pstFile;
-};
-
-static int taskRemoveNoise(void *param)
-{
-    struct inode *a_pstInode = ((struct RemoveNoiseParam *)param)->a_pstInode;
-    struct file  *a_pstFile  = ((struct RemoveNoiseParam *)param)->a_pstFile;
-    unsigned long currentPos = g_pstAF_CurDrv->pAF_GetCurrentPos();
-
-    LOG_INF("remove noise start");
-
-    // multiple times
-    while (currentPos > 500) {
-        currentPos -= 50;
-        g_pstAF_CurDrv->pAF_Ioctl(a_pstFile, AFIOC_T_MOVETO, currentPos);
-        mdelay(4);
-    }
-
-    if (g_pstAF_CurDrv) {
-        g_pstAF_CurDrv->pAF_Release(a_pstInode, a_pstFile);
-        g_pstAF_CurDrv = NULL;
-    } else {
-        spin_lock(&g_AF_SpinLock);
-        g_s4AF_Opened = 0;
-        spin_unlock(&g_AF_SpinLock);
-    }
-
-    camaf_power_off();
-
-    LOG_INF("remove noise end,g_s4AF_Opened;%d",g_s4AF_Opened);
-    return 0;
-}
-
 static int AF_Release(struct inode *a_pstInode, struct file *a_pstFile)
 {
-	struct task_struct *pTask = NULL;
-    struct RemoveNoiseParam param = {
-        .a_pstInode = a_pstInode,
-        .a_pstFile  = a_pstFile
-    };
-
 	LOG_INF("Start\n");
-	if (g_pstAF_CurDrv && g_pstAF_CurDrv->pAF_GetCurrentPos != NULL) {
-		pTask = kthread_run(taskRemoveNoise, &param, "taskRemoveNoise");
-    } else {
-		if (g_pstAF_CurDrv) {
-			g_pstAF_CurDrv->pAF_Release(a_pstInode, a_pstFile);
-			g_pstAF_CurDrv = NULL;
-		} else {
-			spin_lock(&g_AF_SpinLock);
-			g_s4AF_Opened = 0;
-			spin_unlock(&g_AF_SpinLock);
-		}
+
+	if (g_pstAF_CurDrv) {
+		g_pstAF_CurDrv->pAF_Release(a_pstInode, a_pstFile);
+		g_pstAF_CurDrv = NULL;
+	} else {
+		spin_lock(&g_AF_SpinLock);
+		g_s4AF_Opened = 0;
+		spin_unlock(&g_AF_SpinLock);
+	}
 
 	camaf_power_off();
-	}
+
 	/* OIS/EIS Timer & Workqueue */
 	/* Cancel Timer */
 	hrtimer_cancel(&ois_timer);
@@ -768,14 +630,19 @@ static inline int Register_AF_CharDrv(void)
 	lens_device = device_create(actuator_class, NULL, g_AF_devno, NULL,
 				    AF_DRVNAME);
 
-	if (lens_device == NULL)
-		return -EIO;
-#ifdef AF_RESONANCE_SCHEME
-	if (device_create_file(lens_device, &dev_attr_af_noise)) {
-		LOG_INF("Failed to create device file(strobe)\n");
-		device_remove_file(lens_device, &dev_attr_af_noise);
+	if (IS_ERR(lens_device)) {
+		int ret = PTR_ERR(lens_device);
+
+		lens_device = NULL;
+		LOG_INF("Unable to create device, err = %d\n", ret);
+		class_destroy(actuator_class);
+		actuator_class = NULL;
+		cdev_del(g_pAF_CharDrv);
+		g_pAF_CharDrv = NULL;
+		unregister_chrdev_region(g_AF_devno, 1);
+		return ret;
 	}
-#endif
+
 	LOG_INF("End\n");
 	return 0;
 }
@@ -783,10 +650,7 @@ static inline int Register_AF_CharDrv(void)
 static inline void Unregister_AF_CharDrv(void)
 {
 	LOG_INF("Start\n");
-#ifdef AF_RESONANCE_SCHEME
-	LOG_INF("device_remove_file\n");
-	device_remove_file(lens_device, &dev_attr_af_noise);
-#endif
+
 	/* Release char driver */
 	cdev_del(g_pAF_CharDrv);
 
@@ -795,11 +659,7 @@ static inline void Unregister_AF_CharDrv(void)
 	device_destroy(actuator_class, g_AF_devno);
 
 	class_destroy(actuator_class);
-#ifdef AF_RESONANCE_SCHEME
-	cancel_work_sync(&vibrate_work);
-	cancel_work_sync(&vibrate_stop_work);
-	hrtimer_cancel(&my_timer);
-#endif
+
 	LOG_INF("End\n");
 }
 
@@ -851,12 +711,7 @@ static int AF_i2c_probe(struct i2c_client *client)
 
 		return i4RetValue;
 	}
-#ifdef AF_RESONANCE_SCHEME
-	INIT_WORK(&vibrate_work, af_noise_vibrate_work);
-	INIT_WORK(&vibrate_stop_work, af_stop_vibrate_work);
-	my_timer_init();
-	spin_lock_init(&vibrate_lock);
-#endif
+
 	spin_lock_init(&g_AF_SpinLock);
 
 	LOG_INF("Attached!!\n");
@@ -908,6 +763,24 @@ static struct platform_driver g_stAF_Driver = {
 
 static struct platform_device g_stAF_device = {
 	.name = PLATFORM_DRIVER_NAME, .id = 0, .dev = {} };
+static bool g_af_pdev_registered;
+
+static bool mainaf_has_dt_device(void)
+{
+#ifdef CONFIG_OF
+	struct device_node *np;
+	bool avail;
+
+	np = of_find_compatible_node(NULL, NULL, "mediatek,camera_af_lens");
+	if (!np)
+		return false;
+	avail = of_device_is_available(np);
+	of_node_put(np);
+	return avail;
+#else
+	return false;
+#endif
+}
 
 static int __init MAINAF_i2C_init(void)
 {
@@ -915,13 +788,20 @@ static int __init MAINAF_i2C_init(void)
 	i2c_register_board_info(LENS_I2C_BUSNUM, &kd_lens_dev, 1);
 #endif
 
-	if (platform_device_register(&g_stAF_device)) {
-		LOG_INF("failed to register AF driver\n");
-		return -ENODEV;
+	if (!mainaf_has_dt_device()) {
+		if (platform_device_register(&g_stAF_device)) {
+			LOG_INF("failed to register AF device\n");
+			return -ENODEV;
+		}
+		g_af_pdev_registered = true;
 	}
 
 	if (platform_driver_register(&g_stAF_Driver)) {
 		LOG_INF("Failed to register AF driver\n");
+		if (g_af_pdev_registered) {
+			platform_device_unregister(&g_stAF_device);
+			g_af_pdev_registered = false;
+		}
 		return -ENODEV;
 	}
 
@@ -931,7 +811,10 @@ static int __init MAINAF_i2C_init(void)
 static void __exit MAINAF_i2C_exit(void)
 {
 	platform_driver_unregister(&g_stAF_Driver);
-	platform_device_unregister(&g_stAF_device);
+	if (g_af_pdev_registered) {
+		platform_device_unregister(&g_stAF_device);
+		g_af_pdev_registered = false;
+	}
 }
 module_init(MAINAF_i2C_init);
 module_exit(MAINAF_i2C_exit);
