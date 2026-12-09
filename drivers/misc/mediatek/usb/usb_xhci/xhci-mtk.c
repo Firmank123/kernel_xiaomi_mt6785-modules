@@ -1271,7 +1271,7 @@ static int __init xhci_mtk_init(void)
 		return ret;
 	return platform_driver_register(&mtk_xhci_driver);
 }
-module_init(xhci_mtk_init);
+subsys_initcall_sync(xhci_mtk_init);
 
 static void __exit xhci_mtk_exit(void)
 {

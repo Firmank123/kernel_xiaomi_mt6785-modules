@@ -470,7 +470,7 @@ static void ssusb_get_platform_driver(struct ssusb_mtk *ssusb)
 {
 	struct device_node *parent_dn = ssusb->dev->of_node;
 	struct device_node *child;
-	struct platform_device *pdev;
+	struct platform_device *pdev = NULL;
 	struct resource *res;
 
 	for_each_child_of_node(parent_dn, child) {
@@ -478,25 +478,31 @@ static void ssusb_get_platform_driver(struct ssusb_mtk *ssusb)
 		    of_device_is_compatible(child, "mediatek,mtk-xhci-p1") ||
 		    of_device_is_compatible(child, "mediatek,mtk-xhci-p2")) {
 			pdev = of_find_device_by_node(child);
-			if (pdev) {
+			if (pdev && pdev->dev.driver) {
 				ssusb->xhci_pdrv =
 					to_platform_driver(pdev->dev.driver);
+				of_node_put(child);
 				break;
+			}
+			if (pdev) {
+				put_device(&pdev->dev);
+				pdev = NULL;
 			}
 		}
 	}
 
 	if (pdev) {
-		if (!ssusb->ls_slp_quirk)
-			return;
+		if (ssusb->ls_slp_quirk) {
+			res = platform_get_resource_byname(pdev, IORESOURCE_MEM,
+							   "mac");
+			if (res)
+				ssusb->host_base = devm_ioremap(ssusb->dev,
+					res->start, resource_size(res));
 
-		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "mac");
-		if (res)
-			ssusb->host_base = devm_ioremap(ssusb->dev, res->start,
-			    resource_size(res));
-
-		if (IS_ERR_OR_NULL(ssusb->host_base))
-			dev_info(ssusb->dev, "failed to get host_base\n");
+			if (IS_ERR_OR_NULL(ssusb->host_base))
+				dev_info(ssusb->dev, "failed to get host_base\n");
+		}
+		put_device(&pdev->dev);
 	}
 }
 
