@@ -442,15 +442,15 @@ int mtk_vcodec_dec_irq_setup(struct platform_device *pdev,
 			else
 				ret = devm_request_irq(&pdev->dev, dev->dec_irq[i],
 					mtk_vcodec_dec_irq_handler,
-					IRQF_TRIGGER_HIGH | IRQF_SHARED,
+					IRQF_SHARED,
 					pdev->name, dev);
 		else if ((i == MTK_VDEC_LAT) || (i == MTK_VDEC_LAT1))
 			ret = devm_request_irq(&pdev->dev, dev->dec_irq[i],
-				mtk_vcodec_lat_dec_irq_handler, IRQF_TRIGGER_HIGH | IRQF_SHARED,
+				mtk_vcodec_lat_dec_irq_handler, IRQF_SHARED,
 					pdev->name, dev);
 		else if (i == MTK_VDEC_LINE_COUNT)
 			ret = devm_request_irq(&pdev->dev, dev->dec_irq[i],
-				mtk_vcodec_line_count_irq_handler, IRQF_TRIGGER_HIGH | IRQF_SHARED,
+				mtk_vcodec_line_count_irq_handler, IRQF_SHARED,
 					pdev->name, dev);
 		if (ret) {
 			mtk_v4l2_debug(1, "Failed to install dev->dec_irq[%d] %d (%d)",
