@@ -2863,6 +2863,7 @@
 			mdp-wrot1-sof = <8>;
 			mdp-aal0-sof = <23>;
 			mdp-ccorr0-sof = <24>;
+			isp-relay-sof = <CMDQ_EVENT_ISP_RELAY_SOF>;
 			mdp-rdma0-frame-done = <30>;
 			mdp-rdma1-frame-done = <31>;
 			mdp-rsz0-frame-done = <32>;

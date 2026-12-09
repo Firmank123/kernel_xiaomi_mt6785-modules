@@ -725,8 +725,71 @@ static struct device *mdp_init_larb(struct platform_device *pdev, u8 idx)
 	return &larb_pdev->dev;
 }
 
+static s16 mt6785_v3_events[CMDQ_MAX_HW_EVENT_COUNT];
+
+static void mdp_read_v3_event(struct device_node *node, u16 event,
+			      const char *property)
+{
+	u32 hw_id;
+
+	if (!of_property_read_u32(node, property, &hw_id) &&
+	    hw_id < CMDQ_MAX_HW_EVENT_COUNT)
+		mt6785_v3_events[event] = hw_id;
+}
+
+static void mdp_init_v3_events(struct device_node *node)
+{
+	/* The indices are CMDQ v3 userspace IDs, not GCE hardware IDs. */
+	static const struct {
+		u16 event;
+		const char *property;
+	} events[] = {
+		{ 0, "mdp-rdma0-sof" },
+		{ 1, "mdp-rdma1-sof" },
+		{ 2, "mdp-rsz0-sof" },
+		{ 3, "mdp-rsz1-sof" },
+		{ 5, "mdp-tdshp0-sof" },
+		{ 10, "mdp-wrot0-sof" },
+		{ 11, "mdp-wrot1-sof" },
+		{ 15, "mdp-aal0-sof" },
+		{ 53, "mdp-rdma0-frame-done" },
+		{ 54, "mdp-rdma1-frame-done" },
+		{ 55, "mdp-rsz0-frame-done" },
+		{ 56, "mdp-rsz1-frame-done" },
+		{ 58, "mdp-tdshp0-frame-done" },
+		{ 64, "mdp-wrot0-write-frame-done" },
+		{ 66, "mdp-wrot1-write-frame-done" },
+		{ 68, "mdp-wrot0-write-frame-done" },
+		{ 70, "mdp-wrot1-write-frame-done" },
+		{ 160, "mdp-wrot0-rst-done" },
+		{ 163, "mdp-rdma0-rst-done" },
+		{ 267, "isp-relay-sof" },
+		{ 316, "mdp-ccorr0-sof" },
+		{ 317, "mdp-ccorr0-frame-done" },
+		{ 318, "mdp-aal0-frame-done" },
+	};
+	char property[32];
+	u32 i;
+
+	memset(mt6785_v3_events, -1, sizeof(mt6785_v3_events));
+	for (i = 0; i < ARRAY_SIZE(events); i++)
+		mdp_read_v3_event(node, events[i].event, events[i].property);
+	for (i = 0; i < 12; i++) {
+		snprintf(property, sizeof(property), "stream-done-%u", i);
+		mdp_read_v3_event(node, 117 + i, property);
+	}
+	for (i = 0; i < 19; i++) {
+		snprintf(property, sizeof(property), "dip-cq-thread%u-frame-done", i);
+		mdp_read_v3_event(node, 221 + i, property);
+		/* DIP_CQ_THREAD and IMG1_TX name the same completion in v3. */
+		mt6785_v3_events[366 + i] = mt6785_v3_events[221 + i];
+	}
+	cmdq_mdp_get_func()->v3_hw_events = mt6785_v3_events;
+}
+
 static void cmdqMdpInitialSetting(struct platform_device *pdev)
 {
+	mdp_init_v3_events(pdev->dev.of_node);
 	mtk_iommu_register_fault_callback(M4U_PORT_MDP_RDMA0,
 		cmdq_TranslationFault_callback, (void *)pdev, false);
 	mtk_iommu_register_fault_callback(M4U_PORT_MDP_RDMA1,

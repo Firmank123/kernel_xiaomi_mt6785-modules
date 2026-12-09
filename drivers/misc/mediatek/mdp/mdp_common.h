@@ -198,6 +198,7 @@ struct cmdqMDPFuncStruct {
 	MdpCheckHandleFunc mdpIsIspImg;
 	MdpCheckHandleFunc mdpIsIspCamin;
 	CmdqMdpInitialSet mdpInitialSet;
+	const s16 *v3_hw_events;
 	CmdqMdpRdmaGetRegOffsetSrcAddr rdmaGetRegOffsetSrcAddr;
 	CmdqMdpWrotGetRegOffsetDstAddr wrotGetRegOffsetDstAddr;
 	CmdqMdpWdmaGetRegOffsetDstAddr wdmaGetRegOffsetDstAddr;

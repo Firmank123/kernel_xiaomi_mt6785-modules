@@ -1717,10 +1717,19 @@ s32 cmdq_op_write_reg_ex(struct cmdqRecStruct *handle,
 #define CMDQ_WFE_WAIT		BIT(15)
 #define CMDQ_WFE_WAIT_VALUE	0x1
 
+static s32 cmdq_get_meta_event_id(const struct cmdq_command_buffer *cmd_buf,
+				  enum cmdq_event event)
+{
+	if (cmd_buf && cmd_buf->v3_hw_events && (u32)event < CMDQ_MAX_HW_EVENT_COUNT)
+		return cmd_buf->v3_hw_events[event];
+
+	return cmdq_get_event_op_id(event);
+}
+
 s32 cmdq_op_wait_ex(struct cmdqRecStruct *handle,
 	struct cmdq_command_buffer *cmd_buf, enum cmdq_event event)
 {
-	s32 arg_a = cmdq_get_event_op_id(event);
+	s32 arg_a = cmdq_get_meta_event_id(cmd_buf, event);
 	u32 arg_b;
 	s32 err;
 
@@ -1746,7 +1755,7 @@ s32 cmdq_op_wait_ex(struct cmdqRecStruct *handle,
 s32 cmdq_op_wait_no_clear_ex(struct cmdqRecStruct *handle,
 	struct cmdq_command_buffer *cmd_buf, enum cmdq_event event)
 {
-	s32 arg_a = cmdq_get_event_op_id(event);
+	s32 arg_a = cmdq_get_meta_event_id(cmd_buf, event);
 	u32 arg_b;
 	s32 err;
 
@@ -1771,7 +1780,7 @@ s32 cmdq_op_wait_no_clear_ex(struct cmdqRecStruct *handle,
 s32 cmdq_op_clear_event_ex(struct cmdqRecStruct *handle,
 	struct cmdq_command_buffer *cmd_buf, enum cmdq_event event)
 {
-	s32 arg_a = cmdq_get_event_op_id(event);
+	s32 arg_a = cmdq_get_meta_event_id(cmd_buf, event);
 	s32 err;
 
 	if (arg_a < 0 || arg_a >= CMDQ_EVENT_MAX || !cmd_buf || !handle)
@@ -1788,7 +1797,7 @@ s32 cmdq_op_clear_event_ex(struct cmdqRecStruct *handle,
 s32 cmdq_op_set_event_ex(struct cmdqRecStruct *handle,
 	struct cmdq_command_buffer *cmd_buf, enum cmdq_event event)
 {
-	s32 arg_a = cmdq_get_event_op_id(event);
+	s32 arg_a = cmdq_get_meta_event_id(cmd_buf, event);
 	u32 arg_b;
 	s32 err;
 
@@ -1806,7 +1815,7 @@ s32 cmdq_op_set_event_ex(struct cmdqRecStruct *handle,
 s32 cmdq_op_acquire_ex(struct cmdqRecStruct *handle,
 	struct cmdq_command_buffer *cmd_buf, enum cmdq_event event)
 {
-	s32 arg_a = cmdq_get_event_op_id(event);
+	s32 arg_a = cmdq_get_meta_event_id(cmd_buf, event);
 	u32 arg_b;
 	s32 err;
 

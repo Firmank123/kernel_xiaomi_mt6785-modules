@@ -271,6 +271,7 @@ s32 cmdq_op_wait_event_readback(struct cmdqRecStruct *handle, enum cmdq_event ev
 struct cmdq_command_buffer {
 	void *va_base;
 	u32 avail_buf_size;
+	const s16 *v3_hw_events;
 };
 s32 cmdq_op_poll_ex(struct cmdqRecStruct *handle,
 	struct cmdq_command_buffer *cmd_buf, u32 addr,

@@ -1000,6 +1000,7 @@ s32 cmdq_driver_ioctl_notify_engine(unsigned long param)
 static long cmdq_ioctl(struct file *pf, unsigned int code,
 	unsigned long param)
 {
+	const s16 *v3_events = NULL;
 	s32 status = 0;
 
 	CMDQ_VERBOSE("%s code:0x%08x f:0x%p\n", __func__, code, pf);
@@ -1021,11 +1022,13 @@ static long cmdq_ioctl(struct file *pf, unsigned int code,
 		if (!IS_ENABLED(CONFIG_MTK_MDP_MT6785) ||
 		    !of_machine_is_compatible("mediatek,mt6785"))
 			return -ENOIOCTLCMD;
+		v3_events = cmdq_mdp_get_func()->v3_hw_events;
+		if (!v3_events)
+			return -ENOIOCTLCMD;
 		fallthrough;
 	case CMDQ_IOCTL_ASYNC_EXEC:
 		CMDQ_MSG("ioctl CMDQ_IOCTL_ASYNC_EXEC\n");
-		status = mdp_ioctl_async_exec(pf, param,
-					     code == CMDQ_IOCTL_ASYNC_EXEC_MT6785);
+		status = mdp_ioctl_async_exec(pf, param, v3_events);
 		break;
 	case CMDQ_IOCTL_ASYNC_WAIT:
 		CMDQ_MSG("ioctl CMDQ_IOCTL_ASYNC_WAIT\n");
