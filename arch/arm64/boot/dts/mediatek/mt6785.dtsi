@@ -1082,6 +1082,48 @@
 					input-enable;
 				};
 			};
+
+			mmc1_pins_default: mmc1-pins-default {
+				pins-cmd-dat {
+					pinmux = <PINMUX_GPIO135__FUNC_MSDC1_CMD>,
+						 <PINMUX_GPIO137__FUNC_MSDC1_DAT0>,
+						 <PINMUX_GPIO139__FUNC_MSDC1_DAT1>,
+						 <PINMUX_GPIO138__FUNC_MSDC1_DAT2>,
+						 <PINMUX_GPIO136__FUNC_MSDC1_DAT3>;
+					input-enable;
+					drive-strength = <8>;
+				};
+
+				pins-clk {
+					pinmux = <PINMUX_GPIO134__FUNC_MSDC1_CLK>;
+					drive-strength = <8>;
+				};
+			};
+
+			mmc1_pins_uhs: mmc1-pins-uhs {
+				pins-cmd-dat {
+					pinmux = <PINMUX_GPIO135__FUNC_MSDC1_CMD>,
+						 <PINMUX_GPIO137__FUNC_MSDC1_DAT0>,
+						 <PINMUX_GPIO139__FUNC_MSDC1_DAT1>,
+						 <PINMUX_GPIO138__FUNC_MSDC1_DAT2>,
+						 <PINMUX_GPIO136__FUNC_MSDC1_DAT3>;
+					input-enable;
+					drive-strength = <8>;
+				};
+
+				pins-clk {
+					pinmux = <PINMUX_GPIO134__FUNC_MSDC1_CLK>;
+					drive-strength = <8>;
+				};
+			};
+
+			mmc1_pins_detect: mmc1-pins-detect {
+				pins-insert {
+					pinmux = <PINMUX_GPIO8__FUNC_GPIO8>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
 		};
 
 		eint: apirq@1000b000 {
@@ -1779,6 +1821,7 @@
 
 				mt6360_pmic: regulator {
 					compatible = "mt6360-regulator";
+					sdcard-hlact = <0>;
 
 					mt6360_buck1: buck1 {
 						regulator-compatible = "BUCK1";
@@ -3542,6 +3585,35 @@
 		pinctrl-names = "fpsensor_fpc_rst_low", "fpsensor_fpc_rst_high";
 		pinctrl-0 = <&fpsensor_fpc_rst_low>;
 		pinctrl-1 = <&fpsensor_fpc_rst_high>;
+		status = "okay";
+	};
+
+	mmc1: mmc@11240000 {
+		compatible = "mediatek,mt6785-mmc", "mediatek,mt8183-mmc";
+		reg = <0 0x11240000 0 0x1000>, <0 0x11e10000 0 0x1000>;
+		interrupts = <GIC_SPI 102 IRQ_TYPE_LEVEL_LOW>;
+		clocks = <&topckgen TOP_MUX_MSDC30_1>,
+			 <&infracfg_ao INFRACFG_AO_MSDC1_CG>,
+			 <&infracfg_ao INFRACFG_AO_MSDC1_SCK_CG>;
+		clock-names = "source", "hclk", "source_cg";
+		pinctrl-names = "default", "state_uhs";
+		pinctrl-0 = <&mmc1_pins_default>, <&mmc1_pins_detect>;
+		pinctrl-1 = <&mmc1_pins_uhs>;
+		bus-width = <4>;
+		max-frequency = <200000000>;
+		cd-gpios = <&pio 8 GPIO_ACTIVE_HIGH>;
+		disable-wp;
+		cap-sd-highspeed;
+		sd-uhs-sdr12;
+		sd-uhs-sdr25;
+		sd-uhs-sdr50;
+		sd-uhs-ddr50;
+		sd-uhs-sdr104;
+		no-mmc;
+		no-sdio;
+		vmmc-supply = <&mt6360_ldo5>;
+		vqmmc-supply = <&mt6360_ldo3>;
+		mediatek,rename-externdevice;
 		status = "okay";
 	};
 
