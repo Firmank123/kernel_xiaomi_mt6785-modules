@@ -253,14 +253,7 @@ static long AF_SetMotorName(__user struct stAF_MotorName *pstMotorName)
 
 static inline int64_t getCurNS(void)
 {
-	int64_t ns;
-	struct timespec64 time;
-
-	time.tv_sec = time.tv_nsec = 0;
-	/* get_monotonic_boottime(&time); */
-	ns = time.tv_sec * 1000000000LL + time.tv_nsec;
-
-	return ns;
+	return (int64_t)ktime_get_boottime_ns();
 }
 
 /* OIS/EIS Timer & Workqueue */
@@ -652,13 +645,6 @@ static int AF_resume(struct platform_device *pdev)
 	return 0;
 }
 
-#ifdef CONFIG_OF
-static const struct of_device_id gaf_of_device_id[] = {
-	{.compatible = "mediatek,camera_af_lens",},
-	{}
-};
-#endif
-
 /* platform structure */
 static struct platform_driver g_stAF_Driver = {
 	.probe = AF_probe,
@@ -668,9 +654,6 @@ static struct platform_driver g_stAF_Driver = {
 	.driver = {
 		.name = PLATFORM_DRIVER_NAME,
 		.owner = THIS_MODULE,
-#ifdef CONFIG_OF
-		.of_match_table = gaf_of_device_id,
-#endif
 	} };
 
 static struct platform_device g_stAF_device = {
@@ -689,6 +672,7 @@ static int __init MAIN2AF_i2C_init(void)
 
 	if (platform_driver_register(&g_stAF_Driver)) {
 		LOG_INF("Failed to register AF driver\n");
+		platform_device_unregister(&g_stAF_device);
 		return -ENODEV;
 	}
 
