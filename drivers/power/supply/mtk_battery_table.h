@@ -46,12 +46,12 @@
 #define MIN_RATIO_TEMP -10
 /* Qmax for battery  */
 int g_Q_MAX[MAX_TABLE][TOTAL_BATTERY_NUMBER] = {
-	/*bat1,   bat2,   bat3,    bat4*/
-	{ 2946, 2712, 2490, 1965},/*T0*/
-	{ 2796, 2851, 2468, 1984},/*T1*/
-	{ 2718, 2432, 2310, 1946},/*T2*/
-	{ 2535, 1991, 1858, 1873},/*T3*/
-	{ 2523, 1960, 1843, 1851},/*T4*/
+	/*bat1(NVT),bat2(GY),bat3(XWD),bat4*/
+	{ 4797, 4911, 4878, 1965},/*T0*/
+	{ 4851, 4972, 4934, 1984},/*T1*/
+	{ 4850, 4963, 4930, 1946},/*T2*/
+	{ 4531, 4318, 4932, 1873},/*T3*/
+	{ 3722, 3538, 4889, 1851},/*T4*/
 	{ 2211, 1652, 1533, 1541},/*T5*/
 	{ 2201, 1642, 1523, 1531},/*T6*/
 	{ 2191, 1632, 1513, 1521},/*T7*/
@@ -61,11 +61,11 @@ int g_Q_MAX[MAX_TABLE][TOTAL_BATTERY_NUMBER] = {
 
 int g_Q_MAX_H_CURRENT[MAX_TABLE][TOTAL_BATTERY_NUMBER] = {
 	/*bat1,   bat2,   bat3,    bat4*/
-	{ 2646, 2412, 2190, 1665},/*T0*/
-	{ 2496, 2551, 2168, 1684},/*T1*/
-	{ 2418, 2132, 2010, 1646},/*T2*/
-	{ 2235, 1691, 1558, 1573},/*T3*/
-	{ 2223, 1660, 1543, 1551},/*T4*/
+	{ 4197, 4311, 4427, 1665},/*T0*/
+	{ 4251, 4372, 4364, 1684},/*T1*/
+	{ 4250, 4363, 4341, 1646},/*T2*/
+	{ 3931, 3718, 4236, 1573},/*T3*/
+	{ 3122, 2938, 3628, 1551},/*T4*/
 	{ 2210, 1650, 1533, 1541},/*T5*/
 	{ 2200, 1640, 1523, 1531},/*T6*/
 	{ 2190, 1630, 1513, 1521},/*T7*/
@@ -91,7 +91,7 @@ int g_iavg_th[MAX_TABLE][TOTAL_BATTERY_NUMBER] = {
 /* 0~0.5V for battery 0, 0.5~1V for battery 1*/
 /* 1~1.5V for battery 2, -1 for the last one (battery 3) */
 int g_battery_id_voltage[TOTAL_BATTERY_NUMBER] = {
-	500000, 1000000, 1500000, -1};
+	800000, 1000000, 1500000, -1};
 
 int g_FG_PSEUDO1[MAX_TABLE][TOTAL_BATTERY_NUMBER] = {
 	/*bat1,   bat2,   bat3,    bat4*/
@@ -202,8 +202,9 @@ int g_temperature[MAX_TABLE] = {
 };
 
 
-#define BAT_NTC_10 1
+#define BAT_NTC_10 0
 #define BAT_NTC_47 0
+#define BAT_NTC_100 1
 
 #if (BAT_NTC_10 == 1)
 #define RBAT_PULL_UP_R             24000
@@ -213,9 +214,41 @@ int g_temperature[MAX_TABLE] = {
 #define RBAT_PULL_UP_R             61900
 #endif
 
-#define RBAT_PULL_UP_VOLT          1840
+#if (BAT_NTC_100 == 1)
+#define RBAT_PULL_UP_R             100000
+#endif
+
+#define RBAT_PULL_UP_VOLT          2800
 
 #define BIF_NTC_R 16000
+
+#if (BAT_NTC_100 == 1)
+struct fg_temp fg_temp_table[23] = {
+		{-40, 4251000},
+		{-35, 3005000},
+		{-30, 2149000},
+		{-25, 1554000},
+		{-20, 1135000},
+		{-15, 837800},
+		{-10, 624100},
+		{-5, 469100},
+		{0, 355600},
+		{5, 271800},
+		{10, 209400},
+		{15, 162500},
+		{20, 127000},
+		{25, 100000},
+		{30, 79230},
+		{35, 63180},
+		{40, 50680},
+		{45, 40900},
+		{50, 33190},
+		{55, 27090},
+		{60, 22220},
+		{65, 18320},
+		{70, 15180}
+};
+#endif
 
 #if (BAT_NTC_10 == 1)
 /* TN Begin modified by jirui.li/860702 20240927 CR/EKLAMU-4669 */

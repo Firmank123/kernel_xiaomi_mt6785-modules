@@ -696,7 +696,15 @@ int adc_battemp(struct mtk_battery *gm, int res)
 	if (res >= ptable[0].TemperatureR) {
 		tbatt_value = -40;
 /* TN Begin modified by jirui.li/860702 20241007 CR/EKLAMU-4669 */
-#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
+#if (BAT_NTC_100 == 1)
+	} else if (res <= ptable[22].TemperatureR) {
+		tbatt_value = 70;
+	} else {
+		res1 = ptable[0].TemperatureR;
+		tmp1 = ptable[0].BatteryTemp;
+
+		for (i = 0; i <= 22; i++) {
+#elif IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	} else if (res <= ptable[24].TemperatureR) {
 		tbatt_value = 80;
 	} else {
@@ -1484,10 +1492,13 @@ void fg_custom_init_from_header(struct mtk_battery *gm)
 	gm->rbat.rbat_pull_up_volt = RBAT_PULL_UP_VOLT;
 	gm->rbat.bif_ntc_r = BIF_NTC_R;
 
-	if (IS_ENABLED(BAT_NTC_47)) {
-		gm->rbat.type = 47;
-		gm->rbat.rbat_pull_up_r = RBAT_PULL_UP_R;
-	}
+#if (BAT_NTC_47 == 1)
+	gm->rbat.type = 47;
+	gm->rbat.rbat_pull_up_r = RBAT_PULL_UP_R;
+#elif (BAT_NTC_100 == 1)
+	gm->rbat.type = 100;
+	gm->rbat.rbat_pull_up_r = RBAT_PULL_UP_R;
+#endif
 }
 
 void fg_convert_prop_tolower(char *s)
