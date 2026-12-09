@@ -14,7 +14,7 @@
 MTK_CUSTOM_PATH := $(DEVICE_MODULES_PATH)/drivers/misc/mediatek
 CAM_CAL_SRC_PATH := $(MTK_CUSTOM_PATH)/cam_cal/src
 CAM_CAL_CUSTOM_SRC_PATH := $(CAM_CAL_SRC_PATH)/custom
-COMMON_VERSION := v2
+COMMON_VERSION := v1
 
 subdir-ccflags-y += -I$(MTK_CUSTOM_PATH)/imgsensor/inc \
                     -I$(MTK_CUSTOM_PATH)/cam_cal/inc \
@@ -25,8 +25,8 @@ subdir-ccflags-y += -I$(MTK_CUSTOM_PATH)/imgsensor/inc \
 obj-$(CONFIG_MTK_CAM_CAL) += camera_eeprom.o
 camera_eeprom-objs := ../common/$(COMMON_VERSION)/eeprom_driver.o
 camera_eeprom-objs += ../common/$(COMMON_VERSION)/eeprom_i2c_common_driver.o
-camera_eeprom-objs += ../common/$(COMMON_VERSION)/eeprom_utils.o
 
 # Platform code
 camera_eeprom-objs += eeprom_i2c_custom_driver.o
 camera_eeprom-objs += cam_cal_list.o
+camera_eeprom-objs += eeprom_i2c_dev.o

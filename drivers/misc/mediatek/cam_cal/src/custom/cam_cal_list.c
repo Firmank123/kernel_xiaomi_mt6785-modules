@@ -49,8 +49,8 @@ struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
 	{IMX386_MONO_SENSOR_ID, 0xA0, Common_read_region},
 	{IMX499_SENSOR_ID, 0xA0, Common_read_region},
 #if IS_ENABLED(CONFIG_MTK_IMGSENSOR_MT6785)
-	{OV64B40SEMCO_SENSOR_ID, 0xA2, Common_read_region},
-	{OV64B40OFILM_SENSOR_ID, 0xA2, Common_read_region},
+	{OV64B40SEMCO_SENSOR_ID, 0xA2, Common_read_region, MAX_EEPROM_SIZE_16K},
+	{OV64B40OFILM_SENSOR_ID, 0xA2, Common_read_region, MAX_EEPROM_SIZE_16K},
 	{OV13B10SUNNY_SENSOR_ID, 0xA2, Common_read_region},
 	{OV13B10OFILM_SENSOR_ID, 0xA2, Common_read_region},
 	{IMX355OFILM_SENSOR_ID, 0xA0, Common_read_region},
