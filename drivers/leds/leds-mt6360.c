@@ -156,8 +156,10 @@ enum {
 
 #define MT6360_PMU_CHG_CTRL1		0x311
 #define MT6360_PMU_CHG_CTRL2		0x312
+#define MT6360_PMU_CHG_STAT2		0x3E1
 #define MT6360_MASK_HZ_EN		0x04
 #define MT6360_MASK_CFO_EN		0x02
+#define MT6360_MASK_FLED_CHG_VINOVP	BIT(3)
 
 struct mt6360_led_platform_data {
 	u32 rgbon_sync;
@@ -214,7 +216,12 @@ struct mt6360_fled_classdev {
 };
 
 #if IS_ENABLED(CONFIG_MTK_FLASHLIGHT)
+#define MT6360_LEVEL_NUM		32
+#define MT6360_LEVEL_TORCH		16
+#define MT6360_HW_TIMEOUT		400 /* ms */
+
 static struct led_classdev_flash *mt6360_flash_class[MT6360_FLED_MAX];
+static struct mt6360_led_info *mt6360_mli;
 
 /* is decrease voltage */
 static int is_decrease_voltage;
@@ -222,6 +229,20 @@ static DEFINE_MUTEX(mt6360_mutex);
 
 /* define usage count */
 static int fd_use_count;
+static int mt6360_level[MT6360_FLED_MAX];
+static unsigned int mt6360_timeout_ms[MT6360_FLED_MAX];
+
+static const int mt6360_current[MT6360_LEVEL_NUM] = {
+	  25,   50,  75, 100, 125, 150, 175,  200,  225,  250,
+	 275,  300, 325, 350, 375, 400, 450,  500,  550,  600,
+	 650,  700, 750, 800, 850, 900, 950, 1000, 1050, 1100,
+	1150, 1200
+};
+
+static const unsigned char mt6360_torch_level[MT6360_LEVEL_TORCH] = {
+	0x00, 0x02, 0x04, 0x06, 0x08, 0x0A, 0x0C, 0x0E,
+	0x10, 0x12, 0x14, 0x16, 0x18, 0x1A, 0x1C, 0x1E
+};
 #endif
 
 struct mt6360_led_info {
@@ -936,10 +957,100 @@ static int mt6360_release(void)
 	return 0;
 }
 
+static int mt6360_verify_level(int level)
+{
+	if (level < 0)
+		return 0;
+	if (level >= MT6360_LEVEL_NUM)
+		return MT6360_LEVEL_NUM - 1;
+	return level;
+}
+
+static bool mt6360_is_torch(int level)
+{
+	return level < MT6360_LEVEL_TORCH;
+}
+
+static int mt6360_is_charger_ready(struct mt6360_led_info *mli)
+{
+	u32 regval = 0;
+	int ret;
+
+	if (!mli || !mli->regmap)
+		return FLASHLIGHT_CHARGER_NOT_READY;
+
+	ret = regmap_read(mli->regmap, MT6360_PMU_CHG_STAT2, &regval);
+	if (ret < 0) {
+		dev_err(mli->dev, "%s: read CHG_STAT2 fail (%d)\n",
+			__func__, ret);
+		return FLASHLIGHT_CHARGER_NOT_READY;
+	}
+
+	return (regval & MT6360_MASK_FLED_CHG_VINOVP) ?
+		FLASHLIGHT_CHARGER_NOT_READY : FLASHLIGHT_CHARGER_READY;
+}
+
+static int mt6360_set_onoff(int channel, int enable)
+{
+	struct led_classdev_flash *flcdev = mt6360_flash_class[channel];
+	struct led_classdev *lcdev = &flcdev->led_cdev;
+	struct mt6360_led_info *mli = mt6360_mli;
+	int level, ret = 0;
+
+	if (!mli || !lcdev->dev)
+		return -EINVAL;
+
+	if (!enable) {
+		if (test_bit(channel, &mli->fl_strobe_flags))
+			ret = mt6360_fled_strobe_set(flcdev, false);
+		if (test_bit(channel, &mli->fl_torch_flags))
+			ret |= mt6360_fled_brightness_set(lcdev, LED_OFF);
+		return ret;
+	}
+
+	level = mt6360_verify_level(mt6360_level[channel]);
+	if (mt6360_is_torch(level)) {
+		unsigned int brightness;
+
+		if (test_bit(channel, &mli->fl_strobe_flags))
+			mt6360_fled_strobe_set(flcdev, false);
+		brightness = min_t(unsigned int,
+				   mt6360_torch_level[level] + 1,
+				   lcdev->max_brightness);
+		ret = mt6360_fled_brightness_set(lcdev, brightness);
+	} else {
+		u32 strobe_uA, timeout_ms, timeout_us;
+
+		if (test_bit(channel, &mli->fl_torch_flags))
+			mt6360_fled_brightness_set(lcdev, LED_OFF);
+		strobe_uA = clamp_t(u32, mt6360_current[level] * 1000U,
+				    flcdev->brightness.min,
+				    flcdev->brightness.max);
+		ret = mt6360_fled_strobe_brightness_set(flcdev, strobe_uA);
+		if (ret < 0)
+			return ret;
+
+		timeout_ms = mt6360_timeout_ms[channel] ?
+			     mt6360_timeout_ms[channel] : MT6360_HW_TIMEOUT;
+		timeout_us = clamp_t(u32, timeout_ms * 1000U,
+				     flcdev->timeout.min,
+				     flcdev->timeout.max);
+		ret = mt6360_fled_strobe_timeout_set(flcdev, timeout_us);
+		if (ret < 0)
+			return ret;
+
+		ret = mt6360_fled_strobe_set(flcdev, true);
+	}
+
+	return ret;
+}
+
 static int mt6360_ioctl(unsigned int cmd, unsigned long arg)
 {
 	struct flashlight_dev_arg *fl_arg;
 	int channel;
+	int ret = 0;
+	u32 fault = 0;
 	struct led_classdev_flash *flcdev;
 	struct led_classdev *lcdev;
 
@@ -964,10 +1075,23 @@ static int mt6360_ioctl(unsigned int cmd, unsigned long arg)
 	}
 
 	switch (cmd) {
-	case FLASH_IOC_SET_ONOFF:
-		pr_info("FLASH_IOC_SET_ONOFF(%d): %d\n",
+	case FLASH_IOC_SET_TIME_OUT_TIME_MS:
+		pr_debug("FLASH_IOC_SET_TIME_OUT_TIME_MS(%d): %d\n",
 				channel, (int)fl_arg->arg);
-		mt6360_fled_brightness_set(lcdev, (int)fl_arg->arg);
+		mt6360_timeout_ms[channel] = (unsigned int)fl_arg->arg;
+		break;
+
+	case FLASH_IOC_SET_DUTY:
+		pr_debug("FLASH_IOC_SET_DUTY(%d): %d\n",
+				channel, (int)fl_arg->arg);
+		mt6360_level[channel] = mt6360_verify_level(fl_arg->arg);
+		break;
+
+	case FLASH_IOC_SET_ONOFF:
+		pr_info("FLASH_IOC_SET_ONOFF(%d): %d (duty=%d)\n",
+				channel, (int)fl_arg->arg,
+				mt6360_level[channel]);
+		ret = mt6360_set_onoff(channel, fl_arg->arg);
 		break;
 
 	case FLASH_IOC_SET_SCENARIO:
@@ -976,25 +1100,68 @@ static int mt6360_ioctl(unsigned int cmd, unsigned long arg)
 		mt6360_set_scenario(fl_arg->arg);
 		break;
 
+	case FLASH_IOC_IS_CHARGER_READY:
+		fl_arg->arg = mt6360_is_charger_ready(mt6360_mli);
+		pr_debug("FLASH_IOC_IS_CHARGER_READY(%d): %d\n",
+				channel, (int)fl_arg->arg);
+		break;
+
+	case FLASH_IOC_GET_DUTY_NUMBER:
+		pr_debug("FLASH_IOC_GET_DUTY_NUMBER(%d)\n", channel);
+		fl_arg->arg = MT6360_LEVEL_NUM;
+		break;
+
+	case FLASH_IOC_GET_MAX_TORCH_DUTY:
+		pr_debug("FLASH_IOC_GET_MAX_TORCH_DUTY(%d)\n", channel);
+		fl_arg->arg = MT6360_LEVEL_TORCH - 1;
+		break;
+
+	case FLASH_IOC_GET_DUTY_CURRENT:
+		fl_arg->arg = mt6360_verify_level(fl_arg->arg);
+		pr_debug("FLASH_IOC_GET_DUTY_CURRENT(%d): %d\n",
+				channel, (int)fl_arg->arg);
+		fl_arg->arg = mt6360_current[fl_arg->arg];
+		break;
+
+	case FLASH_IOC_GET_HW_TIMEOUT:
+		pr_debug("FLASH_IOC_GET_HW_TIMEOUT(%d)\n", channel);
+		fl_arg->arg = MT6360_HW_TIMEOUT;
+		break;
+
+	case FLASH_IOC_GET_HW_FAULT:
+		mt6360_fled_strobe_fault_get(flcdev, &fault);
+		fl_arg->arg = (int)fault;
+		pr_debug("FLASH_IOC_GET_HW_FAULT(%d): 0x%x\n", channel, fault);
+		break;
+
+	case FLASH_IOC_GET_HW_FAULT2:
+		fl_arg->arg = 0;
+		break;
+
 	default:
-		dev_info(lcdev->dev, "No such command and arg(%d): (%d, %d)\n",
+		if (lcdev->dev)
+			dev_info(lcdev->dev,
+				 "No such command and arg(%d): (%d, %d)\n",
+				 channel, _IOC_NR(cmd), (int)fl_arg->arg);
+		else
+			pr_info("No such command and arg(%d): (%d, %d)\n",
 				channel, _IOC_NR(cmd), (int)fl_arg->arg);
 		return -ENOTTY;
 
 	}
-	return 0;
+	return ret;
 }
 
 static ssize_t mt6360_strobe_store(struct flashlight_arg arg)
 {
-	struct led_classdev_flash *flcdev;
-	struct led_classdev *lcdev;
+	if (arg.channel < 0 || arg.channel >= MT6360_FLED_MAX ||
+	    !mt6360_flash_class[arg.channel])
+		return -EINVAL;
 
-	flcdev = mt6360_flash_class[arg.channel];
-	lcdev = &flcdev->led_cdev;
-	mt6360_fled_brightness_set(lcdev, 1);
+	mt6360_level[arg.channel] = mt6360_verify_level(arg.level);
+	mt6360_set_onoff(arg.channel, 1);
 	msleep(arg.dur);
-	mt6360_fled_brightness_set(lcdev, 0);
+	mt6360_set_onoff(arg.channel, 0);
 	return 0;
 }
 
@@ -1211,6 +1378,9 @@ static int mt6360_led_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "Failed to get parent regmap\n");
 		return -ENODEV;
 	}
+#if IS_ENABLED(CONFIG_MTK_FLASHLIGHT)
+	mt6360_mli = mli;
+#endif
 
 	ret = mt6360_led_apply_pdata(mli, pdata);
 	if (ret < 0) {
@@ -1301,10 +1471,14 @@ static int mt6360_led_remove(struct platform_device *pdev)
 		mtfled_cdev = mli->mtfled_cdev + i;
 #if IS_ENABLED(CONFIG_MTK_FLASHLIGHT)
 		flashlight_dev_unregister_by_device_id(&mtfled_cdev->dev_id);
+		mt6360_flash_class[i] = NULL;
 #endif
 		v4l2_flash_release(mtfled_cdev->v4l2_flash);
 		led_classdev_flash_unregister(&mtfled_cdev->fl_cdev);
 	}
+#if IS_ENABLED(CONFIG_MTK_FLASHLIGHT)
+	mt6360_mli = NULL;
+#endif
 	return 0;
 }
 
