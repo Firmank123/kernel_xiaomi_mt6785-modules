@@ -181,6 +181,10 @@ static int _pd_is_algo_ready(struct chg_alg_device *alg)
 		ret_value = pd_hal_is_adapter_ready(alg);
 		if (ret_value == ALG_READY) {
 			uisoc = pd_hal_get_uisoc(alg);
+			if (pd->allow_fixed_pd && (uisoc < 0 || READ_ONCE(pd->charge_full))) {
+				ret_value = ALG_WAIVER;
+				break;
+			}
 /* TN Begin modified by xinjun.lu/860715 20241016 CR/EKLAMU-202 */
 #if !IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 			if (pd->input_current_limit1 != -1 ||
@@ -225,6 +229,7 @@ void __mtk_pdc_init_table(struct chg_alg_device *alg)
 
 	pd->cap.nr = 0;
 	pd->cap.selected_cap_idx = -1;
+	pd->pd_reset_idx = -1;
 
 	if (pd_hal_is_adapter_ready(alg) == ALG_READY)
 		pd_hal_get_adapter_cap(alg, &pd->cap);
@@ -240,7 +245,7 @@ void __mtk_pdc_get_reset_idx(struct chg_alg_device *alg)
 	struct mtk_pd *pd = dev_get_drvdata(&alg->dev);
 	struct pd_power_cap *cap;
 	int i = 0;
-	int idx = 0;
+	int idx = -1;
 
 	cap = &pd->cap;
 
@@ -256,8 +261,9 @@ void __mtk_pdc_get_reset_idx(struct chg_alg_device *alg)
 			idx = i;
 		}
 		pd->pd_reset_idx = idx;
-		pd_dbg("[%s]reset idx:%d vbus:%d %d\n", __func__,
-			idx, cap->min_mv[idx], cap->max_mv[idx]);
+		if (idx >= 0)
+			pd_dbg("[%s]reset idx:%d vbus:%d %d\n", __func__,
+				idx, cap->min_mv[idx], cap->max_mv[idx]);
 	}
 }
 
@@ -385,7 +391,7 @@ int __mtk_pdc_get_idx(struct chg_alg_device *alg, int selected_idx,
 
 int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 {
-	int ret = -100;
+	int ret = 0;
 	unsigned int mivr;
 	unsigned int oldmivr = 4600000;
 	unsigned int oldmA = 3000000;
@@ -393,6 +399,13 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 	int chg_cnt, is_chip_enabled, i;
 
 	struct mtk_pd *pd = dev_get_drvdata(&alg->dev);
+
+	if (idx < 0 || idx >= pd->cap.nr || pd->cap.ma[idx] <= 0 ||
+	    pd->cap.min_mv[idx] < pd->vbus_l || pd->cap.max_mv[idx] > pd->vbus_h)
+		return -EINVAL;
+
+	if (pd->allow_fixed_pd && idx != pd->cap.selected_cap_idx)
+		force_update = true;
 
 	if (pd->pd_idx == idx) {
 		pd_hal_get_mivr(alg, CHG1, &oldmivr);
@@ -419,17 +432,18 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 	}
 
 	if (pd->pd_idx != idx || force_update) {
-		if (pd->cap.max_mv[idx] > 5000)
-			pd_hal_enable_vbus_ovp(alg, false);
-		else
-			pd_hal_enable_vbus_ovp(alg, true);
+		ret = pd_hal_get_mivr(alg, CHG1, &oldmivr);
+		if (ret < 0 && (pd->allow_fixed_pd || ret != -EOPNOTSUPP))
+			return ret;
+		ret = pd_hal_get_input_current(alg, CHG1, &oldmA);
+		if (ret < 0 && (pd->allow_fixed_pd || ret != -EOPNOTSUPP))
+			return ret;
+		oldmA /= 1000;
 
-		pd_hal_get_mivr(alg, CHG1, &oldmivr);
 		mivr = pd->min_charger_voltage / 1000;
-		pd_hal_set_mivr(alg, CHG1, pd->min_charger_voltage);
-
-		pd_hal_get_input_current(alg, CHG1, &oldmA);
-		oldmA = oldmA / 1000;
+		ret = pd_hal_set_mivr(alg, CHG1, pd->min_charger_voltage);
+		if (ret < 0)
+			goto restore_mivr;
 
 #ifdef FIXME
 		if (info->data.parallel_vbus && (oldmA * 2 > pd->cap.ma[idx])) {
@@ -442,14 +456,23 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 			charger_dev_set_input_current(info->chg1_dev,
 						pd->cap.ma[idx] * 1000);
 #endif
-		if (oldmA > pd->cap.ma[idx])
-			pd_hal_set_input_current(alg, CHG1,
+		if (oldmA > pd->cap.ma[idx]) {
+			ret = pd_hal_set_input_current(alg, CHG1,
 				pd->cap.ma[idx] * 1000);
+			if (ret < 0)
+				goto restore_mivr;
+		}
+
+		/* The fixed-PD board limit is below its existing VBUS OVP. */
+		if (!pd->allow_fixed_pd)
+			pd_hal_enable_vbus_ovp(alg, pd->cap.max_mv[idx] <= 5000);
 
 		ret = pd_hal_set_adapter_cap(alg, pd->cap.max_mv[idx],
 			pd->cap.ma[idx]);
 
 		if (ret == 0) {
+			pd->pd_idx = idx;
+			pd->cap.selected_cap_idx = idx;
 #ifdef FIXME
 			if (info->data.parallel_vbus &&
 				(oldmA * 2 < pd->cap.ma[idx])) {
@@ -463,7 +486,8 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 						pd->cap.ma[idx] * 1000);
 #endif
 
-			if (oldmA < pd->cap.ma[idx]  && !pd->enable_inductor_protect)
+			if (oldmA < pd->cap.ma[idx] && !pd->enable_inductor_protect &&
+			    !pd->allow_fixed_pd)
 				pd_hal_set_input_current(alg, CHG1,
 					pd->cap.ma[idx] * 1000);
 
@@ -472,7 +496,9 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 				mivr = pd->cap.max_mv[idx] -
 					PD_VBUS_IR_DROP_THRESHOLD;
 
-			pd_hal_set_mivr(alg, CHG1, mivr * 1000);
+			ret = pd_hal_set_mivr(alg, CHG1, mivr * 1000);
+			if (ret < 0)
+				return ret;
 		} else {
 #ifdef FIXME
 			if (info->data.parallel_vbus &&
@@ -486,11 +512,11 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 				charger_dev_set_input_current(info->chg1_dev,
 					oldmA * 1000);
 #endif
-			if (oldmA > pd->cap.ma[idx])
+			if (oldmA > pd->cap.ma[idx] && !pd->allow_fixed_pd)
 				pd_hal_set_input_current(alg, CHG1,
 					oldmA * 1000);
 
-			pd_hal_set_mivr(alg, CHG1, oldmivr);
+			goto restore_mivr;
 		}
 
 		__mtk_pdc_get_idx(alg, idx,
@@ -501,24 +527,58 @@ int __mtk_pdc_setup(struct chg_alg_device *alg, int idx)
 		pd->pd_idx, idx, pd->pd_boost_idx, pd->pd_buck_idx,
 		pd->cap.max_mv[idx], pd->cap.ma[idx], ret);
 
-	pd->pd_idx = idx;
+	return ret;
 
+restore_mivr:
+	pd_hal_set_mivr(alg, CHG1, oldmivr);
 	return ret;
 }
 
 
-void mtk_pdc_reset(struct chg_alg_device *alg)
+static int mtk_pdc_reset(struct chg_alg_device *alg)
 {
 	struct mtk_pd *pd = dev_get_drvdata(&alg->dev);
+	int ret;
 
 	pd_dbg("%s: reset to default profile\n", __func__);
 	__mtk_pdc_init_table(alg);
 	__mtk_pdc_get_reset_idx(alg);
-	__mtk_pdc_setup(alg, pd->pd_reset_idx);
+	ret = __mtk_pdc_setup(alg, pd->pd_reset_idx);
 	pd_hal_vbat_mon_en(alg, CHG1, false);
 	pd->old_cv = 0;
+	return ret;
 }
 
+static int pd_fallback_current(int limit)
+{
+	return limit < 0 ? PD_FAIL_CURRENT : min(limit, PD_FAIL_CURRENT);
+}
+
+static int pd_stop_fixed_contract(struct chg_alg_device *alg)
+{
+	struct mtk_pd *pd = dev_get_drvdata(&alg->dev);
+	int aicr = pd_fallback_current(pd->input_current_limit1);
+	int ichg = pd_fallback_current(pd->charging_current_limit1);
+	int ret;
+
+	pd->reset_pending = true;
+	if (!aicr || !ichg) {
+		ret = pd_hal_enable_charger(alg, CHG1, false);
+	} else {
+		ret = pd_hal_set_input_current(alg, CHG1, aicr);
+		if (!ret)
+			ret = pd_hal_set_charging_current(alg, CHG1, ichg);
+	}
+	if (ret)
+		return ret;
+
+	ret = mtk_pdc_reset(alg);
+	if (ret)
+		return ret < 0 ? ret : -EIO;
+	pd->reset_pending = false;
+	pd->state = PD_HW_READY;
+	return 0;
+}
 int mtk_pd_input_current_protection(struct chg_alg_device *alg, int vbus)
 {
 	struct mtk_pd *pd = dev_get_drvdata(&alg->dev);
@@ -546,8 +606,8 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 #endif
 /* TN End modified by xinjun.lu/860715 20240718 CR/EKLAMU-202 */
 
-	int idx, selected_idx;
-	unsigned int pd_max_watt, pd_min_watt, now_max_watt;
+	int idx, selected_idx, reset_ret;
+	int pd_max_watt, pd_min_watt, now_max_watt;
 	struct mtk_pd *pd = dev_get_drvdata(&alg->dev);
 	int ibus = 0, vbus;
 	int chg2_watt = 0;
@@ -617,6 +677,9 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 	}
 
 	vbus = pd_hal_get_vbus(alg);
+	if (vbus < 0)
+		return vbus;
+	vbus /= 1000;
 
 /* TN Begin modified by xinjun.lu/860715 20240718 CR/EKLAMU-202 */
 #if !IS_ENABLED(CONFIG_OEM_PDC_ALGO)
@@ -633,8 +696,9 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 	selected_idx = cap->selected_cap_idx;
 	idx = selected_idx;
 
-	if (idx < 0 || idx >= PD_CAP_MAX_NR)
-		idx = selected_idx = 0;
+	if (idx < 0 || idx >= cap->nr || cap->min_mv[idx] < pd->vbus_l ||
+	    cap->max_mv[idx] > pd->vbus_h)
+		goto reset;
 
 /* TN Begin modified by xinjun.lu/860715 20240718 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_PDC_ALGO)
@@ -716,7 +780,9 @@ int __mtk_pdc_get_setting(struct chg_alg_device *alg, int *newvbus, int *newcur,
 	return 0;
 
 reset:
-	mtk_pdc_reset(alg);
+	reset_ret = mtk_pdc_reset(alg);
+	if (reset_ret)
+		return reset_ret;
 	*newidx = pd->pd_reset_idx;
 	*newvbus = cap->max_mv[*newidx];
 	*newcur = cap->ma[*newidx];
@@ -785,10 +851,12 @@ static int pd_sc_set_charger(struct chg_alg_device *alg)
 		return -1;
 	}
 
-	pd_hal_set_charging_current(alg,
-		CHG1, pd->charging_current1);
-	pd_hal_set_input_current(alg,
-		CHG1, pd->input_current1);
+	ret = pd_hal_set_input_current(alg, CHG1, pd->input_current1);
+	if (ret < 0)
+		return ret;
+	ret = pd_hal_set_charging_current(alg, CHG1, pd->charging_current1);
+	if (ret < 0)
+		return ret;
 
 	if (pd->old_cv == 0 || (pd->old_cv != pd->cv) || pd->pd_6pin_en == 0) {
 		pd_hal_vbat_mon_en(alg, CHG1, false);
@@ -946,19 +1014,21 @@ static int __pd_run(struct chg_alg_device *alg)
 
 	ret = __mtk_pdc_get_setting(alg, &vbus, &cur, &idx);
 
-	if (pd->enable_inductor_protect)
-		mtk_pd_input_current_protection(alg, vbus);
+	if (!ret) {
+		if (pd->enable_inductor_protect)
+			mtk_pd_input_current_protection(alg, vbus);
+		ret = __mtk_pdc_setup(alg, idx);
+	}
 
-	if (ret != -1 && idx != -1) {
+	if (!ret) {
 		if ((pd->input_current_limit1 != -1 &&
 			pd->input_current_limit1 < cur * 1000) == false)
 			pd->input_current_limit1 = cur * 1000;
-		__mtk_pdc_setup(alg, idx);
 	} else {
 		pd->input_current_limit1 =
-			PD_FAIL_CURRENT;
+			pd_fallback_current(pd->input_current_limit1);
 		pd->charging_current_limit1 =
-			PD_FAIL_CURRENT;
+			pd_fallback_current(pd->charging_current_limit1);
 	}
 
 	if (alg->config == DUAL_CHARGERS_IN_SERIES) {
@@ -967,7 +1037,10 @@ static int __pd_run(struct chg_alg_device *alg)
 			//goto out;
 		}
 	} else {
-		if (pd_sc_set_charger(alg) != 0) {
+		ret = pd_sc_set_charger(alg);
+		if (ret) {
+			if (pd->allow_fixed_pd)
+				return ret;
 			ret_value = ALG_DONE;
 			//goto out;
 		}
@@ -1008,6 +1081,10 @@ static int _pd_start_algo(struct chg_alg_device *alg)
 				pd->state = PD_TA_NOT_SUPPORT;
 			else if (ret_value == ALG_READY) {
 				uisoc = pd_hal_get_uisoc(alg);
+				if (pd->allow_fixed_pd && (uisoc < 0 || READ_ONCE(pd->charge_full))) {
+					ret_value = ALG_WAIVER;
+					break;
+				}
 /* TN Begin modified by xinjun.lu/860715 20241016 CR/EKLAMU-202 */
 #if !IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 				if (pd->input_current_limit1 != -1 ||
@@ -1033,6 +1110,16 @@ static int _pd_start_algo(struct chg_alg_device *alg)
 		case PD_RUN:
 		case PD_TUNING:
 		case PD_POSTCC:
+			if (pd->allow_fixed_pd) {
+				uisoc = pd_hal_get_uisoc(alg);
+				if (pd->reset_pending || READ_ONCE(pd->charge_full) ||
+				    uisoc < 0 || uisoc >= pd->pd_stop_battery_soc) {
+					ret_value = pd_stop_fixed_contract(alg);
+					if (!ret_value)
+						ret_value = ALG_DONE;
+					break;
+				}
+			}
 			ret_value = __pd_run(alg);
 			break;
 		default:
@@ -1082,6 +1169,10 @@ static int _pd_stop_algo(struct chg_alg_device *alg)
 	case PD_TUNING:
 	case PD_POSTCC:
 	case PD_RUN:
+		if (pd->allow_fixed_pd) {
+			ret_value = pd_stop_fixed_contract(alg);
+			break;
+		}
 		mtk_pdc_reset(alg);
 		pd_hal_set_charging_current(alg,
 			CHG1, PD_FAIL_CURRENT);
@@ -1203,16 +1294,18 @@ static int pd_plugout_reset(struct chg_alg_device *alg)
 			pd_hal_charger_enable_chip(alg,
 			CHG2, false);
 		}
-		pd->pd_cap_max_watt = -1;
-		pd->pd_idx = -1;
-		pd->pd_reset_idx = -1;
-		pd->pd_boost_idx = 0;
-		pd->pd_buck_idx = 0;
 		break;
 	default:
 		pd_err("PD unknown state:%d\n", pd->state);
 		break;
 	}
+	pd->pd_cap_max_watt = -1;
+	pd->pd_idx = -1;
+	pd->pd_reset_idx = -1;
+	pd->pd_boost_idx = 0;
+	pd->pd_buck_idx = 0;
+	pd->reset_pending = false;
+	WRITE_ONCE(pd->charge_full, false);
 	return 0;
 }
 
@@ -1233,7 +1326,16 @@ static int _pd_notifier_call(struct chg_alg_device *alg,
 		break;
 	case EVT_FULL:
 		pd->stop_6pin_re_en = 1;
-		ret_value = pd_full_evt(alg);
+		if (pd->allow_fixed_pd) {
+			WRITE_ONCE(pd->charge_full, true);
+			ret_value = _pd_stop_algo(alg);
+		} else {
+			ret_value = pd_full_evt(alg);
+		}
+		break;
+	case EVT_RECHARGE:
+		if (pd->allow_fixed_pd)
+			WRITE_ONCE(pd->charge_full, false);
 		break;
 	case EVT_BATPRO_DONE:
 		pd->pd_6pin_en = 0;
@@ -1262,6 +1364,7 @@ static void mtk_pd_parse_dt(struct mtk_pd *pd,
 	}
 
 	/* PD */
+	pd->allow_fixed_pd = of_property_read_bool(np, "mediatek,allow-fixed-pd");
 	if (of_property_read_u32(np, "pd_vbus_upper_bound", &val) >= 0)
 		pd->vbus_h = val / 1000;
 	else if (of_property_read_u32(np, "pd-vbus-upper-bound", &val) >= 0)

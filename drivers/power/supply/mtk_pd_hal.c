@@ -121,9 +121,12 @@ int pd_hal_init_hardware(struct chg_alg_device *alg)
 
 int pd_hal_is_adapter_ready(struct chg_alg_device *alg)
 {
-	struct mtk_charger *info = NULL;
-	struct power_supply *chg_psy = NULL;
+	struct adapter_device *adapter;
+	struct power_supply *chg_psy;
+	struct mtk_charger *info;
+	struct mtk_pd *pd;
 	struct pd_hal *hal;
+	int ret = ALG_TA_CHECKING;
 
 	if (alg == NULL) {
 		pd_err("%s: alg is null\n", __func__);
@@ -131,26 +134,37 @@ int pd_hal_is_adapter_ready(struct chg_alg_device *alg)
 	}
 
 	hal = chg_alg_dev_get_drv_hal_data(alg);
+	pd = dev_get_drvdata(&alg->dev);
 	chg_psy = power_supply_get_by_name("mtk-master-charger");
-
-	if (chg_psy == NULL || IS_ERR(chg_psy))
+	if (IS_ERR_OR_NULL(chg_psy)) {
 		pd_err("%s Couldn't get chg_psy\n", __func__);
-	else {
-		info = (struct mtk_charger *)power_supply_get_drvdata(chg_psy);
-		if (info->select_adapter) {
-			pd_dbg("%s ta_cap:%d\n", __func__, info->ta_capability);
-			hal->adapter = info->select_adapter;
-			if (info->ta_capability == APDO_TA)
-				return ALG_READY;
-			else
-				return ALG_TA_NOT_SUPPORT;
-		}
+		return ALG_TA_CHECKING;
 	}
-	return ALG_TA_CHECKING;
+
+	info = power_supply_get_drvdata(chg_psy);
+	adapter = READ_ONCE(info->select_adapter);
+	if (adapter) {
+		pd_dbg("%s ta_cap:%d\n", __func__, info->ta_capability);
+		if (info->ta_capability == APDO_TA) {
+			ret = ALG_READY;
+		} else if (pd->allow_fixed_pd && info->ta_capability == WO_APDO_TA) {
+			int cap_type = adapter_dev_get_property(adapter, CAP_TYPE);
+
+			if (cap_type == MTK_PD || cap_type == MTK_PD_APDO)
+				ret = ALG_READY;
+		} else {
+			ret = ALG_TA_NOT_SUPPORT;
+		}
+		if (ret == ALG_READY)
+			hal->adapter = adapter;
+	}
+	power_supply_put(chg_psy);
+	return ret;
 }
 
 int pd_hal_get_adapter_cap(struct chg_alg_device *alg, struct pd_power_cap *cap)
 {
+	struct mtk_pd *pd;
 	struct pd_hal *hal;
 	struct adapter_power_cap acap = {0};
 	int i, ret;
@@ -161,18 +175,29 @@ int pd_hal_get_adapter_cap(struct chg_alg_device *alg, struct pd_power_cap *cap)
 	}
 
 	hal = chg_alg_dev_get_drv_hal_data(alg);
+	pd = dev_get_drvdata(&alg->dev);
 
 	ret = adapter_dev_get_cap(hal->adapter, MTK_PD, &acap);
+	if (ret != MTK_ADAPTER_OK) {
+		cap->nr = 0;
+		return ret;
+	}
+
 	cap->selected_cap_idx = acap.selected_cap_idx;
-	cap->nr = acap.nr;
+	cap->nr = min_t(int, acap.nr, PD_CAP_MAX_NR);
 	cap->pdp = acap.pdp;
-	for (i = 0; i < 10; i++) {
+	for (i = 0; i < cap->nr; i++) {
 		cap->pwr_limit[i] = acap.pwr_limit[i];
 		cap->min_mv[i] = acap.min_mv[i];
 		cap->max_mv[i] = acap.max_mv[i];
 		cap->ma[i] = acap.ma[i];
 		cap->maxwatt[i] = acap.maxwatt[i];
 		cap->minwatt[i] = acap.minwatt[i];
+		if (pd->allow_fixed_pd && alg->config == SINGLE_CHARGER) {
+			cap->ma[i] = min(cap->ma[i], pd->sc_input_current / 1000);
+			cap->maxwatt[i] = cap->max_mv[i] * cap->ma[i];
+			cap->minwatt[i] = cap->min_mv[i] * cap->ma[i];
+		}
 		cap->type[i] = acap.type[i];
 		cap->info[i] = acap.info[i];
 	}
@@ -214,8 +239,10 @@ int pd_hal_get_vbus(struct chg_alg_device *alg)
 	ret = charger_dev_get_vbus(hal->chg1_dev, &vchr);
 	if (ret < 0) {
 		ret = get_pmic_vbus(&vchr);
-		if (ret < 0)
+		if (ret < 0) {
 			pd_err("%s: get vbus failed: %d\n", __func__, ret);
+			return ret;
+		}
 	}
 
 	return vchr;
@@ -303,14 +330,12 @@ int pd_hal_get_mivr(struct chg_alg_device *alg,
 
 	hal = chg_alg_dev_get_drv_hal_data(alg);
 
-	charger_dev_get_mivr(hal->chg1_dev, mivr1);
-
 	if (chgidx == CHG1)
-		charger_dev_get_mivr(hal->chg1_dev, mivr1);
-	else if (chgidx == CHG2)
-		charger_dev_get_mivr(hal->chg2_dev, mivr1);
+		return charger_dev_get_mivr(hal->chg1_dev, mivr1);
+	if (chgidx == CHG2)
+		return charger_dev_get_mivr(hal->chg2_dev, mivr1);
 
-	return 0;
+	return -EINVAL;
 }
 
 int pd_hal_get_charger_cnt(struct chg_alg_device *alg)
@@ -400,13 +425,11 @@ int pd_hal_get_input_current(struct chg_alg_device *alg,
 
 	hal = chg_alg_dev_get_drv_hal_data(alg);
 	if (chgidx == CHG1)
-		charger_dev_get_input_current(hal->chg1_dev,
-		ua);
-	else if (chgidx == CHG2)
-		charger_dev_get_input_current(hal->chg2_dev,
-		ua);
+		return charger_dev_get_input_current(hal->chg1_dev, ua);
+	if (chgidx == CHG2)
+		return charger_dev_get_input_current(hal->chg2_dev, ua);
 
-	return 0;
+	return -EINVAL;
 }
 
 int pd_hal_set_input_current(struct chg_alg_device *alg,
@@ -418,14 +441,12 @@ int pd_hal_set_input_current(struct chg_alg_device *alg,
 		return -EINVAL;
 
 	hal = chg_alg_dev_get_drv_hal_data(alg);
-	charger_dev_set_input_current(hal->chg1_dev, ua);
-
 	if (chgidx == CHG1)
-		charger_dev_set_input_current(hal->chg1_dev, ua);
-	else if (chgidx == CHG2)
-		charger_dev_set_input_current(hal->chg2_dev, ua);
+		return charger_dev_set_input_current(hal->chg1_dev, ua);
+	if (chgidx == CHG2)
+		return charger_dev_set_input_current(hal->chg2_dev, ua);
 
-	return 0;
+	return -EINVAL;
 }
 
 int pd_hal_vbat_mon_en(struct chg_alg_device *alg,
@@ -477,14 +498,12 @@ int pd_hal_set_charging_current(struct chg_alg_device *alg,
 		return -EINVAL;
 
 	hal = chg_alg_dev_get_drv_hal_data(alg);
-	charger_dev_set_charging_current(hal->chg1_dev, ua);
-
 	if (chgidx == CHG1)
-		charger_dev_set_charging_current(hal->chg1_dev, ua);
-	else if (chgidx == CHG2)
-		charger_dev_set_charging_current(hal->chg2_dev, ua);
+		return charger_dev_set_charging_current(hal->chg1_dev, ua);
+	if (chgidx == CHG2)
+		return charger_dev_set_charging_current(hal->chg2_dev, ua);
 
-	return 0;
+	return -EINVAL;
 }
 
 int pd_hal_set_adapter_cap(struct chg_alg_device *alg,
@@ -703,8 +722,8 @@ int pd_hal_charger_enable_chip(struct chg_alg_device *alg,
 int pd_hal_get_uisoc(struct chg_alg_device *alg)
 {
 	union power_supply_propval prop = {0};
-	struct power_supply *bat_psy = NULL;
-	int ret;
+	struct power_supply *bat_psy;
+	int ret = -ENODEV;
 	struct mtk_pd *pd;
 
 	if (alg == NULL)
@@ -712,30 +731,20 @@ int pd_hal_get_uisoc(struct chg_alg_device *alg)
 
 	pd = dev_get_drvdata(&alg->dev);
 	bat_psy = pd->bat_psy;
+	if (!IS_ERR_OR_NULL(bat_psy) &&
+	    !power_supply_get_property(bat_psy, POWER_SUPPLY_PROP_CAPACITY, &prop))
+		return prop.intval;
 
-	if (bat_psy == NULL) {
-		pr_notice("%s retry to get bat_psy\n", __func__);
-		bat_psy = power_supply_get_by_name("battery");
-		pd->bat_psy = bat_psy;
-	}
-
-	if (bat_psy == NULL) {
-		pd_err("%s Couldn't get bat_psy\n", __func__);
-		ret = 50;
-	} else {
+	bat_psy = power_supply_get_by_name("battery");
+	if (bat_psy) {
 		ret = power_supply_get_property(bat_psy,
 			POWER_SUPPLY_PROP_CAPACITY, &prop);
-		if (ret < 0) {
-			pd_err("%s Couldn't get battery capacity\n", __func__);
-			ret = 50;
-			return ret;
-		}
-		ret = prop.intval;
+		power_supply_put(bat_psy);
 	}
 
-	pd_dbg("%s:%d\n", __func__,
-		ret);
-	return ret;
+	if (ret < 0)
+		return pd->allow_fixed_pd ? ret : 50;
+	return prop.intval;
 }
 
 int pd_hal_get_log_level(struct chg_alg_device *alg)

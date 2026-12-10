@@ -294,6 +294,7 @@ struct charger_custom_data {
 	int ac_charger_current;
 	int ac_charger_input_current;
 	int charging_host_charger_current;
+	u32 pd_fallback_input_current;
 
 	/* sw jeita */
 	int jeita_temp_above_t4_cv;

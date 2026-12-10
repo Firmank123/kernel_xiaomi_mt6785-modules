@@ -712,6 +712,8 @@ static void mtk_charger_parse_dt(struct mtk_charger *info,
 	/*	adapter priority */
 	if (of_property_read_u32(np, "adapter-priority", &val)>= 0)
 		info->setting.adapter_priority = val;
+	of_property_read_u32(np, "mediatek,pd-fallback-input-microamp",
+			     &info->data.pd_fallback_input_current);
 
 /* TN Begin modified by xinjun.lu/860715 20240809 CR/EKLAMU-202 */
 	if (of_property_read_u32(np, "jeita_temp_above_t4_icurrent", &val) >= 0)
