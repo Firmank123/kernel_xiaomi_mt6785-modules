@@ -840,6 +840,7 @@ struct pd_port {
 	int request_i_new;
 	int request_i_max;
 	int request_i_op;
+	bool bound_power_request;
 
 #if CONFIG_USB_PD_REV30_PPS_SINK
 	int request_v_apdo;
@@ -892,6 +893,8 @@ struct pd_port {
 	int tcpm_bk_ret;
 	bool tcpm_bk_done;
 	uint8_t tcpm_bk_event_id;
+	u32 tcpm_bk_session;
+	u32 tcpm_bk_cookie;
 	struct mutex tcpm_bk_lock;
 	wait_queue_head_t tcpm_bk_wait_que;
 #endif	/* CONFIG_USB_PD_BLOCK_TCPM */

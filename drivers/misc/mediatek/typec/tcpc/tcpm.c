@@ -793,6 +793,22 @@ uint8_t tcpm_inquire_pd_pe_ready(struct tcpc_device *tcpc)
 }
 EXPORT_SYMBOL(tcpm_inquire_pd_pe_ready);
 
+u32 tcpm_inquire_pd_sink_session(struct tcpc_device *tcpc)
+{
+	struct pd_port *port = &tcpc->pd_port;
+	u32 session;
+
+	mutex_lock(&port->pd_lock);
+	session = tcpc_pd_session_id(tcpc);
+	if (tcpm_inquire_typec_attach_state(tcpc) != TYPEC_ATTACHED_SNK ||
+	    port->power_role != PD_ROLE_SINK || !port->pe_data.pe_ready ||
+	    !tcpc_pd_session_matches(tcpc, session))
+		session = 0;
+	mutex_unlock(&port->pd_lock);
+	return session;
+}
+EXPORT_SYMBOL_GPL(tcpm_inquire_pd_sink_session);
+
 uint32_t tcpm_inquire_cable_current(struct tcpc_device *tcpc)
 {
 	struct pd_port *pd_port = &tcpc->pd_port;
@@ -1316,17 +1332,32 @@ int tcpm_dpm_pd_soft_reset(struct tcpc_device *tcpc,
 }
 EXPORT_SYMBOL(tcpm_dpm_pd_soft_reset);
 
-int tcpm_dpm_pd_get_source_cap(struct tcpc_device *tcpc,
-	const struct tcp_dpm_event_cb_data *cb_data)
+static int tcpm_get_source_cap(struct tcpc_device *tcpc,
+			       const struct tcp_dpm_event_cb_data *cb_data, u32 session)
 {
 	struct tcp_dpm_event tcp_event = {
 		.event_id = TCP_DPM_EVT_GET_SOURCE_CAP,
+		.pd_session = session,
 	};
 
 	return tcpm_put_tcp_dpm_event_cbk1(
 		tcpc, &tcp_event, cb_data, TCPM_BK_REQUEST_TOUT);
 }
+
+int tcpm_dpm_pd_get_source_cap(struct tcpc_device *tcpc,
+	const struct tcp_dpm_event_cb_data *cb_data)
+{
+	return tcpm_get_source_cap(tcpc, cb_data, 0);
+}
 EXPORT_SYMBOL(tcpm_dpm_pd_get_source_cap);
+
+int tcpm_dpm_get_source_cap_for_session(struct tcpc_device *tcpc, u32 session)
+{
+	if (!session)
+		return TCPM_ERROR_PARAMETER;
+	return tcpm_get_source_cap(tcpc, NULL, session);
+}
+EXPORT_SYMBOL_GPL(tcpm_dpm_get_source_cap_for_session);
 
 int tcpm_dpm_pd_get_sink_cap(struct tcpc_device *tcpc,
 	const struct tcp_dpm_event_cb_data *cb_data)
@@ -1409,6 +1440,28 @@ int tcpm_dpm_pd_request_ex(struct tcpc_device *tcpc,
 		tcpc, &tcp_event, cb_data, TCPM_BK_REQUEST_TOUT);
 }
 EXPORT_SYMBOL(tcpm_dpm_pd_request_ex);
+
+int tcpm_dpm_pd_request_pdo_for_session(struct tcpc_device *tcpc, u32 session,
+					u8 pos, u32 pdo, int mv, int ma)
+{
+	struct tcp_dpm_event event = {
+		.event_id = TCP_DPM_EVT_REQUEST_EX,
+		.pd_session = session,
+		.tcp_dpm_data.pd_req_ex = {
+			.pos = pos,
+			.vmin = mv,
+			.expected_pdo = pdo,
+			.max_ma = ma,
+			.oper_ma = ma,
+		},
+	};
+
+	if (!session || !pos || !pdo || mv <= 0 || ma <= 0)
+		return TCPM_ERROR_PARAMETER;
+
+	return tcpm_put_tcp_dpm_event_cbk1(tcpc, &event, NULL, TCPM_BK_REQUEST_TOUT);
+}
+EXPORT_SYMBOL_GPL(tcpm_dpm_pd_request_pdo_for_session);
 
 int tcpm_dpm_pd_bist_cm2(struct tcpc_device *tcpc,
 	const struct tcp_dpm_event_cb_data *cb_data)
@@ -1880,15 +1933,13 @@ int tcpm_dpm_dp_config(struct tcpc_device *tcpc,
 }
 EXPORT_SYMBOL(tcpm_dpm_dp_config);
 
-int tcpm_dpm_send_custom_vdm(
-	struct tcpc_device *tcpc,
-	struct tcp_dpm_custom_vdm_data *cvdm_data,
-	const struct tcp_dpm_event_cb_data *cb_data)
+static int tcpm_send_custom_vdm(struct tcpc_device *tcpc,
+			       struct tcp_dpm_custom_vdm_data *cvdm_data,
+			       const struct tcp_dpm_event_cb_data *cb_data, u32 session)
 {
-	int ret;
-	struct pd_port *pd_port = &tcpc->pd_port;
 	struct tcp_dpm_event tcp_event = {
 		.event_id = TCP_DPM_EVT_CVDM,
+		.pd_session = session,
 	};
 
 	if (cvdm_data->cnt > PD_DATA_OBJ_SIZE)
@@ -1897,23 +1948,30 @@ int tcpm_dpm_send_custom_vdm(
 	memcpy(&tcp_event.tcp_dpm_data.cvdm_data, cvdm_data,
 	       sizeof(*cvdm_data));
 
-	ret = tcpm_put_tcp_dpm_event_cbk1(
-		tcpc, &tcp_event, cb_data, TCPM_BK_REQUEST_TOUT);
+#if CONFIG_USB_PD_TCPM_CB_2ND && CONFIG_USB_PD_BLOCK_TCPM
+	if (!cb_data && cvdm_data->wait_resp)
+		return tcpm_put_tcp_dpm_event_bk(tcpc, &tcp_event, TCPM_BK_REQUEST_TOUT,
+						 (u8 *)cvdm_data, sizeof(*cvdm_data));
+#endif
+	return tcpm_put_tcp_dpm_event_cbk1(tcpc, &tcp_event, cb_data, TCPM_BK_REQUEST_TOUT);
+}
 
-#if CONFIG_USB_PD_TCPM_CB_2ND
-	if (cb_data == NULL && ret == TCP_DPM_RET_SUCCESS &&
-	    cvdm_data->wait_resp) {
-		mutex_lock(&pd_port->pd_lock);
-		cvdm_data->cnt = pd_port->cvdm_cnt;
-		memcpy(cvdm_data->data, pd_port->cvdm_data,
-		       sizeof(cvdm_data->data[0]) * cvdm_data->cnt);
-		mutex_unlock(&pd_port->pd_lock);
-	}
-#endif	/* CONFIG_USB_PD_TCPM_CB_2ND */
-
-	return ret;
+int tcpm_dpm_send_custom_vdm(struct tcpc_device *tcpc,
+			    struct tcp_dpm_custom_vdm_data *cvdm_data,
+			    const struct tcp_dpm_event_cb_data *cb_data)
+{
+	return tcpm_send_custom_vdm(tcpc, cvdm_data, cb_data, 0);
 }
 EXPORT_SYMBOL(tcpm_dpm_send_custom_vdm);
+
+int tcpm_dpm_send_custom_vdm_for_session(struct tcpc_device *tcpc,
+					struct tcp_dpm_custom_vdm_data *cvdm_data, u32 session)
+{
+	if (!session)
+		return TCPM_ERROR_PARAMETER;
+	return tcpm_send_custom_vdm(tcpc, cvdm_data, NULL, session);
+}
+EXPORT_SYMBOL_GPL(tcpm_dpm_send_custom_vdm_for_session);
 
 #if CONFIG_USB_PD_TCPM_CB_2ND
 static void tcpm_replace_curr_tcp_event(
@@ -1947,6 +2005,8 @@ static int tcpm_put_tcp_dpm_event(
 	struct pd_port *pd_port = &tcpc->pd_port;
 
 	ret = tcpm_check_pd_attached(tcpc);
+	if (event->pd_session && ret != TCPM_SUCCESS)
+		return ret;
 	if (ret != TCPM_SUCCESS &&
 		(imme && ret == TCPM_ERROR_UNATTACHED))
 		return ret;
@@ -1961,6 +2021,10 @@ static int tcpm_put_tcp_dpm_event(
 #endif	/* CONFIG_USB_PD_TCPM_CB_2ND */
 	} else {
 		mutex_lock(&pd_port->pd_lock);
+		if (!tcpc_pd_session_matches(tcpc, event->pd_session)) {
+			mutex_unlock(&pd_port->pd_lock);
+			return TCPM_ERROR_UNATTACHED;
+		}
 		ret = pd_put_deferred_tcp_event(tcpc, event);
 		mutex_unlock(&pd_port->pd_lock);
 	}
@@ -2562,17 +2626,33 @@ static const char * const bk_event_ret_name[] = {
 #endif /* TCPM_DBG_ENABLE */
 
 #if CONFIG_USB_PD_TCPM_CB_2ND
-static inline void tcpm_dpm_bk_copy_data(struct pd_port *pd_port)
+static int tcpm_dpm_bk_copy_data(struct pd_port *pd_port, const struct tcp_dpm_event *event)
 {
-	uint8_t size = pd_port->tcpm_bk_cb_data_max;
+	u8 *data = pd_port->tcpm_bk_cb_data;
+	unsigned int capacity = pd_port->tcpm_bk_cb_data_max;
+	unsigned int size = pd_get_msg_data_size(pd_port);
 
-	if (size >= pd_get_msg_data_size(pd_port))
-		size = pd_get_msg_data_size(pd_port);
+	if (!data)
+		return TCP_DPM_RET_SUCCESS;
+	if (event->event_id == TCP_DPM_EVT_CVDM) {
+		struct tcp_dpm_custom_vdm_data *reply = (void *)data;
 
-	if (pd_port->tcpm_bk_cb_data != NULL) {
-		memcpy(pd_port->tcpm_bk_cb_data,
-			pd_get_msg_data_payload(pd_port), size);
+		if (capacity < sizeof(*reply) || !pd_port->cvdm_cnt ||
+		    pd_port->cvdm_cnt > ARRAY_SIZE(reply->data))
+			return TCPM_ERROR_PARAMETER;
+		reply->cnt = pd_port->cvdm_cnt;
+		memcpy(reply->data, pd_port->cvdm_data, reply->cnt * sizeof(reply->data[0]));
+		return TCP_DPM_RET_SUCCESS;
 	}
+	if (event->event_id == TCP_DPM_EVT_GET_SOURCE_CAP_EXT) {
+		if (size < offsetofend(struct pd_source_cap_ext, source_pdp))
+			return TCPM_ERROR_PARAMETER;
+		/* A PD 3.0 response has no EPR PDP field. */
+		memset(data, 0, capacity);
+	}
+	if (size)
+		memcpy(data, pd_get_msg_data_payload(pd_port), min_t(unsigned int, size, capacity));
+	return TCP_DPM_RET_SUCCESS;
 }
 #endif	/* CONFIG_USB_PD_TCPM_CB_2ND */
 
@@ -2581,36 +2661,51 @@ int tcpm_dpm_bk_event_cb(
 {
 	struct pd_port *pd_port = &tcpc->pd_port;
 
-	if (pd_port->tcpm_bk_event_id != event->event_id) {
+	if (pd_port->tcpm_bk_event_id != event->event_id ||
+	    pd_port->tcpm_bk_session != event->pd_session ||
+	    pd_port->tcpm_bk_cookie != event->bk_cookie) {
 		TCPM_DBG("bk_event_cb_dummy: expect:%d real:%d\n",
 			pd_port->tcpm_bk_event_id, event->event_id);
 		return 0;
 	}
 
-	pd_port->tcpm_bk_ret = ret;
-	pd_port->tcpm_bk_done = true;
+	if (!tcpc_pd_session_matches(tcpc, event->pd_session))
+		ret = TCP_DPM_RET_DROP_CC_DETACH;
 
 #if CONFIG_USB_PD_TCPM_CB_2ND
 	if (ret == TCP_DPM_RET_SUCCESS)
-		tcpm_dpm_bk_copy_data(pd_port);
+		ret = tcpm_dpm_bk_copy_data(pd_port, event);
+	pd_port->tcpm_bk_cb_data = NULL;
 #endif	/* CONFIG_USB_PD_TCPM_CB_2ND */
 
+	pd_port->tcpm_bk_ret = ret;
+	pd_port->tcpm_bk_event_id = TCP_DPM_EVT_UNKNOWN;
+	/* The waiter can observe completion before wake_up() runs. */
+	smp_store_release(&pd_port->tcpm_bk_done, true);
 	wake_up(&pd_port->tcpm_bk_wait_que);
 	return 0;
 }
 EXPORT_SYMBOL(tcpm_dpm_bk_event_cb);
+
+static bool tcpm_dpm_bk_is_done(const struct pd_port *pd_port)
+{
+	/* Pair with tcpm_dpm_bk_event_cb() to observe the reply and result. */
+	return smp_load_acquire(&pd_port->tcpm_bk_done);
+}
 
 static inline int __tcpm_dpm_wait_bk_event(
 	struct pd_port *pd_port, uint32_t tout_ms)
 {
 	int ret = TCP_DPM_RET_BK_TIMEOUT;
 
-	wait_event_timeout(pd_port->tcpm_bk_wait_que, pd_port->tcpm_bk_done,
+	wait_event_timeout(pd_port->tcpm_bk_wait_que, tcpm_dpm_bk_is_done(pd_port),
 			   msecs_to_jiffies(tout_ms));
 
-	if (pd_port->tcpm_bk_done)
+	if (tcpm_dpm_bk_is_done(pd_port))
 		return pd_port->tcpm_bk_ret;
 	mutex_lock(&pd_port->pd_lock);
+	if (tcpm_dpm_bk_is_done(pd_port))
+		ret = pd_port->tcpm_bk_ret;
 
 	pd_port->tcpm_bk_event_id = TCP_DPM_EVT_UNKNOWN;
 
@@ -2662,17 +2757,30 @@ static int __tcpm_put_tcp_dpm_event_bk(
 	int ret;
 	struct pd_port *pd_port = &tcpc->pd_port;
 
+	mutex_lock(&pd_port->pd_lock);
+	if (!++pd_port->tcpm_bk_cookie)
+		pd_port->tcpm_bk_cookie++;
+	event->bk_cookie = pd_port->tcpm_bk_cookie;
 	pd_port->tcpm_bk_done = false;
 	pd_port->tcpm_bk_event_id = event->event_id;
+	pd_port->tcpm_bk_session = event->pd_session;
 
 #if CONFIG_USB_PD_TCPM_CB_2ND
 	pd_port->tcpm_bk_cb_data = data;
 	pd_port->tcpm_bk_cb_data_max = size;
 #endif	/* CONFIG_USB_PD_TCPM_CB_2ND */
+	mutex_unlock(&pd_port->pd_lock);
 
 	ret = tcpm_put_tcp_dpm_event(tcpc, event);
-	if (ret != TCPM_SUCCESS)
+	if (ret != TCPM_SUCCESS) {
+		mutex_lock(&pd_port->pd_lock);
+		pd_port->tcpm_bk_event_id = TCP_DPM_EVT_UNKNOWN;
+#if CONFIG_USB_PD_TCPM_CB_2ND
+		pd_port->tcpm_bk_cb_data = NULL;
+#endif
+		mutex_unlock(&pd_port->pd_lock);
 		return ret;
+	}
 
 	return tcpm_dpm_wait_bk_event(pd_port, tout_ms);
 }

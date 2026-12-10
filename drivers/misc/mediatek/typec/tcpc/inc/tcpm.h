@@ -158,6 +158,7 @@ enum {
 
 struct tcp_ny_pd_state {
 	uint8_t connected;
+	u32 pd_session;
 };
 
 struct tcp_ny_swap_state {
@@ -174,6 +175,7 @@ struct tcp_ny_typec_state {
 	uint8_t polarity;
 	uint8_t old_state;
 	uint8_t new_state;
+	u32 pd_session;
 };
 
 enum {
@@ -681,6 +683,7 @@ struct tcp_dpm_pd_request {
 struct tcp_dpm_pd_request_ex {
 	uint8_t pos;
 	int vmin;
+	u32 expected_pdo;
 
 	union {
 		uint32_t max;
@@ -714,6 +717,8 @@ struct tcp_dpm_custom_vdm_data {
 
 struct tcp_dpm_event {
 	uint8_t event_id;
+	u32 pd_session;
+	u32 bk_cookie;
 	void *user_data;
 	tcp_dpm_event_cb event_cb;
 
@@ -993,6 +998,8 @@ extern int tcpm_dpm_pd_soft_reset(struct tcpc_device *tcpc,
 	const struct tcp_dpm_event_cb_data *data);
 extern int tcpm_dpm_pd_get_source_cap(struct tcpc_device *tcpc,
 	const struct tcp_dpm_event_cb_data *data);
+u32 tcpm_inquire_pd_sink_session(struct tcpc_device *tcpc);
+int tcpm_dpm_get_source_cap_for_session(struct tcpc_device *tcpc, u32 session);
 extern int tcpm_dpm_pd_get_sink_cap(struct tcpc_device *tcpc,
 	const struct tcp_dpm_event_cb_data *data);
 extern int tcpm_dpm_pd_source_cap(struct tcpc_device *tcpc,
@@ -1002,6 +1009,8 @@ extern int tcpm_dpm_pd_request(struct tcpc_device *tcpc,
 extern int tcpm_dpm_pd_request_ex(struct tcpc_device *tcpc,
 	uint8_t pos, int vmin, uint32_t max, uint32_t oper,
 	const struct tcp_dpm_event_cb_data *data);
+int tcpm_dpm_pd_request_pdo_for_session(struct tcpc_device *tcpc, u32 session,
+					u8 pos, u32 pdo, int mv, int ma);
 extern int tcpm_dpm_pd_bist_cm2(struct tcpc_device *tcpc,
 	const struct tcp_dpm_event_cb_data *data);
 
@@ -1095,6 +1104,8 @@ extern int tcpm_dpm_send_custom_vdm(
 	struct tcpc_device *tcpc,
 	struct tcp_dpm_custom_vdm_data *cvdm_data,
 	const struct tcp_dpm_event_cb_data *cb_data);
+int tcpm_dpm_send_custom_vdm_for_session(struct tcpc_device *tcpc,
+					struct tcp_dpm_custom_vdm_data *cvdm_data, u32 session);
 
 /* Notify TCPM */
 

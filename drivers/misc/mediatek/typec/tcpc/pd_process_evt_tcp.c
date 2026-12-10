@@ -172,6 +172,15 @@ static inline int pd_handle_tcp_event_request(struct pd_port *pd_port)
 	if (pd_port->pe_state_curr != PE_SNK_READY)
 		return TCP_DPM_RET_DENIED_NOT_READY;
 
+	if (!tcpc_pd_session_matches(pd_port->tcpc, tcp_event->pd_session))
+		return TCP_DPM_RET_DROP_CC_DETACH;
+#if CONFIG_USB_PD_BLOCK_TCPM
+	if (tcp_event->bk_cookie &&
+	    (pd_port->tcpm_bk_cookie != tcp_event->bk_cookie ||
+	     pd_port->tcpm_bk_event_id != tcp_event->event_id))
+		return TCP_DPM_RET_BK_TIMEOUT;
+#endif
+
 	switch (pd_get_curr_pd_event(pd_port)->msg) {
 	case TCP_DPM_EVT_REQUEST:
 		ret = pd_dpm_update_tcp_request(

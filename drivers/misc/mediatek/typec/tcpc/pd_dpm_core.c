@@ -481,6 +481,9 @@ int pd_dpm_update_tcp_request(struct pd_port *pd_port,
 	struct pd_port_power_caps *src_cap = &pd_port->pe_data.remote_src_cap;
 	struct tcpc_device __maybe_unused *tcpc = pd_port->tcpc;
 
+	if (pd_port->bound_power_request)
+		return TCP_DPM_RET_DENIED_INVALID_REQUEST;
+
 	memset(&req_info, 0, sizeof(struct dpm_rdo_info_t));
 
 	DPM_INFO("Policy=0x%X\n", policy);
@@ -525,12 +528,35 @@ int pd_dpm_update_tcp_request_ex(struct pd_port *pd_port,
 	struct dpm_pdo_info_t source;
 	struct dpm_rdo_info_t req_info;
 	struct pd_port_power_caps *src_cap = &pd_port->pe_data.remote_src_cap;
-	struct tcpc_device __maybe_unused *tcpc = pd_port->tcpc;
+	u32 pdo;
 
-	if (pd_req->pos > src_cap->nr)
+	if (!pd_req->pos || pd_req->pos > src_cap->nr)
+		return TCP_DPM_RET_DENIED_INVALID_REQUEST;
+	if (pd_port->bound_power_request && !pd_req->expected_pdo)
 		return TCP_DPM_RET_DENIED_INVALID_REQUEST;
 
-	dpm_extract_pdo_info(src_cap->pdos[pd_req->pos-1], &source);
+	pdo = src_cap->pdos[pd_req->pos - 1];
+	dpm_extract_pdo_info(pdo, &source);
+	if (pd_req->expected_pdo) {
+		if (pdo != pd_req->expected_pdo || pd_req->vmin < source.vmin ||
+		    pd_req->vmin > source.vmax || !pd_req->oper_ma ||
+		    pd_req->oper_ma != pd_req->max_ma || pd_req->oper_ma > source.ma)
+			return TCP_DPM_RET_DENIED_INVALID_REQUEST;
+		if (source.type == DPM_PDO_TYPE_FIXED) {
+			if (pd_req->oper_ma % 10)
+				return TCP_DPM_RET_DENIED_INVALID_REQUEST;
+#if CONFIG_USB_PD_REV30_PPS_SINK
+		} else if (source.type == DPM_PDO_TYPE_APDO) {
+			if (APDO_TYPE(pdo) != APDO_TYPE_PPS || pd_req->vmin % 20 ||
+			    pd_req->oper_ma % 50)
+				return TCP_DPM_RET_DENIED_INVALID_REQUEST;
+#endif
+		} else {
+			return TCP_DPM_RET_DENIED_INVALID_REQUEST;
+		}
+		pd_port->bound_power_request = true;
+		pd_disable_timer(pd_port, PD_TIMER_SINK_REQUEST);
+	}
 
 	req_info.pos = pd_req->pos;
 	req_info.type = source.type;
@@ -580,6 +606,8 @@ static uint8_t pd_dpm_build_rdo(struct pd_port *pd_port)
 
 int pd_dpm_update_tcp_request_again(struct pd_port *pd_port)
 {
+	if (pd_port->bound_power_request)
+		return TCP_DPM_RET_DENIED_INVALID_REQUEST;
 	if (pd_dpm_build_rdo(pd_port))
 		return TCP_DPM_RET_SUCCESS;
 	else
@@ -593,6 +621,11 @@ void pd_dpm_snk_evaluate_caps(struct pd_port *pd_port)
 	PD_BUG_ON(pd_get_msg_data_payload(pd_port) == NULL);
 
 	pd_dpm_dr_inform_source_cap(pd_port);
+	/* A new capability list cannot replace the request owned by the charger. */
+	if (pd_port->bound_power_request) {
+		pd_put_dpm_nak_event(pd_port, PD_DPM_NAK_REJECT);
+		return;
+	}
 
 	pos = pd_dpm_build_rdo(pd_port);
 	if (pos)
@@ -681,7 +714,14 @@ void pd_dpm_snk_transition_power(struct pd_port *pd_port)
 	pd_port->request_i = pd_port->request_i_new;
 
 #if CONFIG_USB_PD_REV30_PPS_SINK
-	pd_dpm_start_pps_request(pd_port, pd_port->request_apdo);
+	if (pd_port->bound_power_request && !pd_port->request_apdo) {
+		pd_port->bound_power_request = false;
+		pd_port->dpm_charging_policy = pd_port->dpm_charging_policy_default;
+	}
+	/* The owner refreshes its exact PPS request; the generic selector must not. */
+	pd_dpm_start_pps_request(pd_port, pd_port->request_apdo && !pd_port->bound_power_request);
+#else
+	pd_port->bound_power_request = false;
 #endif	/* CONFIG_USB_PD_REV30_PPS_SINK */
 }
 
@@ -2113,6 +2153,8 @@ void pd_dpm_dynamic_disable_vconn(struct pd_port *pd_port)
 int pd_dpm_notify_pe_startup(struct pd_port *pd_port)
 {
 	uint32_t reactions = DPM_REACTION_CAP_ALWAYS;
+
+	pd_port->bound_power_request = false;
 
 #if CONFIG_USB_PD_DFP_FLOW_DELAY_STARTUP
 	reactions |= DPM_REACTION_DFP_FLOW_DELAY;

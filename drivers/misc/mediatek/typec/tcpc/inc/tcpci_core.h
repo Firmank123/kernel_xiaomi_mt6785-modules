@@ -332,6 +332,7 @@ struct tcpc_device {
 	spinlock_t timer_tick_lock;
 	atomic_t pending_event;
 	atomic_t suspend_pending;
+	atomic_t pd_session;
 	uint64_t timer_tick;
 	wait_queue_head_t event_wait_que;
 	wait_queue_head_t timer_wait_que;
@@ -656,6 +657,16 @@ static inline bool pd_check_rev30(struct pd_port *pd_port)
 #else
 #define TCPM_DBG(format, args...)
 #endif
+
+static inline u32 tcpc_pd_session_id(const struct tcpc_device *tcpc)
+{
+	return atomic_read(&tcpc->pd_session);
+}
+
+static inline bool tcpc_pd_session_matches(const struct tcpc_device *tcpc, u32 session)
+{
+	return !session || session == tcpc_pd_session_id(tcpc);
+}
 
 void sched_set_fifo(struct task_struct *p);
 #endif /* #ifndef __LINUX_RT_TCPCI_CORE_H */
