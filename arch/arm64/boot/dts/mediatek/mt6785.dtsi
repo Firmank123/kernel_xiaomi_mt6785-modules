@@ -879,6 +879,7 @@
 		usb_charger_current = <500000>;
 		ac_charger_current = <2000000>;
 		ac_charger_input_current = <2000000>;
+		mediatek,pd-fallback-input-microamp = <1500000>;
 		charging_host_charger_current = <1500000>;
 
 		/* dynamic mivr */
@@ -899,13 +900,15 @@
 
 	pdc: pdc {
 		compatible = "mediatek,charger,pd";
+		mediatek,allow-fixed-pd;
 		min_charger_voltage = <4600000>;
 		pd_vbus_low_bound = <5000000>;
 		pd_vbus_upper_bound = <9000000>;
+		pd_stop_battery_soc = <80>;
 		vsys_watt = <5000000>;
-		ibus_err = <50>;
-		sc_input_current = <3000000>;
-		sc_charger_current = <3600000>;
+		ibus_err = <14>;
+		sc_input_current = <1500000>;
+		sc_charger_current = <2500000>;
 	};
 
 	extcon_usb: extcon_usb {
@@ -1096,6 +1099,15 @@
 				pins-bus {
 					pinmux = <PINMUX_GPIO28__FUNC_SCL5>,
 						 <PINMUX_GPIO29__FUNC_SDA5>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			i2c7_pins: i2c7-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO198__FUNC_SCL7>,
+						 <PINMUX_GPIO199__FUNC_SDA7>;
 					bias-pull-up;
 					input-enable;
 				};
@@ -1989,9 +2001,33 @@
 			clock-div = <1>;
 			clock-frequency = <100000>;
 			ch-offset-i2c = <0x100>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c7_pins>;
 			#address-cells = <1>;
 			#size-cells = <0>;
 			status = "okay";
+
+			charger@51 {
+				compatible = "lionsemi,ln8000";
+				reg = <0x51>;
+				lionsemi,float-voltage-microvolt = <4460000>;
+				lionsemi,input-current-limit-microamp = <3050000>;
+				lionsemi,input-overvoltage-microvolt = <13000000>;
+			};
+
+			charger@65 {
+				compatible = "ti,bq2597x-standalone";
+				reg = <0x65>;
+				ti,bq2597x,bat-ovp-threshold = <4525>;
+				ti,bq2597x,bat-ocp-threshold = <7000>;
+				ti,bq2597x,bus-ovp-threshold = <12000>;
+				ti,bq2597x,bus-ocp-threshold = <3750>;
+				ti,bq2597x,ac-ovp-threshold = <14>;
+				sc8551,ac-ovp-threshold = <13>;
+				ti,bq2597x,sense-resistor-mohm = <5>;
+				ti,bq2597x,bat-therm-disable;
+				ti,bq2597x,bus-therm-disable;
+			};
 		};
 
 		i2c2: i2c@11009000 {

@@ -10,6 +10,35 @@
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/pinctrl/mt6785-pinfunc.h>
 
+&{/} {
+	rosemary_pd_auth: mt_charger {
+		compatible = "xiaomi,rosemary-pd-auth";
+		mediatek,pd-adapter = <&pd_adapter>;
+		mediatek,tcpc = <&mt6360_typec>;
+	};
+};
+
+&mt6360_typec {
+	dpm-caps {
+		local-dr-data;
+	};
+};
+
+&i2c7 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	/* Keep the pump phandle local to the overlay for older base DTBs. */
+	bq2597x: charger@65 {
+		reg = <0x65>;
+	};
+};
+
+&charger {
+	mediatek,rosemary-bq25968 = <&bq2597x>;
+	mediatek,rosemary-pd-auth = <&rosemary_pd_auth>;
+};
+
 &chosen {
 	atag,videolfb-fb_base_l = <0x7bd20000>;
 	atag,videolfb-fb_base_h = <0x0>;
