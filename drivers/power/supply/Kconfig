@@ -107,6 +107,17 @@ config CHARGER_RT9759
 	  for Mediatek Pump Express 5.0.
 	  It depends on config MTK_CHARGER
 
+config MTK_XIAOMI_PD_AUTH
+	tristate "Xiaomi USB-PD adapter authentication interface"
+	depends on MTK_CHARGER && USB_POWER_DELIVERY && TCPC_MT6360 && OF
+	help
+	  Expose the legacy USB-PD adapter interface used by the Xiaomi
+	  batterysecret service to authenticate compatible adapters.
+	  After userspace verifies the adapter, fetch its updated USB-PD
+	  capabilities. The MediaTek charger continues to select the power
+	  contract. Select this on devices that run the batterysecret service
+	  and describe the authentication interface in devicetree.
+
 config CHARGER_BQ2597X
 	tristate "TI BQ2597x and Southchip SC8551 charge pumps"
 	depends on I2C && POWER_SUPPLY

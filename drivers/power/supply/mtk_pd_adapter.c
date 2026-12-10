@@ -167,6 +167,8 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 
 	switch (event) {
 	case TCP_NOTIFY_PD_STATE:
+		if (noti->pd_state.connected == PD_CONNECT_NEW_SRC_CAP)
+			break;
 		dev_info(info->dev, "%s pd state = %d\n",
 				    __func__, noti->pd_state.connected);
 		mutex_lock(&info->idx_lock);
