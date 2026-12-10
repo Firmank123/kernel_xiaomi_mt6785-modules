@@ -10061,11 +10061,17 @@ static int mtk_drm_mml_ctrl_caps(struct mtk_drm_mml_caps_info *mml_caps, struct 
 		return -EINVAL;
 	}
 
+	if (priv->data->mmsys_id == MMSYS_MT6785) {
+		mml_caps->mode_caps = MTK_MML_DISP_MDP_LAYER;
+		mml_caps->hw_caps = MML_HW_PQ_HDR10 | MML_HW_PQ_HDR10P |
+				    MML_HW_PQ_HLG;
+		return 0;
+	}
+
 	if (priv->data->mmsys_id == MMSYS_MT6768 ||
 		priv->data->mmsys_id == MMSYS_MT6765 ||
 		priv->data->mmsys_id == MMSYS_MT6761 ||
 		priv->data->mmsys_id == MMSYS_MT6781 ||
-		priv->data->mmsys_id == MMSYS_MT6785 ||
 		priv->data->mmsys_id == MMSYS_MT6853 ||
 		priv->data->mmsys_id == MMSYS_MT6885 ||
 		priv->data->mmsys_id == MMSYS_MT6833 ||
