@@ -107,6 +107,24 @@ config CHARGER_RT9759
 	  for Mediatek Pump Express 5.0.
 	  It depends on config MTK_CHARGER
 
+config CHARGER_BQ2597X
+	tristate "TI BQ2597x and Southchip SC8551 charge pumps"
+	depends on I2C && POWER_SUPPLY
+	select REGMAP_I2C
+	help
+	  Support the standalone BQ25970, BQ25968 and SC8551 switched-capacitor
+	  chargers. The driver starts the pump in standby and exposes its state
+	  and ADC measurements through the power supply class.
+
+config CHARGER_LN8000
+	tristate "Lion Semiconductor LN8000 charge pump"
+	depends on I2C && POWER_SUPPLY
+	select REGMAP_I2C
+	help
+	  Support the LN8000 switched-capacitor charger. The driver starts the
+	  pump in standby with reverse-current protection enabled and exposes
+	  its state and ADC measurements through the power supply class.
+
 config CURRENT_SELECTOR_MAX17332
         tristate "Charger Driver for Richtek MAX17332 Charger IC"
         default n
