@@ -3677,7 +3677,7 @@
 		compatible = "mediatek,fpsensor_fp_eint";
 		int-gpios = <&pio 5 0>;
 		interrupt-parent = <&pio>;
-		interrupts = <5 IRQ_TYPE_EDGE_FALLING>;
+		interrupts = <5 IRQ_TYPE_EDGE_RISING>;
 		status = "okay";
 	};
 

@@ -335,17 +335,6 @@ static ssize_t performance_store(struct device *dev,
 static irqreturn_t fpc_irq_handler(int irq, void *handle)
 {
 	struct fpc_data *fpc = handle;
-	struct device *dev = fpc->dev;
-	static int current_level = 0; // We assume low level from start
-	current_level = !current_level;
-
-	if (current_level) {
-		dev_dbg(dev, "Reconfigure irq to trigger in low level\n");
-		irq_set_irq_type(irq, IRQF_TRIGGER_LOW);
-	} else {
-		dev_dbg(dev, "Reconfigure irq to trigger in high level\n");
-		irq_set_irq_type(irq, IRQF_TRIGGER_HIGH);
-	}
 
 	/* Make sure 'wakeup_enabled' is updated before using it
 	** since this is interrupt context (other thread...) */
@@ -533,6 +522,7 @@ static int mtk6765_probe(struct spi_device *spidev)
 		rc = -ENOMEM;
 		goto exit;
 	}
+	mutex_init(&fpc->lock);
 
 	INIT_WORK(&fp_freq_work, freq_release);
 	INIT_WORK(&fp_display_work, unblank_work);
@@ -612,7 +602,7 @@ static int mtk6765_probe(struct spi_device *spidev)
 
 	fpc->wakeup_enabled = false;
 
-	irqf = IRQF_TRIGGER_HIGH | IRQF_ONESHOT;
+	irqf = IRQF_TRIGGER_RISING | IRQF_ONESHOT;
 	if (of_property_read_bool(dev->of_node, "fpc,enable-wakeup")) {
 		irqf |= IRQF_NO_SUSPEND;
 		device_init_wakeup(dev, 1);
