@@ -93,7 +93,7 @@ void mt_pwm_power_on_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 	/* Set pwm_main , pwm_hclk_main(for memory and random mode) */
 	if (0 == (*power_flag)) {
 		if (pwm_clk[PWM_CLK]) {
-			pr_info("[PWM][CCF]enable clk PWM_CLK:%p\n",
+			pr_debug("[PWM][CCF]enable clk PWM_CLK:%p\n",
 				pwm_clk[PWM_CLK]);
 			clk_en_ret = clk_prepare_enable(pwm_clk[PWM_CLK]);
 			if (clk_en_ret) {
@@ -104,7 +104,7 @@ void mt_pwm_power_on_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 		}
 
 		if (pwm_clk[PWM_HCLK]) {
-			pr_info("[PWM][CCF]enable clk PWM_HCLK: %p\n",
+			pr_debug("[PWM][CCF]enable clk PWM_HCLK: %p\n",
 				pwm_clk[PWM_HCLK]);
 			clk_en_ret = clk_prepare_enable(pwm_clk[PWM_HCLK]);
 			if (clk_en_ret) {
@@ -120,7 +120,7 @@ void mt_pwm_power_on_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 			/* 1st user come, enable all pwmX clocks */
 			for (i = PWM1; i < PWM_MAX; i++) {
 				if (pwm_clk[i]) {
-					pr_info("[PWM][CCF]all on/off enable clk_pwm%d :%p\n",
+					pr_debug("[PWM][CCF]all on/off enable clk_pwm%d :%p\n",
 						i, pwm_clk[i]);
 					clk_en_ret =
 						clk_prepare_enable(pwm_clk[i]);
@@ -136,7 +136,7 @@ void mt_pwm_power_on_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 	} else {
 		if (!test_bit(pwm_no, power_flag)) {
 			if (pwm_clk[pwm_no]) {
-				pr_info("[PWM][CCF]enable clk_pwm%d :%p\n",
+				pr_debug("[PWM][CCF]enable clk_pwm%d :%p\n",
 					pwm_no, pwm_clk[pwm_no]);
 				clk_en_ret =
 					clk_prepare_enable(pwm_clk[pwm_no]);
@@ -157,7 +157,7 @@ void mt_pwm_power_off_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 	if (pwm_clk_all_on_off) {
 		if (test_bit(pwm_no, power_flag)) {
 			if (pwm_clk[pwm_no]) {
-				pr_info("[PWM][CCF]all on/off disable power_flag clk_pwm%d :%p\n",
+				pr_debug("[PWM][CCF]all on/off disable power_flag clk_pwm%d :%p\n",
 					pwm_no, pwm_clk[pwm_no]);
 				clear_bit(pwm_no, power_flag);
 			}
@@ -166,7 +166,7 @@ void mt_pwm_power_off_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 			/* disable all pwmX clocks */
 			for (i = PWM1; i < PWM_MAX; i++) {
 				if (pwm_clk[i]) {
-					pr_info("[PWM][CCF]all on/off disable clk_pwm%d :%p\n",
+					pr_debug("[PWM][CCF]all on/off disable clk_pwm%d :%p\n",
 						i, pwm_clk[i]);
 					clk_disable_unprepare(pwm_clk[i]);
 				}
@@ -175,7 +175,7 @@ void mt_pwm_power_off_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 	} else {
 		if (test_bit(pwm_no, power_flag)) {
 			if (pwm_clk[pwm_no]) {
-				pr_info("[PWM][CCF]disable clk_pwm%d :%p\n",
+				pr_debug("[PWM][CCF]disable clk_pwm%d :%p\n",
 					pwm_no, pwm_clk[pwm_no]);
 				clk_disable_unprepare(pwm_clk[pwm_no]);
 				clear_bit(pwm_no, power_flag);
@@ -187,7 +187,7 @@ void mt_pwm_power_off_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 		/* Disable PWM-main, PWM-HCLK-main */
 		if (test_bit(PWM_HCLK, power_flag)) {
 			if (pwm_clk[PWM_HCLK]) {
-				pr_info("[PWM][CCF]disable clk_pwm_hclk :%p\n",
+				pr_debug("[PWM][CCF]disable clk_pwm_hclk :%p\n",
 					pwm_clk[PWM_HCLK]);
 				clk_disable_unprepare(pwm_clk[PWM_HCLK]);
 				clear_bit(PWM_HCLK, power_flag);
@@ -195,7 +195,7 @@ void mt_pwm_power_off_hal(u32 pwm_no, bool pmic_pad, unsigned long *power_flag)
 		}
 		if (test_bit(PWM_CLK, power_flag)) {
 			if (pwm_clk[PWM_CLK]) {
-				pr_info("[PWM][CCF]disable clk_pwm :%p\n",
+				pr_debug("[PWM][CCF]disable clk_pwm :%p\n",
 					pwm_clk[PWM_CLK]);
 				clk_disable_unprepare(pwm_clk[PWM_CLK]);
 				clear_bit(PWM_CLK, power_flag);
@@ -276,20 +276,20 @@ void mt_set_pwm_clk_hal(u32 pwm_no, u32 clksrc, u32 div)
 		if (clksrc == CLK_BLOCK_BY_1625_OR_32K) {/* old mode: 32k clk*/
 			SETREG32(reg_con, 1 << PWM_CON_CLKSEL_OLD_OFFSET);
 			SETREG32(reg_con, 1 << PWM_CON_CLKSEL_OFFSET);
-			pr_info("%s: PWM old clock set 32K!\n", __func__);
+			pr_debug("%s: PWM old clock set 32K!\n", __func__);
 		} else {
 			CLRREG32(reg_con, 1 << PWM_CON_CLKSEL_OLD_OFFSET);
 			SETREG32(reg_con, 1 << PWM_CON_CLKSEL_OFFSET);
-			pr_info("%s: PWM old clock set 26M/1625!\n", __func__);
+			pr_debug("%s: PWM old clock set 26M/1625!\n", __func__);
 		}
 	} else {
 		CLRREG32(reg_con, 1 << PWM_CON_CLKSEL_OLD_OFFSET);
 		if (clksrc == CLK_BLOCK) {
 			CLRREG32(reg_con, 1 << PWM_CON_CLKSEL_OFFSET);
-			pr_info("%s: PWM new clock set 26M!\n", __func__);
+			pr_debug("%s: PWM new clock set 26M!\n", __func__);
 		} else if (clksrc == CLK_BLOCK_BY_1625_OR_32K) {
 			SETREG32(reg_con, 1 << PWM_CON_CLKSEL_OFFSET);
-			pr_info("%s: PWM new clock set 26M/1625!\n", __func__);
+			pr_debug("%s: PWM new clock set 26M/1625!\n", __func__);
 		} else
 			pr_info("clksrc(%u) set err\n", clksrc);
 	}
@@ -830,9 +830,9 @@ int mt_get_pwm_clk_src(struct platform_device *pdev)
 		pwm_clk[i] = devm_clk_get(&pdev->dev, pwm_clk_name[i]);
 		if (IS_ERR(pwm_clk[i])) {
 			pwm_clk[i] = NULL;
-			pr_info("cannot get %s clock\n", pwm_clk_name[i]);
+			pr_debug("cannot get %s clock\n", pwm_clk_name[i]);
 		} else {
-			pr_info("[PWM] get %s clock, %p\n",
+			pr_debug("[PWM] get %s clock, %p\n",
 				pwm_clk_name[i], pwm_clk[i]);
 		}
 	}
