@@ -39,7 +39,8 @@ ifeq ($(BUILD_RULE),OOT)
         MTK_GPU_VERSION := $(LOCAL_MTK_GPU_VERSION)
         MTK_PLATFORM := $(MTK_PLATFORM_VERSION)
         CONFIG_MALI_REAL_HW := y
-        CONFIG_MALI_DEBUG := y
+        CONFIG_MALI_DEBUG := n
+        CONFIG_MALI_KUTF := n
         CONFIG_MALI_MIDGARD_DVFS := y
         CONFIG_MALI_DEVFREQ := y
         # *** MTK CONFIG ***
