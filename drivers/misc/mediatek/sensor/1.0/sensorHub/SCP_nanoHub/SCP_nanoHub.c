@@ -698,14 +698,15 @@ static void SCP_sensorHub_IPI_handler(int id,
 		pr_err("%s len=%d error\n", __func__, len);
 		return;
 	}
-	pr_err("sensorType:%d, action=%d event:%d len:%d\n",
-	rsp->rsp.sensorType, rsp->rsp.action, rsp->notify_rsp.event, len);
+	pr_debug("sensorType:%d, action=%d event:%d len:%u\n",
+		 rsp->rsp.sensorType, rsp->rsp.action, rsp->notify_rsp.event, len);
 
 	cmd = SCP_sensorHub_find_cmd(rsp->rsp.action);
 	if (cmd != NULL)
 		cmd->handler(rsp, len);
 	else
-		pr_err("cannot find cmd!\n");
+		pr_err("unknown action %u for sensor %u\n", rsp->rsp.action,
+		       rsp->rsp.sensorType);
 }
 
 static void SCP_sensorHub_init_sensor_state(void)
