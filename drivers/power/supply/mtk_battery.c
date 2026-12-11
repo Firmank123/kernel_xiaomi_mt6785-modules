@@ -29,6 +29,7 @@
 #include <net/sock.h>		/* netlink */
 #include <linux/suspend.h>
 #include "mtk_battery.h"
+#include "mtk_rosemary_direct_charge.h"
 #include "mtk_battery_table.h"
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 #include <mt-plat/aee.h>
@@ -790,7 +791,7 @@ int volttotemp(struct mtk_battery *gm, int dwVolt, int volt_cali)
 	return sbattmp;
 }
 
-int force_get_tbat_internal(struct mtk_battery *gm)
+static int battery_sample_tbat(struct mtk_battery *gm, bool require_fresh)
 {
 	int bat_temperature_volt = 2;
 	int bat_temperature_val = 0;
@@ -808,8 +809,10 @@ int force_get_tbat_internal(struct mtk_battery *gm)
 	ret = gauge_get_property(gm, GAUGE_PROP_BATTERY_TEMPERATURE_ADC,
 		&bat_temperature_volt);
 
-	if (ret == -EHOSTDOWN)
+	if (ret < 0 && (require_fresh || ret == -EHOSTDOWN))
 		return ret;
+	if (require_fresh && bat_temperature_volt <= 0)
+		return -ENODATA;
 
 	gm->baton = bat_temperature_volt;
 
@@ -821,8 +824,10 @@ int force_get_tbat_internal(struct mtk_battery *gm)
 		else
 			fg_meter_res_value = 0;
 
-		gauge_get_property_control(gm, GAUGE_PROP_BATTERY_CURRENT,
-			&fg_current_temp, 0);
+		ret = gauge_get_property_control(gm, GAUGE_PROP_BATTERY_CURRENT,
+						 &fg_current_temp, 0);
+		if (require_fresh && ret < 0)
+			return ret;
 
 		gm->ibat = fg_current_temp;
 
@@ -941,6 +946,22 @@ int force_get_tbat_internal(struct mtk_battery *gm)
 
 	return bat_temperature_val;
 }
+
+int force_get_tbat_internal(struct mtk_battery *gm)
+{
+	return battery_sample_tbat(gm, false);
+}
+
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+int mtk_battery_get_fresh_temp(void)
+{
+	struct mtk_battery *gm = get_mtk_battery();
+
+	if (!gm || !gm->is_probe_done || gm->fixed_bat_tmp != 0xffff)
+		return -ENODATA;
+	return battery_sample_tbat(gm, true);
+}
+#endif
 
 int force_get_tbat(struct mtk_battery *gm, bool update)
 {

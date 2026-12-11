@@ -52,6 +52,7 @@ do {								\
 
 struct mtk_charger;
 struct charger_data;
+struct rosemary_bq_direct;
 #define BATTERY_CV 4350000
 #define V_CHARGER_MAX 6500000 /* 6.5 V */
 #define V_CHARGER_MIN 4600000 /* 4.6 V */
@@ -524,6 +525,7 @@ struct pe50_params {
 
 struct mtk_charger {
 	struct platform_device *pdev;
+	struct rosemary_bq_direct *rosemary_bq;
 	struct charger_device *chg1_dev;
 	struct notifier_block chg1_nb;
 	struct charger_device *chg2_dev;
@@ -607,6 +609,7 @@ struct mtk_charger {
 	struct mutex charger_lock;
 
 	/* thread related */
+	struct task_struct *charger_task;
 	wait_queue_head_t  wait_que;
 	bool charger_thread_timeout;
 	unsigned int polling_interval;
