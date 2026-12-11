@@ -263,7 +263,7 @@ static void scp_init_work_done(struct work_struct *work)
 	int err = 0;
 	struct mag_libinfo_t mag_libinfo;
 
-    //TN modified by db 20240720 BEGIN
+#ifdef FULL_PRODUCT_DEVICE_INFO
 	{
 		struct sensorInfo_t mag_info;
 		int ret = sensor_set_cmd_to_hub(ID_MAGNETIC,
@@ -273,7 +273,7 @@ static void scp_init_work_done(struct work_struct *work)
 		else
 			FULL_PRODUCT_DEVICE_INFO(ID_MSENSOR, mag_info.name);
 	}
-	//TN modified by db 20230720 END
+#endif
 
 	if (atomic_read(&obj->scp_init_done) == 0) {
 		pr_err("scp is not ready to send cmd\n");

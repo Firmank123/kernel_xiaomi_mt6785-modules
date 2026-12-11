@@ -439,7 +439,7 @@ static void scp_init_work_done(struct work_struct *work)
 #ifndef MTK_OLD_FACTORY_CALIBRATION
 	int32_t cfg_data[12] = {0};
 #endif
-    //TN modified by db 20240720 BEGIN
+#ifdef FULL_PRODUCT_DEVICE_INFO
 	{
 		struct sensorInfo_t gyro_info;
 		int ret = sensor_set_cmd_to_hub(ID_GYROSCOPE,
@@ -449,7 +449,7 @@ static void scp_init_work_done(struct work_struct *work)
 		else
 			FULL_PRODUCT_DEVICE_INFO(ID_GYRO, gyro_info.name);
 	}
-	//TN modified by db 20230720 END
+#endif
 
 	if (atomic_read(&obj->scp_init_done) == 0) {
 		pr_err("scp is not ready to send cmd\n");
