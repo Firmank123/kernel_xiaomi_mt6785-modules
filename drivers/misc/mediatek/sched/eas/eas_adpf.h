@@ -47,7 +47,14 @@ struct _SESSION {
 
 typedef int (*adpfCallback)(struct _SESSION *);
 extern void set_task_basic_vip(int pid);
+#if IS_ENABLED(CONFIG_MTK_PERFORMANCE_MODULE)
 extern int adpf_register_callback(adpfCallback callback);
+#else
+static inline int adpf_register_callback(adpfCallback callback)
+{
+	return -ENODEV;
+}
+#endif
 extern int sched_adpf_callback(struct _SESSION *session);
 extern void set_group_active_ratio_cap(int gear_id, int val);
 extern void set_eas_adpf_enable(int val);
