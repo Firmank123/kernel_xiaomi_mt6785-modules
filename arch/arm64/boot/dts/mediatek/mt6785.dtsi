@@ -458,6 +458,12 @@
 		method = "smc";
 	};
 
+	eas_info: eas-info {
+		compatible = "mediatek,eas-info";
+		version = <600>;
+		legacy-api-support = <1>;
+	};
+
 	timer {
 		compatible = "arm,armv8-timer";
 		interrupt-parent = <&gic>;
