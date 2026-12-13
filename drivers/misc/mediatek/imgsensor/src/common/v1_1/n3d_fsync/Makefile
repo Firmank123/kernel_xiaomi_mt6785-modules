@@ -29,6 +29,13 @@ imgsensor_isp6s_lag-objs += $(LOCAL_N3D_PATH)/n3d_hw.o
 imgsensor_isp6s_lag-objs += $(LOCAL_N3D_PATH)/vsync_recorder.o
 endif
 
+ifneq (,$(filter $(CONFIG_MTK_IMGSENSOR_MT6785), m y))
+imgsensor_mt6785-objs += $(LOCAL_N3D_PATH)/n3d.o
+imgsensor_mt6785-objs += $(LOCAL_N3D_PATH)/n3d_clk.o
+imgsensor_mt6785-objs += $(LOCAL_N3D_PATH)/n3d_hw.o
+imgsensor_mt6785-objs += $(LOCAL_N3D_PATH)/vsync_recorder.o
+endif
+
 
 
 

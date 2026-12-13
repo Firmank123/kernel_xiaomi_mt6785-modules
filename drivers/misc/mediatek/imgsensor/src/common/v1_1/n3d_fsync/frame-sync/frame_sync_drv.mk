@@ -22,3 +22,11 @@ imgsensor_isp6s_lag-objs += \
 	$(LOCAL_FSYNC_PATH)/frame_monitor.o \
 
 endif
+
+ifneq (,$(filter $(CONFIG_MTK_IMGSENSOR_MT6785), m y))
+imgsensor_mt6785-objs += \
+	$(LOCAL_FSYNC_PATH)/frame_sync.o \
+	$(LOCAL_FSYNC_PATH)/frame_sync_algo.o \
+	$(LOCAL_FSYNC_PATH)/frame_monitor.o \
+
+endif

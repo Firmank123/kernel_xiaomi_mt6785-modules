@@ -4,6 +4,7 @@
  */
 
 #include "regulator.h"
+#include <linux/limits.h>
 
 
 static const int regulator_voltage[] = {
@@ -17,6 +18,7 @@ static const int regulator_voltage[] = {
 	REGULATOR_VOLTAGE_1800,
 	REGULATOR_VOLTAGE_1804,
 	REGULATOR_VOLTAGE_2500,
+	REGULATOR_VOLTAGE_2700,
 	REGULATOR_VOLTAGE_2800,
 	REGULATOR_VOLTAGE_2900,
 };
@@ -88,10 +90,15 @@ static enum IMGSENSOR_RETURN regulator_release(void *pinstance)
 			pregulator = preg->pregulator[idx][type];
 			enable_cnt = &preg->enable_cnt[idx][type];
 			if (pregulator != NULL) {
+				bool disabled = false;
+
 				for (; atomic_read(enable_cnt) > 0; ) {
 					regulator_disable(pregulator);
 					atomic_dec(enable_cnt);
+					disabled = true;
 				}
+				if (disabled)
+					regulator_set_voltage(pregulator, 0, INT_MAX);
 			}
 		}
 	}
@@ -157,6 +164,8 @@ static enum IMGSENSOR_RETURN regulator_set(
 				return IMGSENSOR_RETURN_ERROR;
 			}
 			atomic_dec(enable_cnt);
+			if (atomic_read(enable_cnt) == 0)
+				regulator_set_voltage(pregulator, 0, INT_MAX);
 		}
 	} else {
 		PK_DBG("regulator == NULL %d %d %d\n",

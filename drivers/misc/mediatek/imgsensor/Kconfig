@@ -102,6 +102,13 @@ config MTK_IMGSENSOR_MT6853
 	  To compile this driver as a module, choose M here: the
 	  module will be called imgsensor_mt6853.
 
+config MTK_IMGSENSOR_MT6785
+	tristate "MediaTek image sensor support for MT6785"
+	help
+	  This is a driver for the MediaTek MT6785 image sensors.
+	  To compile this driver as a module, choose M here: the
+	  module will be called imgsensor_mt6785.
+
 config MTK_SENSOR_PROJECT
     string "MTK camera sensor project folder name"
 	help
