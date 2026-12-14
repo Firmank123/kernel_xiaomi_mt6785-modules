@@ -18,6 +18,7 @@
 #endif
 
 #include "vow.h"
+#include "vow_scp.h"
 
 int mtk_scp_vow_barge_in_allocate_mem(struct snd_pcm_substream *substream,
 			     dma_addr_t *phys_addr,
@@ -65,6 +66,7 @@ int notify_vow_init_event(struct notifier_block *nb, unsigned long event, void *
 	return status;
 }
 
+#ifdef VOW_IPI_HEADER_LENGTH
 int notify_vow_ipi_send_event(struct notifier_block *nb, unsigned long event, void *v)
 {
 	int status = NOTIFY_STOP;//NOTIFY_DONE; //default don't care it.
@@ -89,28 +91,35 @@ int notify_vow_ipi_send_event(struct notifier_block *nb, unsigned long event, vo
 	}
 	return status;
 }
+#endif
 
 /* define a notifier_block */
 static struct notifier_block vow_scp_init_notifier = {
 	.notifier_call = notify_vow_init_event,
 };
 
+#ifdef VOW_IPI_HEADER_LENGTH
 static struct notifier_block vow_ipi_send_notifier = {
 	.notifier_call = notify_vow_ipi_send_event,
 };
+#endif
 
 
 static int __init mtk_scp_vow_init(void)
 {
 	register_afe_allocate_mem_notifier(&vow_scp_init_notifier);
+#ifdef VOW_IPI_HEADER_LENGTH
 	register_vow_ipi_send_notifier(&vow_ipi_send_notifier);
+#endif
 	return 0;
 }
 
 static void __exit mtk_scp_vow_exit(void)
 {
 	unregister_afe_allocate_mem_notifier(&vow_scp_init_notifier);
+#ifdef VOW_IPI_HEADER_LENGTH
 	unregister_vow_ipi_send_notifier(&vow_ipi_send_notifier);
+#endif
 }
 
 module_init(mtk_scp_vow_init);

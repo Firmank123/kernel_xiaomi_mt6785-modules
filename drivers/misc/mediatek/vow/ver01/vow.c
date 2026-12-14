@@ -114,7 +114,6 @@ static bool vow_IPICmd_Send(uint8_t data_type,
 			    char *payload);
 static void vow_IPICmd_Received(struct ipi_msg_t *ipi_msg);
 static bool vow_IPICmd_ReceiveAck(struct ipi_msg_t *ipi_msg);
-static void vow_Task_Unloaded_Handling(void);
 #endif  /* #if IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_SUPPORT) */
 static bool VowDrv_SetFlag(int type, unsigned int set);
 static int VowDrv_GetHWStatus(void);
@@ -213,11 +212,6 @@ static struct
  * DSP IPI HANDELER
  *****************************************************************************/
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_SUPPORT)
-static void vow_Task_Unloaded_Handling(void)
-{
-	VOWDRV_DEBUG("%s()\n", __func__);
-}
-
 static bool vow_IPICmd_ReceiveAck(struct ipi_msg_t *ipi_msg)
 {
 	bool result = false;
@@ -498,13 +492,11 @@ static void vow_service_Init(void)
 	unsigned int vow_ipi_buf[1];
 
 	VOWDRV_DEBUG("%s():%x\n", __func__, init_flag);
-	audio_load_task(TASK_SCENE_VOW);
 	if (init_flag != 1) {
 
 		/*register IPI handler*/
 		audio_task_register_callback(TASK_SCENE_VOW,
-					     vow_IPICmd_Received,
-					     vow_Task_Unloaded_Handling);
+					     vow_IPICmd_Received);
 		/*Initialization*/
 		VowDrv_Wait_Queue_flag = 0;
 		VoiceData_Wait_Queue_flag = 0;
@@ -611,14 +603,13 @@ int vow_service_GetParameter(unsigned long arg)
 		VOWDRV_DEBUG("vow get parameter fail\n");
 		return -EFAULT;
 	}
-	VOWDRV_DEBUG("vow get parameter: %lu %lu %lu %lu %lu %lu %lu\n",
+	VOWDRV_DEBUG("vow get parameter: %lu %lu %lu %lu %lu %lu\n",
 		     vowserv.vow_info_apuser[0],
 		     vowserv.vow_info_apuser[1],
 		     vowserv.vow_info_apuser[2],
 		     vowserv.vow_info_apuser[3],
 		     vowserv.vow_info_apuser[4],
-		     vowserv.vow_info_apuser[5],
-		     vowserv.vow_info_apuser[6]);
+		     vowserv.vow_info_apuser[5]);
 
 	return 0;
 }
@@ -794,7 +785,7 @@ static bool vow_service_ReleaseSpeakerModel(int id)
 	return ret;
 }
 
-static bool vow_service_SetSpeakerModel(unsigned long arg)
+static bool vow_service_SetSpeakerModel_common(const unsigned long *apuser)
 {
 	bool ret = false;
 	int I;
@@ -806,7 +797,14 @@ static bool vow_service_SetSpeakerModel(unsigned long arg)
 	if (I == -1)
 		return false;
 
-	vow_service_GetParameter(arg);
+	memcpy(vowserv.vow_info_apuser, apuser, sizeof(vowserv.vow_info_apuser));
+	VOWDRV_DEBUG("vow get parameter: %lu %lu %lu %lu %lu %lu\n",
+		     vowserv.vow_info_apuser[0],
+		     vowserv.vow_info_apuser[1],
+		     vowserv.vow_info_apuser[2],
+		     vowserv.vow_info_apuser[3],
+		     vowserv.vow_info_apuser[4],
+		     vowserv.vow_info_apuser[5]);
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_SUPPORT)
 	vowserv.vow_speaker_model[I].model_ptr =
 	   (void *)(scp_get_reserve_mem_virt(VOW_MEM_ID))
@@ -832,6 +830,17 @@ static bool vow_service_SetSpeakerModel(unsigned long arg)
 	VOWDRV_DEBUG("%s(), vow: SCP no support\n\r", __func__);
 #endif
 	return ret;
+}
+
+static bool vow_service_SetSpeakerModel(unsigned long arg)
+{
+	unsigned long apuser[MAX_VOW_INFO_LEN];
+
+	if (copy_from_user(apuser, (const void __user *)arg, sizeof(apuser))) {
+		VOWDRV_DEBUG("vow get parameter fail\n");
+		return false;
+	}
+	return vow_service_SetSpeakerModel_common(apuser);
 }
 
 static bool vow_service_SendModelStatus(int slot, bool enable)
@@ -917,20 +926,13 @@ static void vow_deregister_vendor_feature(int uuid)
 #endif
 }
 
-static bool vow_service_SetModelStatus(bool enable, unsigned long arg)
+static bool vow_service_SetModelStatus_common(bool enable,
+		const struct vow_model_start_t *model_start)
 {
 	bool ret = false;
 	int slot;
-	struct vow_model_start_t model_start;
 
-	if (copy_from_user((void *)&model_start,
-			   (const void __user *)(arg),
-			   sizeof(struct vow_model_start_t))) {
-		VOWDRV_DEBUG("vow get vow_model_start data fail\n");
-		return false;
-	}
-
-	slot = vow_service_SearchSpeakerModelWithId(model_start.handle);
+	slot = vow_service_SearchSpeakerModelWithId(model_start->handle);
 	if (slot < 0) {
 		VOWDRV_DEBUG("%s(), no match id\n", __func__);
 		return false;
@@ -944,16 +946,16 @@ static bool vow_service_SetModelStatus(bool enable, unsigned long arg)
 		}
 		vowserv.vow_speaker_model[slot].enabled = 1;
 		vowserv.vow_speaker_model[slot].confidence_lv =
-			model_start.confidence_level;
+			model_start->confidence_level;
 		VOWDRV_DEBUG("VOW_MODEL_START, id:%d\n",
-			     (int)model_start.handle);
+			     (int)model_start->handle);
 		/* send model status to scp */
 		ret = vow_service_SendModelStatus(slot, enable);
 		if (ret == false)
 			VOWDRV_DEBUG("vow_service_SendModelStatus, err\n");
 	} else {  /* VOW_MODEL_STATUS_STOP */
 		vowserv.vow_speaker_model[slot].confidence_lv =
-			model_start.confidence_level;
+			model_start->confidence_level;
 		/* send model status to scp */
 		ret = vow_service_SendModelStatus(slot, enable);
 		if (ret == false)
@@ -966,21 +968,27 @@ static bool vow_service_SetModelStatus(bool enable, unsigned long arg)
 		}
 		vowserv.vow_speaker_model[slot].enabled = 0;
 		VOWDRV_DEBUG("VOW_MODEL_STOP, id:%d\n",
-			     (int)model_start.handle);
+			     (int)model_start->handle);
 	}
 	return ret;
 }
 
-static bool vow_service_SetApAddr(unsigned long arg)
+static bool vow_service_SetModelStatus(bool enable, unsigned long arg)
 {
-	unsigned long vow_info[MAX_VOW_INFO_LEN];
+	struct vow_model_start_t model_start;
 
-	if (copy_from_user((void *)(&vow_info[0]), (const void __user *)(arg),
-			   sizeof(vowserv.vow_info_apuser))) {
-		VOWDRV_DEBUG("vow check parameter fail\n");
+	if (copy_from_user((void *)&model_start,
+			   (const void __user *)(arg),
+			   sizeof(struct vow_model_start_t))) {
+		VOWDRV_DEBUG("vow get vow_model_start data fail\n");
 		return false;
 	}
 
+	return vow_service_SetModelStatus_common(enable, &model_start);
+}
+
+static bool vow_service_SetApAddr_common(const unsigned long *vow_info)
+{
 	/* add return condition */
 	if ((vow_info[2] == 0) || (vow_info[3] != VOW_VBUF_LENGTH) ||
 	    (vow_info[4] == 0)) {
@@ -998,9 +1006,22 @@ static bool vow_service_SetApAddr(unsigned long arg)
 	return true;
 }
 
-static bool vow_service_SetVBufAddr(unsigned long arg)
+static bool vow_service_SetApAddr(unsigned long arg)
 {
-	if (!(vow_service_SetApAddr(arg)))
+	unsigned long vow_info[MAX_VOW_INFO_LEN];
+
+	if (copy_from_user((void *)(&vow_info[0]), (const void __user *)(arg),
+			   sizeof(vow_info))) {
+		VOWDRV_DEBUG("vow check parameter fail\n");
+		return false;
+	}
+
+	return vow_service_SetApAddr_common(vow_info);
+}
+
+static bool vow_service_SetVBufAddr_common(const unsigned long *vow_info)
+{
+	if (!(vow_service_SetApAddr_common(vow_info)))
 		return false;
 
 	VOWDRV_DEBUG("vow SetVBufAddr:addr_%x, size_%x\n",
@@ -1029,6 +1050,19 @@ static bool vow_service_SetVBufAddr(unsigned long arg)
 	} else {
 		return false;
 	}
+}
+
+static bool vow_service_SetVBufAddr(unsigned long arg)
+{
+	unsigned long vow_info[MAX_VOW_INFO_LEN];
+
+	if (copy_from_user((void *)(&vow_info[0]), (const void __user *)(arg),
+			   sizeof(vow_info))) {
+		VOWDRV_DEBUG("vow check parameter fail\n");
+		return false;
+	}
+
+	return vow_service_SetVBufAddr_common(vow_info);
 }
 
 static bool vow_service_Enable(void)
@@ -1497,7 +1531,7 @@ static void vow_service_CloseDumpFile(void)
 
 static void vow_service_OpenDumpFile_internal(void)
 {
-	struct timespec curr_tm;
+	struct timespec64 curr_tm;
 	char string_time[16];
 #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
 	char string_input_pcm[16] = "input_pcm.pcm";
@@ -1511,14 +1545,14 @@ static void vow_service_OpenDumpFile_internal(void)
 	char path_recog[64];
 
 	VOWDRV_DEBUG("+%s()\n", __func__);
-	memset(&curr_tm, 0, sizeof(struct timespec));
-	getnstimeofday(&curr_tm);
+	memset(&curr_tm, 0, sizeof(struct timespec64));
+	ktime_get_real_ts64(&curr_tm);
 
 	memset(string_time, '\0', 16);
-	sprintf(string_time, "%.2lu_%.2lu_%.2lu_%.3lu",
-		(8 + (curr_tm.tv_sec / 3600)) % (24),
-		(curr_tm.tv_sec / 60) % (60),
-		(curr_tm.tv_sec % 60),
+	sprintf(string_time, "%.2llu_%.2llu_%.2llu_%.3lu",
+		(8 + ((unsigned long long)curr_tm.tv_sec / 3600)) % (24),
+		((unsigned long long)curr_tm.tv_sec / 60) % (60),
+		((unsigned long long)curr_tm.tv_sec % 60),
 		(curr_tm.tv_nsec % 1000));
 #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
 	sprintf(path_input_pcm, "%s/%s_%s",
@@ -1640,7 +1674,6 @@ static int vow_pcm_dump_kthread(void *data)
 	uint8_t current_idx = 0;
 	struct pcm_dump_t *pcm_dump = NULL;
 	struct dump_package_t *dump_package = NULL;
-	mm_segment_t old_fs;
 
 	struct sched_param param = {.sched_priority = 85 };
 
@@ -1702,14 +1735,11 @@ static int vow_pcm_dump_kthread(void *data)
 			while (size > 0) {
 				if (file_bargein_pcm_input_open &&
 				    !IS_ERR(file_bargein_pcm_input)) {
-					old_fs = get_fs();
-					set_fs(KERNEL_DS);
-					ret = vfs_write(file_bargein_pcm_input,
-					    (char __user *)out_buf,
+					ret = kernel_write(file_bargein_pcm_input,
+					    (const char *)out_buf,
 					    writedata,
 					    &file_bargein_pcm_input->f_pos);
-					set_fs(old_fs);
-					if (!ret) {
+					if (ret <= 0) {
 						VOWDRV_DEBUG(
 						"[Bargein]vfs write failed\n");
 					}
@@ -1727,14 +1757,11 @@ static int vow_pcm_dump_kthread(void *data)
 			while (size > 0) {
 				if (file_bargein_pcm_input_open &&
 				    !IS_ERR(file_bargein_pcm_input)) {
-					old_fs = get_fs();
-					set_fs(KERNEL_DS);
-					ret = vfs_write(file_bargein_pcm_input,
-					    (char __user *)pcm_dump->decode_pcm,
+					ret = kernel_write(file_bargein_pcm_input,
+					    (const char *)pcm_dump->decode_pcm,
 					    writedata,
 					    &file_bargein_pcm_input->f_pos);
-					set_fs(old_fs);
-					if (!ret) {
+					if (ret <= 0) {
 						VOWDRV_DEBUG(
 						"[Bargein]vfs write failed\n");
 					}
@@ -1753,14 +1780,11 @@ static int vow_pcm_dump_kthread(void *data)
 			while (size > 0) {
 				if (file_bargein_echo_ref_open &&
 				    !IS_ERR(file_bargein_echo_ref)) {
-					old_fs = get_fs();
-					set_fs(KERNEL_DS);
-					ret = vfs_write(file_bargein_echo_ref,
-					    (char __user *)pcm_dump->decode_pcm,
+					ret = kernel_write(file_bargein_echo_ref,
+					    (const char *)pcm_dump->decode_pcm,
 					    writedata,
 					    &file_bargein_echo_ref->f_pos);
-					set_fs(old_fs);
-					if (!ret) {
+					if (ret <= 0) {
 						VOWDRV_DEBUG(
 						"[Bargein]vfs write failed\n");
 					}
@@ -1774,23 +1798,20 @@ static int vow_pcm_dump_kthread(void *data)
 			    !IS_ERR(file_bargein_delay_info)) {
 				uint32_t *ptr32;
 
-				old_fs = get_fs();
-				set_fs(KERNEL_DS);
 				ptr32 = &vowserv.dump_frm_cnt;
-				ret = vfs_write(file_bargein_delay_info,
-					    (char __user *)ptr32,
+				ret = kernel_write(file_bargein_delay_info,
+					    (const char *)ptr32,
 					    sizeof(uint32_t),
 					    &file_bargein_delay_info->f_pos);
-				if (!ret)
+				if (ret <= 0)
 					VOWDRV_DEBUG("vfs write failed\n");
 				ptr32 = &vowserv.voice_sample_delay;
-				ret = vfs_write(file_bargein_delay_info,
-					    (char __user *)ptr32,
+				ret = kernel_write(file_bargein_delay_info,
+					    (const char *)ptr32,
 					    sizeof(uint32_t),
 					    &file_bargein_delay_info->f_pos);
-				if (!ret)
+				if (ret <= 0)
 					VOWDRV_DEBUG("vfs write failed\n");
-				set_fs(old_fs);
 				bargein_dump_info_flag = false;
 			}
 		}
@@ -1815,14 +1836,11 @@ static int vow_pcm_dump_kthread(void *data)
 			while (size > 0) {
 				if (file_recog_data_open &&
 				    !IS_ERR(file_recog_data)) {
-					old_fs = get_fs();
-					set_fs(KERNEL_DS);
-					ret = vfs_write(file_recog_data,
-					    (char __user *)out_buf,
+					ret = kernel_write(file_recog_data,
+					    (const char *)out_buf,
 					    writedata,
 					    &file_recog_data->f_pos);
-					set_fs(old_fs);
-					if (!ret) {
+					if (ret <= 0) {
 						VOWDRV_DEBUG(
 						"[Recog]vfs write failed\n");
 					}
@@ -1840,14 +1858,11 @@ static int vow_pcm_dump_kthread(void *data)
 			while (size > 0) {
 				if (file_recog_data_open &&
 				    !IS_ERR(file_recog_data)) {
-					old_fs = get_fs();
-					set_fs(KERNEL_DS);
-					ret = vfs_write(file_recog_data,
-					    (char __user *)pcm_dump->decode_pcm,
+					ret = kernel_write(file_recog_data,
+					    (const char *)pcm_dump->decode_pcm,
 					    writedata,
 					    &file_recog_data->f_pos);
-					set_fs(old_fs);
-					if (!ret) {
+					if (ret <= 0) {
 						VOWDRV_DEBUG(
 						"[Recog]vfs write failed\n");
 					}
@@ -2699,9 +2714,10 @@ static long VowDrv_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 		vow_service_SetModelStatus(VOW_MODEL_STATUS_STOP, arg);
 		break;
 	case VOW_GET_GOOGLE_ENGINE_VER: {
-		copy_to_user((void __user *)arg,
+		if (copy_to_user((void __user *)arg,
 				 &vowserv.google_engine_version,
-				 sizeof(vowserv.google_engine_version));
+				 sizeof(vowserv.google_engine_version)))
+			ret = -EFAULT;
 	}
 		break;
 	case VOW_GET_GOOGLE_ARCH:
@@ -2709,31 +2725,41 @@ static long VowDrv_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 		struct vow_engine_version_t engine_ver_temp;
 		unsigned int length = VOW_ENGINE_INFO_LENGTH_BYTE;
 
-		copy_from_user((void *)&engine_ver_temp,
+		if (copy_from_user((void *)&engine_ver_temp,
 				 (const void __user *)arg,
-				 sizeof(struct vow_engine_version_t));
+				 sizeof(struct vow_engine_version_t))) {
+			ret = -EFAULT;
+			break;
+		}
 		if ((unsigned int)cmd == VOW_GET_ALEXA_ENGINE_VER) {
 			pr_debug("VOW_GET_ALEXA_ENGINE_VER = %s, %lu, %lu, %d",
 				 vowserv.alexa_engine_version,
 				 engine_ver_temp.data_addr,
 				 engine_ver_temp.return_size_addr,
 				 length);
-			copy_to_user((void __user *)engine_ver_temp.data_addr,
+			if (copy_to_user((void __user *)engine_ver_temp.data_addr,
 				 vowserv.alexa_engine_version,
-				 length);
+				 length)) {
+				ret = -EFAULT;
+				break;
+			}
 		} else if ((unsigned int)cmd == VOW_GET_GOOGLE_ARCH) {
 			pr_debug("VOW_GET_GOOGLE_ARCH = %s, %lu, %lu, %d",
 					 vowserv.google_engine_arch,
 					 engine_ver_temp.data_addr,
 					 engine_ver_temp.return_size_addr,
 					 length);
-			copy_to_user((void __user *)engine_ver_temp.data_addr,
+			if (copy_to_user((void __user *)engine_ver_temp.data_addr,
 					 vowserv.google_engine_arch,
-					 length);
+					 length)) {
+				ret = -EFAULT;
+				break;
+			}
 		}
-		copy_to_user((void __user *)engine_ver_temp.return_size_addr,
+		if (copy_to_user((void __user *)engine_ver_temp.return_size_addr,
 				 &length,
-				 sizeof(unsigned int));
+				 sizeof(unsigned int)))
+			ret = -EFAULT;
 	}
 		break;
 	default:
@@ -2771,68 +2797,76 @@ static long VowDrv_compat_ioctl(struct file *fp,
 		break;
 	case VOW_MODEL_START:
 	case VOW_MODEL_STOP: {
-		struct vow_model_start_kernel_t __user *data32;
-		struct vow_model_start_t __user *data;
-		int err;
-		compat_size_t l;
+		struct vow_model_start_kernel_t data32;
+		struct vow_model_start_t data;
 
-		data32 = compat_ptr(arg);
-		data = compat_alloc_user_space(sizeof(*data));
+		if (copy_from_user(&data32, compat_ptr(arg), sizeof(data32)))
+			return -EFAULT;
 
-		err  = get_user(l, &data32->handle);
-		err |= put_user(l, &data->handle);
-		err |= get_user(l, &data32->confidence_level);
-		err |= put_user(l, &data->confidence_level);
-
-		ret = fp->f_op->unlocked_ioctl(fp, cmd, (unsigned long)data);
+		data.handle = data32.handle;
+		data.confidence_level = data32.confidence_level;
+		vow_service_SetModelStatus_common(
+			cmd == VOW_MODEL_START ?
+			VOW_MODEL_STATUS_START : VOW_MODEL_STATUS_STOP,
+			&data);
 	}
 		break;
 	case VOW_READ_VOICE_DATA:
 	case VOW_SET_SPEAKER_MODEL:
 	case VOW_SET_APREG_INFO: {
-		struct vow_model_info_kernel_t __user *data32;
-		struct vow_model_info_t __user *data;
-		int err;
-		compat_size_t l;
-		compat_uptr_t p;
+		struct vow_model_info_kernel_t data32;
+		unsigned long apuser[MAX_VOW_INFO_LEN];
 
-		data32 = compat_ptr(arg);
-		data = compat_alloc_user_space(sizeof(*data));
+		if (copy_from_user(&data32, compat_ptr(arg), sizeof(data32)))
+			return -EFAULT;
 
-		err  = get_user(l, &data32->id);
-		err |= put_user(l, &data->id);
-		err |= get_user(l, &data32->keyword);
-		err |= put_user(l, &data->keyword);
-		err |= get_user(l, &data32->addr);
-		err |= put_user(l, &data->addr);
-		err |= get_user(l, &data32->size);
-		err |= put_user(l, &data->size);
-		err |= get_user(l, &data32->return_size_addr);
-		err |= put_user(l, &data->return_size_addr);
-		err |= get_user(l, &data32->uuid);
-		err |= put_user(l, &data->uuid);
-		err |= get_user(p, (compat_uptr_t *)&data32->data);
-		err |= put_user(p, (compat_uptr_t *)&data->data);
+		apuser[0] = data32.id;
+		apuser[1] = data32.keyword;
+		apuser[2] = data32.addr;
+		apuser[3] = data32.size;
+		apuser[4] = data32.return_size_addr;
+		apuser[5] = data32.uuid;
 
-		ret = fp->f_op->unlocked_ioctl(fp, cmd, (unsigned long)data);
+		if (cmd == VOW_READ_VOICE_DATA) {
+			if (!vow_service_SetApAddr_common(apuser))
+				ret = -EFAULT;
+			if (vowserv.recording_flag && vowserv.firstRead) {
+				vowserv.firstRead = false;
+				VowDrv_SetFlag(VOW_FLAG_DEBUG, true);
+			}
+			vow_service_ReadVoiceData();
+		} else if (cmd == VOW_SET_SPEAKER_MODEL) {
+			if (!vow_service_SetSpeakerModel_common(apuser))
+				ret = -EFAULT;
+		} else {
+			if (!vow_service_SetVBufAddr_common(apuser))
+				ret = -EFAULT;
+		}
 	}
 		break;
 	case VOW_GET_GOOGLE_ARCH:
 	case VOW_GET_ALEXA_ENGINE_VER: {
-		struct vow_engine_version_kernel_t __user *data32;
-		struct vow_engine_version_t __user *data;
-		int err;
-		compat_size_t l;
+		struct vow_engine_version_kernel_t data32;
+		unsigned int length = VOW_ENGINE_INFO_LENGTH_BYTE;
+		unsigned long data_addr, return_size_addr;
 
-		data32 = compat_ptr(arg);
-		data = compat_alloc_user_space(sizeof(*data));
+		if (copy_from_user(&data32, compat_ptr(arg), sizeof(data32)))
+			return -EFAULT;
 
-		err  = get_user(l, &data32->return_size_addr);
-		err |= put_user(l, &data->return_size_addr);
-		err |= get_user(l, &data32->data_addr);
-		err |= put_user(l, &data->data_addr);
-
-		ret = fp->f_op->unlocked_ioctl(fp, cmd, (unsigned long)data);
+		data_addr = data32.data_addr;
+		return_size_addr = data32.return_size_addr;
+		if (cmd == VOW_GET_ALEXA_ENGINE_VER) {
+			if (copy_to_user((void __user *)data_addr,
+					 vowserv.alexa_engine_version, length))
+				return -EFAULT;
+		} else {
+			if (copy_to_user((void __user *)data_addr,
+					 vowserv.google_engine_arch, length))
+				return -EFAULT;
+		}
+		if (copy_to_user((void __user *)return_size_addr, &length,
+				 sizeof(unsigned int)))
+			return -EFAULT;
 	}
 		break;
 	default:

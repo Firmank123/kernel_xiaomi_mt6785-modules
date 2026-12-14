@@ -36,6 +36,13 @@ config MTK_ADSP_V2
 	  Set Y to enable this feature.
 	  If unsure, say N.
 
+config MTK_ADSP_MT6785
+	tristate "MTK Audio DSP MT6785 Legacy Support"
+	depends on MTK_AUDIODSP_SUPPORT
+	help
+	  Enable MT6785 direct-register ADSP core, shared memory IPC, and
+	  clock/bus protection control without TF-A SiP mailbox dependencies.
+
 config MTK_AUDIODSP_DEBUG_SUPPORT
 	bool "MTK Audio DSP Debug support"
 	help

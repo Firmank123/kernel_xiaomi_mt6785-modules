@@ -13,7 +13,6 @@
 
 #ifdef CONFIG_MTK_AUDIODSP_SUPPORT
 #include "adsp_helper.h"
-#include "adsp_platform.h"
 #endif
 
 /* don't use this directly if not necessary */

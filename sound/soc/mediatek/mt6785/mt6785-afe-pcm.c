@@ -31,7 +31,7 @@
 #include "mt6785-interconnection.h"
 
 #if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
-#include "../audio_dsp/v2/mtk-dsp-common.h"
+#include "../audio_dsp/mtk-dsp-common.h"
 #endif
 #if defined(CONFIG_SND_SOC_MTK_SCP_SMARTPA)
 #include "../scp_spk/mtk-scp-spk-common.h"
@@ -149,7 +149,7 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 			ret = 0;
 		else
 			/* only when adsp enable using hw semaphore to set memif */
-			ret = mtk_dsp_memif_set_enable(afe, id);
+			ret = mtk_memif_set_enable(afe, id);
 #else
 		ret = mtk_memif_set_enable(afe, id);
 #endif
@@ -191,7 +191,7 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 		/* barge-in set stop_threshold == ~(0U), interrupt is set by scp */
 		if (runtime->stop_threshold != ~(0U))
 #if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
-			mtk_dsp_irq_set_enable(afe, irq_data);
+			mtk_irq_set_enable(afe, irq_data, id);
 #else
 			mtk_regmap_update_bits(afe->regmap,
 					       irq_data->irq_en_reg,
@@ -219,7 +219,7 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 		else
 /* only when adsp enable using hw semaphore to set memif */
 #if defined(CONFIG_MTK_AUDIODSP_SUPPORT)
-			ret = mtk_dsp_memif_set_disable(afe, id);
+			ret = mtk_memif_set_disable(afe, id);
 #else
 			ret = mtk_memif_set_disable(afe, id);
 #endif
@@ -235,7 +235,7 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 #if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP) ||\
 	defined(CONFIG_MTK_VOW_SUPPORT)  /* TODO: check memif->vow_barge_in_enable */
 		if (runtime->stop_threshold != ~(0U))
-			mtk_dsp_irq_set_disable(afe, irq_data);
+			mtk_irq_set_disable(afe, irq_data, id);
 #else
 		if (runtime->stop_threshold != ~(0U))
 			mtk_regmap_update_bits(afe->regmap,
@@ -317,9 +317,8 @@ int mt6785_fe_prepare(struct snd_pcm_substream *substream,
 
 	/* set irq counter */
 	mtk_regmap_update_bits(afe->regmap, irq_data->irq_cnt_reg,
-			       irq_data->irq_cnt_maskbit
-			       << irq_data->irq_cnt_shift,
-			       counter << irq_data->irq_cnt_shift);
+			       irq_data->irq_cnt_maskbit,
+			       counter, irq_data->irq_cnt_shift);
 
 	/* set irq fs */
 	fs = afe->irq_fs(substream, runtime->rate);
@@ -328,9 +327,8 @@ int mt6785_fe_prepare(struct snd_pcm_substream *substream,
 		return -EINVAL;
 
 	mtk_regmap_update_bits(afe->regmap, irq_data->irq_fs_reg,
-			       irq_data->irq_fs_maskbit
-			       << irq_data->irq_fs_shift,
-			       fs << irq_data->irq_fs_shift);
+			       irq_data->irq_fs_maskbit,
+			       fs, irq_data->irq_fs_shift);
 exit:
 	return ret;
 }

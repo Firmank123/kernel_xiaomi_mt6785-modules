@@ -23,6 +23,7 @@
 #include <linux/psci.h>
 #include <linux/spinlock.h>
 #include <linux/suspend.h>
+#include <spm/mtk_spm_sleep.h>
 
 #define MTK_SIP_KERNEL_SPM_SUSPEND_ARGS		0xc2000220
 #define MTK_SIP_KERNEL_SPM_FIRMWARE_STATUS	0xc2000221
@@ -32,8 +33,13 @@
 
 #define SPM_ARGS_SPMFW_IDX_KICK			0
 #define SPM_ARGS_PCM_WDT			8
+#define SPM_ARGS_SUSPEND_CALLBACK		9
 #define SPM_PWR_CTRL_SUSPEND			17
 #define PW_WAKE_SRC				12
+
+#define SUSPEND_CALLBACK			0
+#define RESUME_CALLBACK				1
+#define SUSPEND_CALLBACK_USER_ADSP		0
 
 #define SPMFW_IDX_DEFAULT			0
 #define DRAM_STEPS_FREQ_DEFAULT			4266
@@ -75,7 +81,7 @@
 #define ISRS_SW_INT1				BIT(3)
 
 static DEFINE_SPINLOCK(spm_lock);
-static void __iomem *spm_base;
+static void __iomem *mt6785_spm_base;
 static unsigned int spm_irq_0;
 
 static long mt6785_spm_smc(u32 fn, unsigned long a1, unsigned long a2,
@@ -99,7 +105,7 @@ static irqreturn_t mt6785_spm_irq0_handler(int irq, void *dev_id)
 	u32 isr;
 
 	spin_lock_irqsave(&spm_lock, flags);
-	isr = readl(spm_base + SPM_IRQ_STA);
+	isr = readl(mt6785_spm_base + SPM_IRQ_STA);
 	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_IRQ0_HANDLER, isr, 0, 0, 0);
 	spin_unlock_irqrestore(&spm_lock, flags);
 
@@ -112,7 +118,29 @@ static irqreturn_t mt6785_spm_irq0_handler(int irq, void *dev_id)
 static int mt6785_spm_suspend_valid(suspend_state_t state)
 {
 	return state == PM_SUSPEND_MEM;
+	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS,
+		       SPM_ARGS_SUSPEND_CALLBACK,
+		       SUSPEND_CALLBACK_USER_ADSP,
+		       RESUME_CALLBACK, 0);
 }
+
+void spm_adsp_mem_protect(void)
+{
+	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS,
+		       SPM_ARGS_SUSPEND_CALLBACK,
+		       SUSPEND_CALLBACK_USER_ADSP,
+		       SUSPEND_CALLBACK, 0);
+}
+EXPORT_SYMBOL(spm_adsp_mem_protect);
+
+void spm_adsp_mem_unprotect(void)
+{
+	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS,
+		       SPM_ARGS_SUSPEND_CALLBACK,
+		       SUSPEND_CALLBACK_USER_ADSP,
+		       RESUME_CALLBACK, 0);
+}
+EXPORT_SYMBOL(spm_adsp_mem_unprotect);
 
 static int mt6785_spm_suspend_enter(suspend_state_t state)
 {
@@ -122,7 +150,7 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 	if (state != PM_SUSPEND_MEM)
 		return -EINVAL;
 
-	if (!psci_ops.cpu_suspend || !spm_base)
+	if (!psci_ops.cpu_suspend || !mt6785_spm_base)
 		return -EOPNOTSUPP;
 
 	if (mt6785_spm_fw_status() < 1) {
@@ -142,11 +170,11 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 
 	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS, SPM_ARGS_PCM_WDT, 0, 0, 0);
 
-	r12 = readl(spm_base + SPM_SW_RSV_0);
-	raw_sta = readl(spm_base + SPM_WAKEUP_STA);
-	wake_misc = readl(spm_base + SPM_SW_RSV_5);
-	timer_out = readl(spm_base + SPM_SW_RSV_6);
-	r13 = readl(spm_base + PCM_REG13_DATA);
+	r12 = readl(mt6785_spm_base + SPM_SW_RSV_0);
+	raw_sta = readl(mt6785_spm_base + SPM_WAKEUP_STA);
+	wake_misc = readl(mt6785_spm_base + SPM_SW_RSV_5);
+	timer_out = readl(mt6785_spm_base + SPM_SW_RSV_6);
+	r13 = readl(mt6785_spm_base + PCM_REG13_DATA);
 
 	pr_info("resume: ret=%d r12=0x%x raw=0x%x misc=0x%x ticks=%u r13=0x%x\n",
 		ret, r12, raw_sta, wake_misc, timer_out, r13);
@@ -174,11 +202,11 @@ static int __init mt6785_spm_suspend_init(void)
 		return -ENODEV;
 	}
 
-	spm_base = of_iomap(np, 0);
+	mt6785_spm_base = of_iomap(np, 0);
 	spm_irq_0 = irq_of_parse_and_map(np, 0);
 	of_node_put(np);
 
-	if (!spm_base) {
+	if (!mt6785_spm_base) {
 		pr_err("failed to iomap mediatek,sleep registers\n");
 		return -ENOMEM;
 	}

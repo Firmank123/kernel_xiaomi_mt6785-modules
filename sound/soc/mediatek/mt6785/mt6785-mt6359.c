@@ -728,7 +728,7 @@ static int mt6785_mt6359_vow_startup(struct snd_pcm_substream *substream)
 		snd_soc_rtdcom_lookup(rtd, AFE_PCM_NAME);
 	struct mtk_base_afe *afe = snd_soc_component_get_drvdata(component);
 	struct snd_soc_component *comp = NULL;
-	struct snd_soc_rtdcom_list *rtdcom = NULL;
+	int i;
 
 	dev_info(afe->dev, "%s(), start\n", __func__);
 	snd_soc_set_runtime_hwparams(substream, &mt6785_mt6359_vow_hardware);
@@ -736,10 +736,8 @@ static int mt6785_mt6359_vow_startup(struct snd_pcm_substream *substream)
 	mt6785_afe_gpio_request(afe, true, MT6785_DAI_VOW, 0);
 
 	/* ASoC will call pm_runtime_get, but vow don't need */
-	for_each_rtdcom(rtd, rtdcom) {
-		comp = rtdcom->component;
+	for_each_rtd_components(rtd, i, comp)
 		pm_runtime_put_autosuspend(comp->dev);
-	}
 
 	return 0;
 }
@@ -751,16 +749,14 @@ static void mt6785_mt6359_vow_shutdown(struct snd_pcm_substream *substream)
 		snd_soc_rtdcom_lookup(rtd, AFE_PCM_NAME);
 	struct mtk_base_afe *afe = snd_soc_component_get_drvdata(component);
 	struct snd_soc_component *comp = NULL;
-	struct snd_soc_rtdcom_list *rtdcom = NULL;
+	int i;
 
 	dev_info(afe->dev, "%s(), end\n", __func__);
 	mt6785_afe_gpio_request(afe, false, MT6785_DAI_VOW, 0);
 
 	/* restore to fool ASoC */
-	for_each_rtdcom(rtd, rtdcom) {
-		comp = rtdcom->component;
+	for_each_rtd_components(rtd, i, comp)
 		pm_runtime_get_sync(comp->dev);
-	}
 }
 
 static const struct snd_soc_ops mt6785_mt6359_vow_ops = {
@@ -1217,6 +1213,7 @@ SND_SOC_DAILINK_DEFS(mt6785_link_60,
 	DAILINK_COMP_ARRAY(COMP_CPU("audio_task_capture_ul1_dai")),
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
+/*
 SND_SOC_DAILINK_DEFS(mt6785_link_61,
 	DAILINK_COMP_ARRAY(COMP_CPU("audio_task_A2DP_dai")),
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
@@ -1225,6 +1222,7 @@ SND_SOC_DAILINK_DEFS(mt6785_link_62,
 	DAILINK_COMP_ARRAY(COMP_CPU("audio_task_dataprovider_dai")),
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
+*/
 SND_SOC_DAILINK_DEFS(mt6785_link_63,
 	DAILINK_COMP_ARRAY(COMP_CPU("audio_task_call_final_dai")),
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
