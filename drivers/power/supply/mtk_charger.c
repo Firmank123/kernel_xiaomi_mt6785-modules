@@ -1805,6 +1805,41 @@ static DEVICE_ATTR_RW(factory_charging_limit_soc);
 /* TN Begin modified by jirui.li/860702 20240724 CR/EKLAMU-620 */
 #endif /* CONFIG_OEM_TINNO_CHARGER && CONFIG_FACTORY_BUILD */
 
+static ssize_t enable_charger_show(struct device *dev,
+				  struct device_attribute *attr, char *buf)
+{
+	struct mtk_charger *pinfo = dev->driver_data;
+	bool en_chg = true;
+
+	en_chg = pinfo->enable_charger;
+
+	chr_err("%s: %d\n", __func__, en_chg);
+	return sprintf(buf, "%d\n", en_chg);
+}
+
+static ssize_t enable_charger_store(struct device *dev,
+				   struct device_attribute *attr,
+				   const char *buf, size_t size)
+{
+	struct mtk_charger *pinfo = dev->driver_data;
+	signed int temp;
+
+	if (kstrtoint(buf, 10, &temp) == 0) {
+		if (temp == 1) {
+			pinfo->enable_charger = true;
+		} else {
+			pinfo->enable_charger = false;
+		}
+		charger_dev_enable(pinfo->chg1_dev, pinfo->enable_charger);
+		_wake_up_charger(pinfo);
+	} else {
+		chr_err("%s: format error!\n", __func__);
+	}
+	return size;
+}
+
+static DEVICE_ATTR_RW(enable_charger);
+
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 static ssize_t enable_hiz_show(struct device *dev,
 				  struct device_attribute *attr, char *buf)
@@ -1840,41 +1875,6 @@ static ssize_t enable_hiz_store(struct device *dev,
 }
 
 static DEVICE_ATTR_RW(enable_hiz);
-
-static ssize_t enable_charger_show(struct device *dev,
-				  struct device_attribute *attr, char *buf)
-{
-	struct mtk_charger *pinfo = dev->driver_data;
-	bool en_chg = true;
-
-	en_chg = pinfo->enable_charger;
-
-	chr_err("%s: %d\n", __func__, en_chg);
-	return sprintf(buf, "%d\n", en_chg);
-}
-
-static ssize_t enable_charger_store(struct device *dev,
-				   struct device_attribute *attr,
-				   const char *buf, size_t size)
-{
-	struct mtk_charger *pinfo = dev->driver_data;
-	signed int temp;
-
-	if (kstrtoint(buf, 10, &temp) == 0) {
-		if (temp == 1) {
-			pinfo->enable_charger = true;
-		} else {
-			pinfo->enable_charger = false;
-		}
-		charger_dev_enable(pinfo->chg1_dev, pinfo->enable_charger);
-		_wake_up_charger(pinfo);
-	} else {
-		chr_err("%s: format error!\n", __func__);
-	}
-	return size;
-}
-
-static DEVICE_ATTR_RW(enable_charger);
 
 /* TN Begin modified by xinjun.lu/860715 20240719 CR/EKLAMU-202 */
 static ssize_t disable_thermal_current_limit_show(struct device *dev,
@@ -4445,11 +4445,11 @@ static void charger_check_status(struct mtk_charger *info)
 		charging = false;
 	if (info->sc.disable_charger == true)
 		charging = false;
+	if (info->enable_charger == false)
+		charging = false;
 /* TN Begin modified by hao.jia/809321 20240718 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	if (info->enable_hiz == true)
-		charging = false;
-	if (info->enable_charger == false)
 		charging = false;
 #if IS_ENABLED(CONFIG_FACTORY_BUILD)
 	if (info->enable_factory_charging_test == true) {
@@ -5833,14 +5833,15 @@ static int mtk_charger_setup_files(struct platform_device *pdev)
 /* TN End modified by jirui.li/860702 20240722 CR/EKLAMU-620 */
 #endif /* CONFIG_OEM_TINNO_CHARGER && CONFIG_FACTORY_BUILD */
 
+	ret = device_create_file(&(pdev->dev), &dev_attr_enable_charger);
+	if (ret)
+		goto _out;
+
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	ret = device_create_file(&(pdev->dev), &dev_attr_enable_hiz);
 	if (ret)
 		goto _out;
 
-	ret = device_create_file(&(pdev->dev), &dev_attr_enable_charger);
-	if (ret)
-		goto _out;
 	ret = device_create_file(&(pdev->dev), &dev_attr_disable_thermal_current_limit);
 	if (ret)
 		goto _out;
@@ -6655,11 +6656,11 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	info->en_power_path = true;
 	info->safety_timer_cmd = -1;
 	info->cmd_pp = -1;
+	info->enable_charger = true;
 
 /* TN Begin modified by hao.jia/809321 20240718 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	info->enable_hiz = false;
-	info->enable_charger = true;
 	info->disable_thermal_current_limit = 0;
 	info->battery_protection_mode = false;
 	info->is_over_bpm_max_soc = false;

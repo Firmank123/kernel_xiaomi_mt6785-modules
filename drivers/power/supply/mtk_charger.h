@@ -758,9 +758,9 @@ struct mtk_charger {
 /* TN End modified by hao.jia/809321 20240628 CR/EKLAMU-202 */
 
 /* TN Begin modified by hao.jia/809321 20240924 CR/EKLAMU-202 */
+	bool enable_charger;
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	bool enable_hiz;
-	bool enable_charger;
 	int disable_thermal_current_limit;
 	struct power_supply  *qc_phy_psy;
 	int ext_chr_type;
