@@ -159,7 +159,8 @@ enum ufs_ioctl {
 };
 
 #if IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)
-#define RPMB_DATA_BUFF_SIZE (1024 * 24)
+#define RPMB_SOTER_MAX_FRAMES         64
+#define RPMB_SOTER_MAX_BYTES          (RPMB_SOTER_MAX_FRAMES * RPMB_SZ_FRAME)
 #define RPMB_IOCTL_SOTER_WRITE_DATA   5
 #define RPMB_IOCTL_SOTER_READ_DATA    6
 #define RPMB_IOCTL_SOTER_GET_CNT      7
@@ -546,6 +547,8 @@ static int rpmb_req_get_wc_ufs(u8 region, u8 *keybytes, u32 *wc, u8 *frame)
 	struct rpmb_dev *rawdev_ufs_rpmb;
 
 	rawdev_ufs_rpmb = ufs_mtk_rpmb_get_raw_dev();
+	if (!rawdev_ufs_rpmb)
+		return -ENODEV;
 #endif
 	do {
 		/*
@@ -764,6 +767,8 @@ static int rpmb_req_read_data_ufs(u8 *frame, u32 blk_cnt)
 	struct rpmb_dev *rawdev_ufs_rpmb;
 
 	rawdev_ufs_rpmb = ufs_mtk_rpmb_get_raw_dev();
+	if (!rawdev_ufs_rpmb)
+		return -ENODEV;
 #endif
 	MSG(DBG_INFO, "%s: blk_cnt: %d\n", __func__, blk_cnt);
 
@@ -807,6 +812,8 @@ static int rpmb_req_write_data_ufs(u8 *frame, u32 blk_cnt)
 	struct rpmb_dev *rawdev_ufs_rpmb;
 
 	rawdev_ufs_rpmb = ufs_mtk_rpmb_get_raw_dev();
+	if (!rawdev_ufs_rpmb)
+		return -ENODEV;
 #endif
 	MSG(DBG_INFO, "%s: blk_cnt: %d\n", __func__, blk_cnt);
 
@@ -2767,7 +2774,8 @@ static long rpmb_ioctl_ufs(struct file *pfile, unsigned int cmd, unsigned long a
 	    cmd == RPMB_IOCTL_SOTER_SET_KEY) {
 		u32 arg_k = 0;
 		u32 rpmb_size = 0;
-		u8 *soter_buf = NULL;
+		u8 *frame_buf = NULL;
+		u8 __user *user_frames = (u8 __user *)arg + sizeof(u32);
 
 		if (cmd == RPMB_IOCTL_SOTER_GET_CNT) {
 			err = rpmb_req_get_wc_ufs(RPMB_REGION0, NULL, &arg_k, NULL);
@@ -2783,6 +2791,10 @@ static long rpmb_ioctl_ufs(struct file *pfile, unsigned int cmd, unsigned long a
 
 		if (cmd == RPMB_IOCTL_SOTER_GET_WR_SIZE) {
 			arg_k = rpmb_get_rw_size(rawdev_ufs_rpmb);
+			if (!arg_k)
+				arg_k = 1;
+			else if (arg_k > RPMB_SOTER_MAX_FRAMES)
+				arg_k = RPMB_SOTER_MAX_FRAMES;
 			if (copy_to_user((void __user *)arg, &arg_k, sizeof(u32)))
 				return -EFAULT;
 			return 0;
@@ -2792,37 +2804,35 @@ static long rpmb_ioctl_ufs(struct file *pfile, unsigned int cmd, unsigned long a
 			return -EFAULT;
 
 		if (rpmb_size < RPMB_SZ_FRAME ||
-		    rpmb_size > (RPMB_DATA_BUFF_SIZE - sizeof(u32)) ||
+		    rpmb_size > RPMB_SOTER_MAX_BYTES ||
 		    (rpmb_size % RPMB_SZ_FRAME) != 0) {
 			MSG(ERR, "%s, invalid soter rpmb size (%u)\n",
 			    __func__, rpmb_size);
 			return -EINVAL;
 		}
 
-		soter_buf = kzalloc(sizeof(u32) + rpmb_size, GFP_KERNEL);
-		if (!soter_buf)
+		frame_buf = kzalloc(rpmb_size, GFP_KERNEL);
+		if (!frame_buf)
 			return -ENOMEM;
 
-		if (copy_from_user(soter_buf, (void __user *)arg,
-				   sizeof(u32) + rpmb_size)) {
-			kfree_sensitive(soter_buf);
+		if (copy_from_user(frame_buf, user_frames, rpmb_size)) {
+			kfree_sensitive(frame_buf);
 			return -EFAULT;
 		}
 
 		if (cmd == RPMB_IOCTL_SOTER_WRITE_DATA)
-			err = rpmb_req_write_data_ufs(soter_buf + sizeof(u32),
+			err = rpmb_req_write_data_ufs(frame_buf,
 						      rpmb_size / RPMB_SZ_FRAME);
 		else if (cmd == RPMB_IOCTL_SOTER_READ_DATA)
-			err = rpmb_req_read_data_ufs(soter_buf + sizeof(u32),
+			err = rpmb_req_read_data_ufs(frame_buf,
 						     rpmb_size / RPMB_SZ_FRAME);
 		else
-			err = ut_rpmb_req_set_key_ufs(soter_buf + sizeof(u32));
+			err = ut_rpmb_req_set_key_ufs(frame_buf);
 
-		if (!err && copy_to_user((void __user *)arg, soter_buf,
-					 sizeof(u32) + rpmb_size))
+		if (!err && copy_to_user(user_frames, frame_buf, rpmb_size))
 			err = -EFAULT;
 
-		kfree_sensitive(soter_buf);
+		kfree_sensitive(frame_buf);
 		return err;
 	}
 #endif
