@@ -874,6 +874,14 @@ config DRM_PANEL_N11A_42_02_0A_DSC_VDO
 	depends on BACKLIGHT_CLASS_DEVICE
 	help
 	  Say Y here if you want to enable support for the
-	  n11a 42 02 0a panel with DSC and VDO mode. The panel has a
-	  1220x2772 resolution and uses 24-bits RGB per pixel.
-	  It provides a MIPI DSI interface to host.
+	  n11a 42 02 0a panel with DSC and VDO mode spr.
+
+config DRM_PANEL_ROSEMARY_S6E8FC0
+	tristate "Xiaomi rosemary AMOLED VDO DSI panel variants"
+	depends on OF
+	depends on DRM_MIPI_DSI
+	depends on BACKLIGHT_CLASS_DEVICE
+	help
+	  Say Y here to enable support for the 1080x2400 AMOLED video-mode
+	  DSI panel variants (k7_38_0c_0a, k7_44_06_0b, k7_44_0e_0b) used on
+	  Redmi Note 10S and POCO M5s (rosemary).
