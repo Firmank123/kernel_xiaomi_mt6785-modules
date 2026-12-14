@@ -42,6 +42,11 @@
 #include <linux/regulator/consumer.h>
 #endif
 
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+#include <linux/input/xiaomi_touch.h>
+#endif
+#include <linux/input/lct_tp_grip_area.h>
+
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 #include "mtk_panel_ext.h"
 #include "mtk_disp_notify.h"
@@ -206,7 +211,7 @@ struct goodix_ts_cmd {
 	u32 initialized;
 	u32 cmd_reg;
 	u32 length;
-	u8 cmds[3];
+	u8 cmds[8];
 	};
 #pragma pack()
 
@@ -254,6 +259,7 @@ struct goodix_touch_data {
 	/*pen*/
 	struct goodix_ts_coords pen_coords[GOODIX_MAX_PEN];
 	bool pen_down;
+	bool palm_flag;
 };
 
 /* request event data */
@@ -456,8 +462,24 @@ struct goodix_ts_core {
 	struct notifier_block ts_notifier;
 	struct goodix_ts_esd ts_esd;
 
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+#include <linux/input/xiaomi_touch.h>
+#endif
+#include <linux/input/lct_tp_grip_area.h>
+
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 	struct notifier_block disp_notifier;
+#endif
+	bool palm_sensor_enabled;
+	bool palm_sensor_changed;
+	int gtp_game;
+	u8 gtp_game_direction;
+	u8 gtp_game_edge;
+	u8 gtp_game_tole;
+	u8 gtp_game_hold;
+	int screen_angle;
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	struct xiaomi_touch_interface xiaomi_if;
 #endif
 };
 
@@ -760,6 +782,7 @@ extern int gt9886_tpd_exit_tui(void);
 #endif
 int gt9886_touch_filter_register(void);
 int goodix_ts_core_init(void);
+void goodix_ts_core_exit(void);
 int goodix_fwu_module_init(void *data);
 
 #if IS_ENABLED(CONFIG_TRUSTONIC_TRUSTED_UI)

@@ -1406,7 +1406,8 @@ static int goodix_fw_update_init(struct goodix_ts_core *core_data,
 
 	/*get firmware_bin_name*/
 	ret = snprintf(firmware_bin_name, sizeof(firmware_bin_name),
-		"%s%s.bin", TS_DEFAULT_FIRMWARE, gt9886_firmware_buf);
+		"%s%s.bin", TS_DEFAULT_FIRMWARE,
+		gt9886_firmware_buf ? gt9886_firmware_buf : "default");
 	if (ret >= sizeof(firmware_bin_name))
 		ts_err("get firmware_bin_name name FAILED!!!");
 
@@ -1414,7 +1415,7 @@ static int goodix_fw_update_init(struct goodix_ts_core *core_data,
 
 	/* find a valid firmware image name */
 	if (ts_bdata && ts_bdata->fw_name)
-		strlcpy(fwu_ctrl->fw_name, ts_bdata->fw_name,
+		strscpy(fwu_ctrl->fw_name, ts_bdata->fw_name,
 				sizeof(fwu_ctrl->fw_name));
 	else {
 		if (gt9886_find_touch_node == 1) {
@@ -1422,7 +1423,7 @@ static int goodix_fw_update_init(struct goodix_ts_core *core_data,
 			strncpy(fwu_ctrl->fw_name,
 				panel_firmware_buf,
 				sizeof(fwu_ctrl->fw_name));
-		} else {
+		} else if (gt9886_firmware_buf) {
 			ret = snprintf(fwu_ctrl->fw_name,
 				sizeof(fwu_ctrl->fw_name),
 				"%s%s.bin",
@@ -1430,6 +1431,9 @@ static int goodix_fw_update_init(struct goodix_ts_core *core_data,
 				gt9886_firmware_buf);
 			if (ret >= sizeof(fwu_ctrl->fw_name))
 				ts_err("get firmware_bin_name name FAILED!!!");
+		} else {
+			strscpy(fwu_ctrl->fw_name, "goodix_firmware.bin",
+				sizeof(fwu_ctrl->fw_name));
 		}
 	}
 	ts_info("fwu_ctrl->fw_name:%s",

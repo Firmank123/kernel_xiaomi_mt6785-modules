@@ -1011,6 +1011,14 @@ static int goodix_ts_input_report(struct input_dev *dev,
 #endif
 
 	input_sync(dev);
+
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	if (touch_data->palm_flag && core_data->palm_sensor_enabled &&
+	    core_data->palm_sensor_changed) {
+		core_data->palm_sensor_changed = false;
+		update_palm_sensor_value(1);
+	}
+#endif
 	return 0;
 }
 
@@ -1173,10 +1181,11 @@ static int goodix_ts_power_init(struct goodix_ts_core *core_data)
 			core_data->avdd = NULL;
 			return r;
 		}
-		r = regulator_set_voltage(core_data->avdd, 2800000, 2800000);
-		if (r) {
-			ts_err("regulator_set_voltage failed %d\n", r);
-			return r;
+		if (regulator_count_voltages(core_data->avdd) > 0) {
+			r = regulator_set_voltage(core_data->avdd,
+						  3000000, 3000000);
+			if (r)
+				ts_info("regulator_set_voltage(3.0V) ret=%d\n", r);
 		}
 	} else {
 		ts_info("Avdd name is NULL");
@@ -1319,7 +1328,7 @@ static int goodix_ts_pinctrl_init(struct goodix_ts_core *core_data)
 	return 0;
 
 exit_pinctrl_put:
-	pinctrl_put(core_data->pinctrl);
+	devm_pinctrl_put(core_data->pinctrl);
 	core_data->pinctrl = NULL;
 	return r;
 }
@@ -1412,7 +1421,6 @@ static int goodix_ts_gpio_setup(struct goodix_ts_core *core_data)
 	return r;
 
 err_request_eint_gpio:
-	gpio_free(ts_bdata->reset_gpio);
 err_request_reset_gpio:
 	return r;
 }
@@ -1934,6 +1942,18 @@ out:
 			return -EAGAIN;
 	}
 
+	if (core_data->palm_sensor_enabled && ts_dev && ts_dev->hw_ops->send_cmd) {
+		struct goodix_ts_cmd cmd = {
+			.initialized = true,
+			.cmd_reg = ts_dev->reg.command,
+			.length = 3,
+			.cmds = { 0x70, 0x00, (u8)(0 - 0x70) },
+		};
+
+		core_data->palm_sensor_changed = true;
+		ts_dev->hw_ops->send_cmd(ts_dev, &cmd);
+	}
+
 	ts_debug("Resume end");
 	return 0;
 }
@@ -2063,6 +2083,265 @@ static int goodix_ts_start_fwupdate_module(struct goodix_ts_core *core)
 	return 0;
 }
 
+static int goodix_set_global_mode(struct goodix_ts_core *core_data,
+				  int rotation, int edge, int filter,
+				  int leave, int game)
+{
+	struct goodix_ts_device *dev = core_data->ts_dev;
+	struct goodix_ts_cmd tmp_cmd;
+	static u8 status[2];
+
+	if (!dev || !dev->hw_ops || !dev->hw_ops->send_cmd || !dev->reg.command)
+		return -ENODEV;
+
+	if (rotation >= 0) {
+		status[0] &= 0x3f;
+		status[0] |= (u8)rotation << 6;
+	}
+	if (edge >= 0) {
+		status[0] &= 0xcf;
+		status[0] |= (u8)edge << 4;
+	}
+	if (filter >= 0) {
+		status[0] &= 0xf3;
+		status[0] |= (u8)filter << 2;
+	}
+	if (leave >= 0) {
+		status[0] &= 0xfc;
+		status[0] |= (u8)leave;
+	}
+	if (game >= 0) {
+		status[1] &= 0xfc;
+		status[1] |= (u8)game;
+	}
+
+	memset(&tmp_cmd, 0, sizeof(tmp_cmd));
+	tmp_cmd.initialized = true;
+	tmp_cmd.cmd_reg = dev->reg.command;
+	tmp_cmd.length = 4;
+	tmp_cmd.cmds[0] = 0x0E;
+	tmp_cmd.cmds[1] = status[0];
+	tmp_cmd.cmds[2] = 0 - tmp_cmd.cmds[0] - tmp_cmd.cmds[1];
+	tmp_cmd.cmds[3] = status[1];
+	return dev->hw_ops->send_cmd(dev, &tmp_cmd);
+}
+
+static int goodix_tp_set_screen_angle(int angle)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+	u8 val;
+	int ret;
+
+	if (!cd || atomic_read(&cd->suspended))
+		return -EBUSY;
+
+	if (cd->gtp_game == 1)
+		return 0;
+
+	if (angle == 90)
+		val = 1;
+	else if (angle == 270)
+		val = 2;
+	else
+		val = 0;
+
+	ret = goodix_set_global_mode(cd, val, 2, 0, 0, 0);
+	if (!ret)
+		cd->screen_angle = angle;
+	return ret;
+}
+
+static int goodix_tp_get_screen_angle(void)
+{
+	if (!resume_core_data)
+		return -ENODEV;
+	return resume_core_data->screen_angle;
+}
+
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+static int gtp_palm_sensor_write(int on)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+	struct goodix_ts_device *dev;
+	struct goodix_ts_cmd tmp_cmd;
+	u8 val = on ? 0 : 1;
+	int ret = 0;
+
+	if (!cd || !cd->ts_dev)
+		return -ENODEV;
+
+	dev = cd->ts_dev;
+	cd->palm_sensor_enabled = !!on;
+	cd->palm_sensor_changed = !!on;
+
+	if (!atomic_read(&cd->suspended) && dev->hw_ops &&
+	    dev->hw_ops->send_cmd && dev->reg.command) {
+		memset(&tmp_cmd, 0, sizeof(tmp_cmd));
+		tmp_cmd.initialized = true;
+		tmp_cmd.cmd_reg = dev->reg.command;
+		tmp_cmd.length = 3;
+		tmp_cmd.cmds[0] = 0x70;
+		tmp_cmd.cmds[1] = val;
+		tmp_cmd.cmds[2] = 0 - tmp_cmd.cmds[0] - tmp_cmd.cmds[1];
+		ret = dev->hw_ops->send_cmd(dev, &tmp_cmd);
+	}
+
+	if (!on)
+		update_palm_sensor_value(0);
+
+	return ret;
+}
+
+static int gtp_palm_sensor_read(void)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+
+	if (!cd)
+		return 0;
+	return cd->palm_sensor_enabled ? 1 : 0;
+}
+
+static void gtp_init_touchmode_data(struct xiaomi_touch_interface *iface)
+{
+	iface->touch_mode[Touch_Game_Mode][GET_MAX_VALUE] = 1;
+	iface->touch_mode[Touch_Game_Mode][GET_MIN_VALUE] = 0;
+	iface->touch_mode[Touch_Game_Mode][GET_DEF_VALUE] = 0;
+
+	iface->touch_mode[Touch_Active_MODE][GET_MAX_VALUE] = 1;
+	iface->touch_mode[Touch_Active_MODE][GET_MIN_VALUE] = 0;
+	iface->touch_mode[Touch_Active_MODE][GET_DEF_VALUE] = 0;
+
+	iface->touch_mode[Touch_UP_THRESHOLD][GET_MAX_VALUE] = 50;
+	iface->touch_mode[Touch_UP_THRESHOLD][GET_MIN_VALUE] = 35;
+
+	iface->touch_mode[Touch_Tolerance][GET_MAX_VALUE] = 255;
+	iface->touch_mode[Touch_Tolerance][GET_MIN_VALUE] = 64;
+
+	iface->touch_mode[Touch_Panel_Orientation][GET_MAX_VALUE] = 3;
+	iface->touch_mode[Touch_Panel_Orientation][GET_MIN_VALUE] = 0;
+
+	iface->touch_mode[Touch_Edge_Filter][GET_MAX_VALUE] = 4;
+	iface->touch_mode[Touch_Edge_Filter][GET_MIN_VALUE] = 0;
+	iface->touch_mode[Touch_Edge_Filter][GET_DEF_VALUE] = 4;
+}
+
+static int gtp_set_cur_value(int gtp_mode, int gtp_value)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+	int temp_value;
+	int reg_value = 0;
+
+	if (!cd || gtp_mode < 0 || gtp_mode >= Touch_Mode_NUM)
+		return -EINVAL;
+
+	if (gtp_value > cd->xiaomi_if.touch_mode[gtp_mode][GET_MAX_VALUE])
+		gtp_value = cd->xiaomi_if.touch_mode[gtp_mode][GET_MAX_VALUE];
+	if (gtp_value < cd->xiaomi_if.touch_mode[gtp_mode][GET_MIN_VALUE])
+		gtp_value = cd->xiaomi_if.touch_mode[gtp_mode][GET_MIN_VALUE];
+
+	cd->xiaomi_if.touch_mode[gtp_mode][SET_CUR_VALUE] = gtp_value;
+	cd->xiaomi_if.touch_mode[gtp_mode][GET_CUR_VALUE] = gtp_value;
+
+	temp_value = gtp_value;
+	switch (gtp_mode) {
+	case Touch_UP_THRESHOLD:
+		if (temp_value > 35 && temp_value <= 40)
+			reg_value = 0;
+		else if (temp_value > 40 && temp_value <= 45)
+			reg_value = 1;
+		else if (temp_value > 45 && temp_value <= 50)
+			reg_value = 2;
+		else
+			reg_value = -1;
+		cd->gtp_game_hold = reg_value;
+		break;
+	case Touch_Tolerance:
+		if (temp_value >= 64 && temp_value <= 128)
+			reg_value = 0;
+		else if (temp_value > 128 && temp_value <= 192)
+			reg_value = 1;
+		else if (temp_value > 192 && temp_value <= 255)
+			reg_value = 2;
+		else
+			reg_value = -1;
+		cd->gtp_game_tole = reg_value;
+		break;
+	case Touch_Edge_Filter:
+		if (temp_value >= 0 && temp_value <= 3)
+			cd->gtp_game_edge = temp_value;
+		break;
+	case Touch_Panel_Orientation:
+		if (temp_value == 1)
+			cd->gtp_game_direction = 1;
+		else if (temp_value == 3)
+			cd->gtp_game_direction = 2;
+		else
+			cd->gtp_game_direction = 0;
+		break;
+	default:
+		break;
+	}
+
+	if (cd->xiaomi_if.touch_mode[Touch_Game_Mode][SET_CUR_VALUE] &&
+	    !atomic_read(&cd->suspended)) {
+		goodix_set_global_mode(cd, cd->gtp_game_direction,
+				       cd->gtp_game_edge, cd->gtp_game_tole,
+				       cd->gtp_game_hold, 1);
+		cd->gtp_game = 1;
+	}
+
+	return 0;
+}
+
+static int gtp_get_mode_value(int mode, int value_type)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+
+	if (!cd || mode < 0 || mode >= Touch_Mode_NUM ||
+	    value_type < 0 || value_type >= VALUE_TYPE_SIZE)
+		return -EINVAL;
+
+	return cd->xiaomi_if.touch_mode[mode][value_type];
+}
+
+static int gtp_get_mode_all(int mode, int *value)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+
+	if (!cd || mode < 0 || mode >= Touch_Mode_NUM)
+		return -EINVAL;
+
+	value[0] = cd->xiaomi_if.touch_mode[mode][GET_CUR_VALUE];
+	value[1] = cd->xiaomi_if.touch_mode[mode][GET_DEF_VALUE];
+	value[2] = cd->xiaomi_if.touch_mode[mode][GET_MIN_VALUE];
+	value[3] = cd->xiaomi_if.touch_mode[mode][GET_MAX_VALUE];
+	return 0;
+}
+
+static int gtp_reset_mode(int mode)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+	int i;
+
+	if (!cd)
+		return -ENODEV;
+
+	if (mode > 0 && mode < Touch_Mode_NUM) {
+		gtp_set_cur_value(mode,
+				  cd->xiaomi_if.touch_mode[mode][GET_DEF_VALUE]);
+	} else if (mode == 0) {
+		for (i = Touch_Mode_NUM - 1; i >= 0; i--)
+			gtp_set_cur_value(i,
+					  cd->xiaomi_if.touch_mode[i][GET_DEF_VALUE]);
+	} else {
+		return -EINVAL;
+	}
+
+	cd->gtp_game = 0;
+	return 0;
+}
+#endif
+
 /**
  * goodix_ts_probe - called by kernel when a Goodix touch
  *  platform driver is added.
@@ -2142,6 +2421,22 @@ static int goodix_ts_probe(struct platform_device *pdev)
 		goto err;
 	}
 
+	if (init_lct_tp_grip_area(goodix_tp_set_screen_angle,
+				   goodix_tp_get_screen_angle) < 0)
+		ts_err("init_lct_tp_grip_area failed");
+
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	memset(&core_data->xiaomi_if, 0, sizeof(core_data->xiaomi_if));
+	core_data->xiaomi_if.getModeValue = gtp_get_mode_value;
+	core_data->xiaomi_if.setModeValue = gtp_set_cur_value;
+	core_data->xiaomi_if.resetMode = gtp_reset_mode;
+	core_data->xiaomi_if.getModeAll = gtp_get_mode_all;
+	core_data->xiaomi_if.palm_sensor_read = gtp_palm_sensor_read;
+	core_data->xiaomi_if.palm_sensor_write = gtp_palm_sensor_write;
+	gtp_init_touchmode_data(&core_data->xiaomi_if);
+	xiaomitouch_register_modedata(&core_data->xiaomi_if);
+#endif
+
 	/* create work queue for resume */
 	touch_resume_workqueue = create_singlethread_workqueue("touch_resume");
 	INIT_WORK(&touch_resume_work, resume_workqueue_callback);
@@ -2155,7 +2450,7 @@ static int goodix_ts_probe(struct platform_device *pdev)
 		ts_info("***start cfg_bin_proc SUCCESS");
 	} else {
 		ts_err("***start cfg_bin_proc FAILED");
-		goto err;
+		goto err_grip;
 	}
 
 	r = gt9886_touch_filter_register();
@@ -2171,8 +2466,8 @@ static int goodix_ts_probe(struct platform_device *pdev)
 #endif
 
 	r = goodix_ts_start_fwupdate_module(core_data);
-	if (!r)
-		ts_info("fw_module thread failed!");
+	if (r)
+		ts_err("fw_module thread failed: %d", r);
 
 	ts_info("%s OUT, r:%d", __func__, r);
 
@@ -2183,18 +2478,22 @@ static int goodix_ts_probe(struct platform_device *pdev)
 	}
 #endif
 
-	return r;
+	return 0;
 
+err_grip:
+	uninit_lct_tp_grip_area();
+	if (touch_resume_workqueue) {
+		destroy_workqueue(touch_resume_workqueue);
+		touch_resume_workqueue = NULL;
+	}
 err:
-	if (core_data->pinctrl)
-		pinctrl_put(core_data->pinctrl);
 	goodix_ts_sysfs_exit(core_data);
-	gpio_free(ts_bdata->reset_gpio);
-	gpio_free(ts_bdata->irq_gpio);
 regulator_err:
 	goodix_ts_power_off(core_data);
-	regulator_put(core_data->avdd);
 out:
+	platform_set_drvdata(pdev, NULL);
+	if (resume_core_data == core_data)
+		resume_core_data = NULL;
 	ts_info("%s OUT, r:%d", __func__, r);
 	return r;
 }
@@ -2204,9 +2503,23 @@ static int goodix_ts_remove(struct platform_device *pdev)
 	struct goodix_ts_core *core_data =
 		platform_get_drvdata(pdev);
 
+	if (!core_data)
+		return 0;
+
+	uninit_lct_tp_grip_area();
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
+	if (core_data->disp_notifier.notifier_call)
+		mtk_disp_notifier_unregister(&core_data->disp_notifier);
+#endif
+	if (touch_resume_workqueue) {
+		destroy_workqueue(touch_resume_workqueue);
+		touch_resume_workqueue = NULL;
+	}
 	goodix_ts_power_off(core_data);
 	goodix_debugfs_exit();
 	goodix_ts_sysfs_exit(core_data);
+	if (resume_core_data == core_data)
+		resume_core_data = NULL;
 	return 0;
 }
 
