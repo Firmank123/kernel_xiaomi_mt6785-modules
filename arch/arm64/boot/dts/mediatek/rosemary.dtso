@@ -20,6 +20,12 @@
 	thermal_message: thermal-message {
 		board-sensor = "VIRTUAL-SENSOR";
 	};
+
+	xiaomi_touch: xiaomi-touch {
+		compatible = "xiaomi-touch";
+		touch,name = "xiaomi-touch";
+		status = "okay";
+	};
 };
 
 &mt6360_typec {
