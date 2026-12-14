@@ -42,8 +42,10 @@ int init_tlog_comp_fn(void)
 
 void teei_notify_log_fn(void)
 {
+#if IS_ENABLED(CONFIG_MICROTRUST_TZ_LOG)
 	if (!completion_done(&teei_log_comp))
 		complete(&teei_log_comp);
+#endif
 }
 
 static int __tz_driver_read_logs(struct tz_log_state *s, char *buffer,
@@ -215,18 +217,21 @@ int teei_log_fn(void *work)
 #endif
 
 	while (1) {
-		if (switch_input_index == switch_output_index) {
+#if IS_ENABLED(CONFIG_MICROTRUST_TZ_LOG)
+		if (READ_ONCE(switch_input_index) == READ_ONCE(switch_output_index)) {
 			retVal = wait_for_completion_interruptible(
 							&teei_log_comp);
 			if (retVal != 0)
 				continue;
 		}
 
-#if IS_ENABLED(CONFIG_MICROTRUST_TZ_LOG)
 		msleep(20);
 		tz_driver_dump_logs(s);
+#else
+		retVal = wait_for_completion_interruptible(&teei_log_comp);
+		if (retVal != 0)
+			continue;
 #endif
-
 	}
 
 	return NOTIFY_OK;
