@@ -555,20 +555,28 @@ int goodix_read_cfg_bin(struct device *dev, struct goodix_cfg_bin *cfg_bin)
 {
 	int r;
 	const struct firmware *firmware = NULL;
+	const char *cfg_name = NULL;
 	char cfg_bin_name[128] = {0};
 	int i = 0;
 
 	/*get cfg_bin_name*/
-	if (gt9886_find_touch_node == 1) {
+	if (dev && dev->of_node &&
+	    !of_property_read_string(dev->of_node, "goodix,cfg-name", &cfg_name) &&
+	    cfg_name && cfg_name[0]) {
+		strscpy(cfg_bin_name, cfg_name, sizeof(cfg_bin_name));
+	} else if (gt9886_find_touch_node == 1) {
 		strncat(panel_config_buf, ".bin", 4);
 		strncpy(cfg_bin_name, panel_config_buf, sizeof(cfg_bin_name));
-	} else {
+	} else if (gt9886_config_buf) {
 		r = snprintf(cfg_bin_name, sizeof(cfg_bin_name), "%s%s.bin",
 			TS_DEFAULT_CFG_BIN, gt9886_config_buf);
 		if (r >= sizeof(cfg_bin_name)) {
 			ts_err("get cfg_bin name FAILED!!!");
 			goto exit;
 		}
+	} else {
+		strscpy(cfg_bin_name, "goodix_cfg_group.bin",
+			sizeof(cfg_bin_name));
 	}
 	ts_info("cfg_bin_name:%s", cfg_bin_name);
 

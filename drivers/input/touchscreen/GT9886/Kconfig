@@ -1,0 +1,6 @@
+config TOUCHSCREEN_GOODIX_GT9886
+	tristate "Goodix GT9886 / GT9885 touchscreen driver"
+	depends on I2C
+	help
+	  Say Y here if you have a Goodix GT9886 or GT9885 series
+	  I2C touchscreen controller.

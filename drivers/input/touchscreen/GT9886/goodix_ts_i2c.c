@@ -356,15 +356,23 @@ static int goodix_parse_dt(struct device_node *node,
 	}
 
 	if (gt9886_find_touch_node != 1) {
-		r = of_property_read_string(node, "goodix,firmware-version",
-				&gt9886_firmware_buf);
-		if (r < 0)
-			ts_err("Invalid firmware version in dts : %d", r);
-		r = of_property_read_string(node, "goodix,config-version",
-				&gt9886_config_buf);
+		r = of_property_read_string(node, "goodix,firmware-name",
+				&board_data->fw_name);
 		if (r < 0) {
-			ts_err("Invalid config version in dts : %d", r);
-			return -EINVAL;
+			r = of_property_read_string(node, "goodix,firmware-version",
+					&gt9886_firmware_buf);
+			if (r < 0)
+				ts_err("Invalid firmware version in dts : %d", r);
+		}
+		r = of_property_read_string(node, "goodix,cfg-name",
+				&board_data->cfg_bin_name);
+		if (r < 0) {
+			r = of_property_read_string(node, "goodix,config-version",
+					&gt9886_config_buf);
+			if (r < 0) {
+				ts_err("Invalid config version in dts : %d", r);
+				return -EINVAL;
+			}
 		}
 	}
 
@@ -462,6 +470,7 @@ static int goodix_parse_dt(struct device_node *node,
 			board_data->panel_key_map[2],
 			board_data->panel_key_map[3],
 			board_data->panel_key_map[4]);
+
 	/*add end*/
 
 	ts_debug("[DT]id:%d, x:%d, y:%d, w:%d, p:%d",
@@ -2055,6 +2064,8 @@ static int goodix_touch_handler(struct goodix_ts_device *dev,
 					(4 - dev->board_data->tp_key_num));
 	}
 
+	touch_data->palm_flag = !!(buffer[1] & BIT(5));
+
 	/*add end*/
 	/*remap trace id*/
 	if (dev->ic_type == IC_TYPE_NANJING)
@@ -2337,12 +2348,17 @@ static struct platform_device *goodix_pdev;
 
 static void goodix_i2c_remove(struct i2c_client *client)
 {
-	platform_device_unregister(goodix_pdev);
+	if (goodix_pdev) {
+		goodix_ts_core_exit();
+		platform_device_unregister(goodix_pdev);
+		goodix_pdev = NULL;
+	}
 }
 
 #ifdef CONFIG_OF
 static const struct of_device_id i2c_matches[] = {
 	{.compatible = TS_DT_COMPATIBLE,},
+	{.compatible = "goodix,gt9885",},
 	{},
 };
 MODULE_DEVICE_TABLE(of, i2c_matches);
@@ -2381,6 +2397,45 @@ static void goodix_pdev_release(struct device *dev)
 	kfree(goodix_pdev);
 }
 
+static bool goodix_chosen_panel_is_non_goodix(void)
+{
+	struct device_node *chosen;
+	const char *lcmname = NULL;
+	const u32 *tag_prop;
+	int size = 0;
+	bool skip = false;
+
+	chosen = of_find_node_by_path("/chosen");
+	if (!chosen)
+		return false;
+
+	if (!of_property_read_string(chosen, "atag,videolfb-lcmname", &lcmname) &&
+	    lcmname) {
+		if (!strcmp(lcmname, "dsi_panel_k7_38_0c_0a_fhdp_video"))
+			skip = true;
+		of_node_put(chosen);
+		return skip;
+	}
+
+	tag_prop = of_get_property(chosen, "atag,videolfb", &size);
+	if (tag_prop && size > 20) {
+		/*
+		 * MTK tag_videolfb layout places lcmname[] after five u32 fields
+		 * (fb_base, islcmfound, fps, vram, lcmname[64]).
+		 */
+		char buf[64];
+		size_t max_len = min_t(size_t, size - 20, sizeof(buf) - 1);
+
+		memcpy(buf, (const char *)tag_prop + 20, max_len);
+		buf[max_len] = '\0';
+		if (!strcmp(buf, "dsi_panel_k7_38_0c_0a_fhdp_video"))
+			skip = true;
+	}
+
+	of_node_put(chosen);
+	return skip;
+}
+
 static int goodix_i2c_probe(struct i2c_client *client)
 {
 	struct goodix_ts_device *ts_device = NULL;
@@ -2388,6 +2443,11 @@ static int goodix_i2c_probe(struct i2c_client *client)
 	int r = 0;
 
 	ts_info("%s IN", __func__);
+
+	if (goodix_chosen_panel_is_non_goodix()) {
+		ts_info("skip Goodix probe: non-Goodix panel detected");
+		return -ENODEV;
+	}
 
 	r = i2c_check_functionality(client->adapter,
 		I2C_FUNC_I2C);
@@ -2502,12 +2562,21 @@ static int goodix_i2c_probe(struct i2c_client *client)
 		goto err_pdriver;
 	}
 
+	if (!platform_get_drvdata(goodix_pdev)) {
+		ts_err("gt9886 core probe did not bind, cleaning up");
+		goodix_ts_core_exit();
+		r = -ENODEV;
+		goto err_pdriver;
+	}
+
 	ts_info("%s OUT", __func__);
 
 	return r;
 
 err_pdriver:
 	platform_device_unregister(goodix_pdev);
+	goodix_pdev = NULL;
+	return r;
 
 err_pdev:
 	kfree(goodix_pdev);
