@@ -35,6 +35,7 @@ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/mtprof/
 endif
 
 $(info "=----------------1---------------------------")
+subdir-ccflags-y  += -DUT_DMA_ZONE
 subdir-ccflags-$(CONFIG_MICROTRUST_DEBUG) += -DDEBUG
 
 #include $(srctree)/drivers/tee/gpapi/Makefile.impl.include
