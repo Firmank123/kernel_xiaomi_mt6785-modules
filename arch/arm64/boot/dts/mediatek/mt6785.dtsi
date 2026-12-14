@@ -7,6 +7,7 @@
 #include <dt-bindings/gce/mt6785-gce.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/iio/mt635x-auxadc.h>
+#include <dt-bindings/interconnect/mtk,emi.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/memory/mt6785-larb-port.h>
@@ -1590,7 +1591,66 @@
 
 		dvfsrc: dvfsrc@10012000 {
 			compatible = "mediatek,mt6785-dvfsrc";
-			reg = <0 0x10012000 0 0x1000>;
+			reg = <0 0x10012000 0 0x1000>,
+			      <0 0x10006000 0 0x1000>;
+			reg-names = "dvfsrc", "spm";
+			interrupts = <GIC_SPI 240 IRQ_TYPE_LEVEL_HIGH>;
+			#interconnect-cells = <1>;
+
+			dvfsrc_vcore: dvfsrc-vcore {
+				regulator-name = "dvfsrc-vcore";
+				regulator-min-microvolt = <650000>;
+				regulator-max-microvolt = <825000>;
+				regulator-always-on;
+			};
+
+			dvfsrc_vscp: dvfsrc-vscp {
+				regulator-name = "dvfsrc-vscp";
+				regulator-min-microvolt = <650000>;
+				regulator-max-microvolt = <825000>;
+				regulator-always-on;
+			};
+
+			dvfsrc_freq_opp5: opp5 {
+				opp-peak-KBps = <2500000>;
+			};
+
+			dvfsrc_freq_opp4: opp4 {
+				opp-peak-KBps = <3800000>;
+			};
+
+			dvfsrc_freq_opp3: opp3 {
+				opp-peak-KBps = <5100000>;
+			};
+
+			dvfsrc_freq_opp2: opp2 {
+				opp-peak-KBps = <7600000>;
+			};
+
+			dvfsrc_freq_opp1: opp1 {
+				opp-peak-KBps = <10200000>;
+			};
+
+			dvfsrc_freq_opp0: opp0 {
+				opp-peak-KBps = <11900000>;
+			};
+
+			dvfsrc-helper {
+				compatible = "mediatek,dvfsrc-helper";
+				vcore-supply = <&mt6359p_vcore_reg>;
+				rc-vcore-supply = <&dvfsrc_vcore>;
+				rc-vscp-supply = <&dvfsrc_vscp>;
+				interconnects = <&dvfsrc MT6873_MASTER_DBGIF &dvfsrc MT6873_SLAVE_DDR_EMI>,
+						<&dvfsrc MT6873_MASTER_DBGIF &dvfsrc MT6873_SLAVE_DDR_EMI>,
+						<&dvfsrc MT6873_MASTER_HRT_DBGIF &dvfsrc MT6873_SLAVE_HRT_DDR_EMI>;
+				interconnect-names = "icc-bw", "icc-perf-bw", "icc-hrt-bw";
+				required-opps = <&dvfsrc_freq_opp0>,
+						<&dvfsrc_freq_opp1>,
+						<&dvfsrc_freq_opp2>,
+						<&dvfsrc_freq_opp3>,
+						<&dvfsrc_freq_opp4>,
+						<&dvfsrc_freq_opp5>;
+			};
 		};
 
 		systimer: timer@10017000 {

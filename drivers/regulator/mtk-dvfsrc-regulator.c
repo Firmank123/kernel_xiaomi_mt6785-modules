@@ -406,6 +406,24 @@ static const struct dvfsrc_regulator_init_data regulator_mt6781_data = {
 	.regulator_info = &mt6781_regulators[0],
 };
 
+static const unsigned int mt6785_voltages[] = {
+	650000,
+	725000,
+	825000,
+};
+
+static struct dvfsrc_regulator mt6785_regulators[] = {
+	MT_DVFSRC_REGULAR("dvfsrc-vcore", VCORE,
+		mt6785_voltages),
+	MT_DVFSRC_REGULAR("dvfsrc-vscp", VSCP,
+		mt6785_voltages),
+};
+
+static const struct dvfsrc_regulator_init_data regulator_mt6785_data = {
+	.size = ARRAY_SIZE(mt6785_regulators),
+	.regulator_info = &mt6785_regulators[0],
+};
+
 static const unsigned int mt6878_voltages[] = {
 	575000,
 	600000,
@@ -530,6 +548,9 @@ static const struct of_device_id mtk_dvfsrc_regulator_match[] = {
 	}, {
 		.compatible = "mediatek,mt6781-dvfsrc",
 		.data = &regulator_mt6781_data,
+	}, {
+		.compatible = "mediatek,mt6785-dvfsrc",
+		.data = &regulator_mt6785_data,
 	}, {
 		.compatible = "mediatek,mt6899-dvfsrc",
 		.data = &regulator_mt6991_data,
