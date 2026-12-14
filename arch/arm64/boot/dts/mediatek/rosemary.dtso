@@ -16,6 +16,10 @@
 		mediatek,pd-adapter = <&pd_adapter>;
 		mediatek,tcpc = <&mt6360_typec>;
 	};
+
+	thermal_message: thermal-message {
+		board-sensor = "VIRTUAL-SENSOR";
+	};
 };
 
 &mt6360_typec {
