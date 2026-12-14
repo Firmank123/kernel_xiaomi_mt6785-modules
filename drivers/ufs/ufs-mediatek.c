@@ -3174,10 +3174,13 @@ static void ufs_mtk_config_scsi_dev(struct scsi_device *sdev)
 	dev_dbg(hba->dev, "lu %llu slave configured", sdev->lun);
 
 	blk_queue_flag_set(QUEUE_FLAG_SAME_FORCE, sdev->request_queue);
-	if (hba->luns_avail == 1) {
-		/* The last LUs */
-		dev_info(hba->dev, "%s: LUNs ready", __func__);
-		complete(&host->luns_added);
+	if (sdev->lun == ufshcd_upiu_wlun_to_scsi_wlun(UFS_UPIU_RPMB_WLUN) ||
+	    hba->luns_avail <= 1) {
+		if (!completion_done(&host->luns_added)) {
+			dev_info(hba->dev, "%s: LUNs ready (lun=%llu, avail=%u)",
+				 __func__, sdev->lun, hba->luns_avail);
+			complete_all(&host->luns_added);
+		}
 	}
 }
 
