@@ -398,6 +398,11 @@ int mtk_afe_fe_hw_params(struct snd_pcm_substream *substream,
 				    substream,
 				    params_format(params), false, false) == 0) {
 		memif->using_sram = 1;
+#if IS_ENABLED(CONFIG_MTK_ULTRASND_PROXIMITY)
+		if (memif->scp_ultra_enable)
+			memset_io(substream->runtime->dma_area, 0,
+				  substream->runtime->dma_bytes);
+#endif
 #if IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 		if (memif->vow_barge_in_enable) {
 			memif->vow_barge_in_using_dram = false;
