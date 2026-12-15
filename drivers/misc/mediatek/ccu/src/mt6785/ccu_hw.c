@@ -995,7 +995,7 @@ int ccu_cert_check(const struct firmware *fw, uint8_t *pubk, uint32_t key_size)
 
 	akcipher_request_set_callback(req, CRYPTO_TFM_REQ_MAY_BACKLOG,
 		tcrypt_complete, &result);
-	ret = wait_async_op(&result, crypto_akcipher_verify(req));
+	ret = wait_async_op(&result, crypto_akcipher_encrypt(req));
 	if (ret) {
 		LOG_ERR("verify err %d\n", ret);
 		goto free_req;
