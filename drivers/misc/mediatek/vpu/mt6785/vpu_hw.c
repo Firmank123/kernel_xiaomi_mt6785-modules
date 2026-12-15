@@ -90,8 +90,8 @@ static struct vpu_device *vpu_dev;
 static wait_queue_head_t cmd_wait;
 
 #define VPU_MVA_ALGO_DATA	(0x7FB00000)
-#define VPU_MVA_IRAM_CORE0	(0x80000000)
-#define VPU_MVA_IRAM_CORE1	(0x80100000)
+#define VPU_MVA_IRAM_CORE0	(0x81900000)
+#define VPU_MVA_IRAM_CORE1	(0x81A00000)
 
 struct vpu_shmem_priv {
 	struct page **pages;
