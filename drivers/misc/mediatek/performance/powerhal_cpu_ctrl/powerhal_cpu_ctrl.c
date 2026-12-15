@@ -841,7 +841,8 @@ int adpf_set_threads(unsigned int sid, int *threadIds, int threadIds_size)
 
 int dsu_sport_mode(unsigned int mode)
 {
-#if !IS_ENABLED(CONFIG_MEDIATEK_CPU_DVFS)
+#if !IS_ENABLED(CONFIG_MEDIATEK_CPU_DVFS) && \
+	IS_ENABLED(CONFIG_MEDIATEK_CPUFREQ_DEBUG_LITE)
 	pr_debug("[%s] mode: %d",  __func__, mode);
 	cpufreq_set_cci_mode(mode);
 #endif
@@ -985,7 +986,7 @@ static void __exit powerhal_cpu_ctrl_exit(void)
 	kvfree(freq_max_request);
 }
 
-#if IS_BUILTIN(CONFIG_MTK_PERF_COMMON)
+#if IS_BUILTIN(CONFIG_MTK_PERFORMANCE_MODULE)
 late_initcall(powerhal_cpu_ctrl_init);
 #else
 module_init(powerhal_cpu_ctrl_init);

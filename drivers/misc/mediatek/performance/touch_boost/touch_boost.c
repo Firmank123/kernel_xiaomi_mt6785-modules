@@ -1128,7 +1128,7 @@ static void __exit touch_boost_exit(void)
 	kmem_cache_destroy(touch_boost_cache);
 }
 
-#if IS_BUILTIN(CONFIG_MTK_PERF_COMMON)
+#if IS_BUILTIN(CONFIG_MTK_PERFORMANCE_MODULE)
 late_initcall(touch_boost_init);
 #else
 module_init(touch_boost_init);
