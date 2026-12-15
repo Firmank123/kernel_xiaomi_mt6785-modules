@@ -783,10 +783,12 @@
 		status = "okay";
 	};
 
-	eem_fsm: eem_fsm@1100b000 {
+	eem_fsm: eem-fsm@1100b000 {
 		compatible = "mediatek,eem_fsm";
 		reg = <0 0x1100b000 0 0x1000>;
-		interrupts = <GIC_SPI 142 IRQ_TYPE_LEVEL_LOW>;
+		interrupts = <GIC_SPI 150 IRQ_TYPE_LEVEL_LOW>;
+		nvmem = <&efuse>;
+		nvmem-names = "mtk_efuse";
 		eem-status = <1>;
 		eem-initmon-little = <0xf>;
 		eem-initmon-big = <0xf>;
@@ -800,7 +802,7 @@
 		eem-offset-big = <0xff>;
 		eem-offset-cci = <0xff>;
 		eem-offset-gpu = <0xff>;
-		status = "disabled";
+		status = "okay";
 	};
 
 	memory_ssmr_features: memory-ssmr-features {

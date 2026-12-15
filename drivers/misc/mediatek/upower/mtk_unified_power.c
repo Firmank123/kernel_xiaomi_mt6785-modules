@@ -842,6 +842,9 @@ static int __init upower_init(void)
 	upower_init_lkgidx();
 	upower_init_volt();
 
+#if IS_ENABLED(CONFIG_MTK_STATIC_POWER_LEGACY)
+	mt_spower_init();
+#endif
 	upower_update_dyn_pwr();
 	upower_update_lkg_pwr();
 
