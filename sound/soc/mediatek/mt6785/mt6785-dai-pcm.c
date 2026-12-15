@@ -98,7 +98,7 @@ static const struct snd_kcontrol_new mtk_pcm_1_playback_ch2_mix[] = {
 	SOC_DAPM_SINGLE_AUTODISABLE("DL4_CH2", AFE_CONN8_1,
 				    I_DL4_CH2, 1, 0),
 	SOC_DAPM_SINGLE_AUTODISABLE("I2S2_CH2", AFE_CONN8,
-				    I_I2S2_CH1, 1, 0),
+				    I_I2S2_CH2, 1, 0),
 };
 
 static const struct snd_kcontrol_new mtk_pcm_1_playback_ch4_mix[] = {
@@ -114,8 +114,6 @@ static const struct snd_kcontrol_new mtk_pcm_1_playback_ch4_mix[] = {
 				    I_I2S2_CH2, 1, 0),
 	SOC_DAPM_SINGLE_AUTODISABLE("DL4_CH1", AFE_CONN27_1,
 				    I_DL4_CH1, 1, 0),
-	SOC_DAPM_SINGLE_AUTODISABLE("I2S2_CH1", AFE_CONN17,
-				    I_I2S2_CH1, 1, 0),
 };
 
 static const struct snd_kcontrol_new mtk_pcm_2_playback_ch1_mix[] = {
@@ -270,15 +268,21 @@ static int mtk_dai_pcm_hw_params(struct snd_pcm_substream *substream,
 	unsigned int rate_reg = mt6785_rate_transform(afe->dev, rate, dai->id);
 	unsigned int pcm_con = 0;
 
-	dev_info(afe->dev, "%s(), id %d, stream %d, rate %d, rate_reg %d, widget active %d\n",
-		 __func__,
-		 dai->id,
-		 substream->stream,
-		 rate,
-		 rate_reg,
-		 dai->stream[substream->stream].widget->active);
+	struct snd_soc_dapm_widget *p_w =
+		dai->stream[SNDRV_PCM_STREAM_PLAYBACK].widget;
+	struct snd_soc_dapm_widget *c_w =
+		dai->stream[SNDRV_PCM_STREAM_CAPTURE].widget;
 
-	if (dai->stream[substream->stream].widget->active)
+	dev_dbg(afe->dev, "%s(), id %d, stream %d, rate %d, rate_reg %d, widget active p %d, c %d\n",
+		__func__,
+		dai->id,
+		substream->stream,
+		rate,
+		rate_reg,
+		p_w ? p_w->active : 0,
+		c_w ? c_w->active : 0);
+
+	if ((p_w && p_w->active) || (c_w && c_w->active))
 		return 0;
 
 	switch (dai->id) {

@@ -141,8 +141,8 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 	int fs;
 	int ret = 0;
 
-	dev_info(afe->dev, "%s(), %s cmd %d, irq_id %d\n",
-		 __func__, memif->data->name, cmd, irq_id);
+	dev_dbg(afe->dev, "%s(), %s cmd %d, irq_id %d\n",
+		__func__, memif->data->name, cmd, irq_id);
 
 	switch (cmd) {
 	case SNDRV_PCM_TRIGGER_START:
@@ -3077,7 +3077,6 @@ static bool mt6785_is_volatile_reg(struct device *dev, unsigned int reg)
 	case AFE_ASRC_2CH_CON8:
 	case AFE_ADDA_MTKAIF_MON0:
 	case AFE_ADDA_MTKAIF_MON1:
-	case AFE_AUD_PAD_TOP:
 	case AFE_DL_NLE_R_MON0:
 	case AFE_DL_NLE_R_MON1:
 	case AFE_DL_NLE_R_MON2:
@@ -3200,7 +3199,7 @@ static int mt6785_afe_runtime_suspend(struct device *dev)
 	unsigned int value;
 	int ret;
 
-	dev_info(afe->dev, "%s()\n", __func__);
+	dev_dbg(afe->dev, "%s()\n", __func__);
 
 	if (!afe->regmap)
 		goto skip_regmap;
@@ -3241,7 +3240,7 @@ static int mt6785_afe_runtime_resume(struct device *dev)
 	struct mtk_base_afe *afe = dev_get_drvdata(dev);
 	int ret;
 
-	dev_info(afe->dev, "%s()\n", __func__);
+	dev_dbg(afe->dev, "%s()\n", __func__);
 
 	ret = mt6785_afe_enable_clock(afe);
 	if (ret)
