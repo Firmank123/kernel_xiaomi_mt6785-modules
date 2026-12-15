@@ -11,6 +11,8 @@
 
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 #include <scp_audio_ipi.h>
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+#include <scp.h>
 #endif
 
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
@@ -275,7 +277,7 @@ static void audio_ipi_msg_dispatcher(int id, void *data, unsigned int len)
 
 void audio_messenger_ipi_init(void)
 {
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO) || IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 	int ret_scp = 0;
 #endif
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
@@ -291,6 +293,15 @@ void audio_messenger_ipi_init(void)
 			   "audio");
 		if (ret_scp != 0)
 			pr_notice("scp_audio_ipi_registration fail!!");
+	}
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+	if (is_audio_scp_support()) {
+		ret_scp = scp_ipi_registration(
+			   IPI_AUDIO,
+			   audio_ipi_msg_dispatcher,
+			   "audio");
+		if (ret_scp != 0)
+			pr_notice("scp_ipi_registration fail!!");
 	}
 #endif
 

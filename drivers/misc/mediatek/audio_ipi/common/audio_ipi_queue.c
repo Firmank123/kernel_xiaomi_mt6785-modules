@@ -14,6 +14,8 @@
 
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 #include <scp_audio_ipi.h>
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+#include <scp.h>
 #endif
 
 #include "audio_log.h"

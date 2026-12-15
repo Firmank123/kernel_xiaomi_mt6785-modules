@@ -30,6 +30,8 @@
 #include <scp_helper.h>
 #include <scp_audio_ipi.h>
 #include <scp_feature_define.h>
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+#include <scp.h>
 #endif
 
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
@@ -431,8 +433,8 @@ int audio_ipi_init_dsp_hifi3(const uint32_t dsp_id)
 }
 #endif
 
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
-/* CM4 reboot */
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO) || IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+/* SCP reboot */
 static int audio_ctrl_event_receive_scp(
 	struct notifier_block *this,
 	unsigned long event,
@@ -440,13 +442,17 @@ static int audio_ctrl_event_receive_scp(
 {
 	struct ipi_queue_handler_t *handler = NULL;
 	uint8_t scene = 0;
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+	const uint32_t scp_dsp_id = AUDIO_OPENDSP_USE_RV_A;
+#else
+	const uint32_t scp_dsp_id = AUDIO_OPENDSP_USE_CM4_A;
+#endif
 
 	switch (event) {
 	case SCP_EVENT_STOP:
 		for (scene = 0; scene < TASK_SCENE_SIZE; scene++) {
-			if (audio_get_dsp_id(scene) ==
-			    AUDIO_OPENDSP_USE_RV_A) {
-				set_ipi_dma_flag(AUDIO_OPENDSP_USE_RV_A, false);
+			if (audio_get_dsp_id(scene) == scp_dsp_id) {
+				set_ipi_dma_flag(scp_dsp_id, false);
 
 				handler = get_ipi_queue_handler(scene);
 				if (handler != NULL)
@@ -455,7 +461,9 @@ static int audio_ctrl_event_receive_scp(
 		}
 		break;
 	case SCP_EVENT_READY:
-		audio_ipi_dma_init_dsp(AUDIO_OPENDSP_USE_RV_A);
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+		audio_ipi_dma_init_dsp(scp_dsp_id);
+#endif
 		break;
 	default:
 		pr_info("event %lu err", event);
@@ -466,7 +474,9 @@ static int audio_ctrl_event_receive_scp(
 static struct notifier_block audio_ctrl_notifier_scp = {
 	.notifier_call = audio_ctrl_event_receive_scp,
 };
+#endif
 
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 static int audio_ipi_init_dsp_rv(void)
 {
 	int ret = 0;
@@ -667,7 +677,7 @@ static int __init audio_ipi_init(void)
 	adsp_register_notify(&audio_ctrl_notifier);
 #endif
 
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO) || IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 	if (is_audio_scp_support())
 		scp_A_register_notify(&audio_ctrl_notifier_scp);
 #endif
