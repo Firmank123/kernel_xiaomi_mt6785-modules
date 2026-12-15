@@ -151,8 +151,10 @@ int sspm_reserve_memory_init(struct platform_device *pdev)
 
 	sspm_reserve_memory_ioremap(sspm_pdev);
 
-	if (sspm_mem_base_phys == 0)
+	if (sspm_mem_base_phys == 0) {
+		pr_err("[SSPM] reserved memory phys base is 0\n");
 		return -1;
+	}
 	/* Get reserved memory */
 	ret = of_property_read_string(pdev->dev.of_node, "sspm_mem_key",
 			&mem_key);
