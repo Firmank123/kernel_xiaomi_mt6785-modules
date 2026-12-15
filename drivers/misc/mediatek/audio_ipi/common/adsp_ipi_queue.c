@@ -36,6 +36,8 @@
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 #include <scp_helper.h>
 #include <scp_audio_ipi.h>
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+#include <scp.h>
 #endif
 
 #include <audio_messenger_ipi.h>
@@ -1164,7 +1166,7 @@ static int audio_ipi_send_msg_to_adsp(const struct dsp_msg_t *p_dsp_msg,
 static int audio_ipi_send_msg_to_scp(struct dsp_msg_t *p_dsp_msg,
 				     const uint32_t dsp_id)
 {
-#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO) && !IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 	DUMP_IPC_MSG("DSP not support!!", p_dsp_msg);
 	return -ENODEV;
 #else
@@ -1182,12 +1184,21 @@ static int audio_ipi_send_msg_to_scp(struct dsp_msg_t *p_dsp_msg,
 	if (core_id == 0xFFFFFFFF)
 		return -ENODEV;
 
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 	ret = scp_send_message(
 		      (enum scp_audio_ipi_id)p_dsp_msg->ipi_id,
 		      (void *)p_dsp_msg->buf,
 		      p_dsp_msg->len,
 		      1, /* wait until sent or timeout */
 		      (enum scp_core_id)core_id);
+#else
+	ret = scp_ipi_send(
+		      (enum ipi_id)p_dsp_msg->ipi_id,
+		      (void *)p_dsp_msg->buf,
+		      p_dsp_msg->len,
+		      0, /* avoid busy waiting */
+		      (enum scp_core_id)core_id);
+#endif
 
 	if (ret == SCP_IPI_DONE)
 		ret = 0;

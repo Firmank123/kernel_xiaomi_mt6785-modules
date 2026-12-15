@@ -32,6 +32,8 @@
 #include <scp_helper.h>
 #include <scp_audio_ipi.h>
 #include <scp_feature_define.h>
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+#include <scp.h>
 #endif
 
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)

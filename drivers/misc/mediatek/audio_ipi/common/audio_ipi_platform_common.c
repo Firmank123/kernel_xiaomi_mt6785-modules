@@ -12,6 +12,8 @@
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 #include <scp_audio_ipi.h>
 #include <scp_helper.h>
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+#include <scp.h>
 #endif
 
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
@@ -112,7 +114,7 @@ uint32_t scp_cid_to_ipi_dsp_id(const uint32_t core_id) /* enum scp_core_id */
 {
 	uint32_t dsp_id = AUDIO_OPENDSP_ID_INVALID;
 
-#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO) && !IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 	pr_notice("scp not enabled!! core_id %u", core_id);
 	return dsp_id;
 #else
@@ -121,7 +123,11 @@ uint32_t scp_cid_to_ipi_dsp_id(const uint32_t core_id) /* enum scp_core_id */
 		return AUDIO_OPENDSP_ID_INVALID;
 	}
 
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 	dsp_id = core_id + AUDIO_OPENDSP_USE_RV_A;
+#else
+	dsp_id = core_id + AUDIO_OPENDSP_USE_CM4_A;
+#endif
 	if (dsp_id > NUM_OPENDSP_TYPE) {
 		pr_notice("invalid core_id %u", core_id);
 		return AUDIO_OPENDSP_ID_INVALID;
@@ -135,14 +141,21 @@ uint32_t ipi_dsp_id_to_scp_cid(const uint32_t dsp_id)
 {
 	uint32_t core_id = 0xFFFFFFFF;
 
-#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO) && !IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 	pr_notice("scp not enabled!! dsp_id %u", dsp_id);
 	return core_id;
 #else
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 	if (dsp_id != AUDIO_OPENDSP_USE_RV_A)
 		return 0xFFFFFFFF;
 
 	core_id = dsp_id - AUDIO_OPENDSP_USE_RV_A;
+#else
+	if (dsp_id != AUDIO_OPENDSP_USE_CM4_A)
+		return 0xFFFFFFFF;
+
+	core_id = dsp_id - AUDIO_OPENDSP_USE_CM4_A;
+#endif
 	if (core_id >= SCP_CORE_TOTAL) {
 		pr_notice("invalid cid %u, total %u", core_id, SCP_CORE_TOTAL);
 		return 0xFFFFFFFF;
@@ -155,7 +168,7 @@ uint32_t ipi_dsp_id_to_scp_cid(const uint32_t dsp_id)
 
 bool is_audio_use_scp(const uint32_t dsp_id)
 {
-#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO) && !IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 	return false;
 #else
 	if (dsp_id >= NUM_OPENDSP_TYPE)
@@ -176,10 +189,12 @@ bool is_audio_scp_support(void)
 	static bool init_flag;
 
 	if (init_flag == false) {
-#if !IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
-		is_audio_scp_ipi_support = false;
-#else
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 		is_audio_scp_ipi_support = is_audio_mbox_init_done();
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+		is_audio_scp_ipi_support = true;
+#else
+		is_audio_scp_ipi_support = false;
 #endif
 		init_flag = true;
 		pr_info("%s is_audio_mbox_init_done %d",
@@ -202,7 +217,7 @@ bool is_audio_dsp_support(const uint32_t dsp_id)
 	case AUDIO_OPENDSP_USE_CM4_A:
 	case AUDIO_OPENDSP_USE_CM4_B:
 	case AUDIO_OPENDSP_USE_RV_A:
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO) || IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 		ret = is_audio_use_scp(dsp_id);
 #endif
 		break;
@@ -233,6 +248,8 @@ bool is_audio_dsp_ready(const uint32_t dsp_id)
 	} else if (is_audio_use_scp(dsp_id)) {
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 		ret = (is_scp_ready(ipi_dsp_id_to_scp_cid(dsp_id)) == 1);
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+		ret = (is_scp_ready(ipi_dsp_id_to_scp_cid(dsp_id)) == 1);
 #endif
 	} else
 		pr_notice("dsp_id %u not support!!", dsp_id);
@@ -260,6 +277,8 @@ uint32_t audio_get_audio_ipi_id_by_dsp(const uint32_t dsp_id)
 	} else if (is_audio_use_scp(dsp_id)) {
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 		audio_ipi_id = SCP_AUDIO_IPI_AUDIO;
+#elif IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
+		audio_ipi_id = IPI_AUDIO;
 #endif
 	} else
 		pr_notice("dsp_id %u not support!!", dsp_id);
@@ -277,7 +296,7 @@ uint8_t get_audio_controller_task(const uint32_t dsp_id)
 	uint8_t task = TASK_SCENE_INVALID;
 
 	switch (dsp_id) {
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO) || IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 	case AUDIO_OPENDSP_USE_CM4_A:
 		task = TASK_SCENE_AUDIO_CONTROLLER_CM4;
 		break;
@@ -316,7 +335,7 @@ int get_reserve_mem_size(const uint32_t dsp_id,
 	switch (dsp_id) {
 	case AUDIO_OPENDSP_USE_CM4_A:
 	case AUDIO_OPENDSP_USE_RV_A:
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO) || IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 		*mem_id = AUDIO_IPI_MEM_ID;
 		*size = (uint32_t)scp_get_reserve_mem_size(*mem_id);
 		ret = 0;
@@ -353,7 +372,7 @@ void *get_reserve_mem_virt(const uint32_t dsp_id, const uint32_t mem_id)
 	switch (dsp_id) {
 	case AUDIO_OPENDSP_USE_CM4_A:
 	case AUDIO_OPENDSP_USE_RV_A:
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO) || IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 		addr_mem_virt = (void *)scp_get_reserve_mem_virt(mem_id);
 #endif
 		break;
@@ -380,7 +399,7 @@ phys_addr_t get_reserve_mem_phys(const uint32_t dsp_id, const uint32_t mem_id)
 	switch (dsp_id) {
 	case AUDIO_OPENDSP_USE_CM4_A:
 	case AUDIO_OPENDSP_USE_RV_A:
-#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO) || IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT)
 		addr_mem_phys = scp_get_reserve_mem_phys(mem_id);
 #endif
 		break;
