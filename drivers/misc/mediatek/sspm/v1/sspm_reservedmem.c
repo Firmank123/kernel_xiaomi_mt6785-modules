@@ -151,13 +151,15 @@ int sspm_reserve_memory_init(struct platform_device *pdev)
 
 	sspm_reserve_memory_ioremap(sspm_pdev);
 
-	if (sspm_mem_base_phys == 0)
+	if (sspm_mem_base_phys == 0) {
+		pr_err("[SSPM] reserved memory phys base is 0\n");
 		return -1;
+	}
 	/* Get reserved memory */
 	ret = of_property_read_string(pdev->dev.of_node, "sspm_mem_key",
 			&mem_key);
 	if (ret) {
-		pr_info("[SSPM] cannot find property\n");
+		pr_err("[SSPM] cannot find sspm_mem_key property\n");
 		return -EINVAL;
 	}
 
@@ -244,8 +246,11 @@ int sspm_sbuf_init(void)
 			IORESOURCE_MEM, "sspm_base");
 		sspm_base = devm_ioremap_resource(dev, res);
 
-		if (IS_ERR((void const *) sspm_base))
+		if (IS_ERR((void const *) sspm_base)) {
+			pr_err("[SSPM] ioremap sspm_base failed (%ld)\n",
+			       PTR_ERR(sspm_base));
 			return -1;
+		}
 	}
 	return 0;
 }

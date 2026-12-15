@@ -165,7 +165,7 @@ unsigned int is_sspm_ready(void)
 }
 EXPORT_SYMBOL_GPL(is_sspm_ready);
 
-static int __init sspm_module_init(void)
+static int sspm_module_init(void)
 {
 	if (sspm_sysfs_init()) {
 		pr_err("[SSPM] Sysfs Init Failed\n");
@@ -181,7 +181,7 @@ static int __init sspm_module_init(void)
 #endif
 
 	if (sspm_timesync_init()) {
-		pr_debug("SSPM timesync init fail\n");
+		pr_err("[SSPM] timesync init fail\n");
 		return -1;
 	}
 
@@ -195,7 +195,7 @@ static int __init sspm_module_init(void)
 	return 0;
 }
 
-static int __init sspm_device_probe(struct platform_device *pdev)
+static int sspm_device_probe(struct platform_device *pdev)
 {
 	struct resource *res;
 	struct device *dev = &pdev->dev;
