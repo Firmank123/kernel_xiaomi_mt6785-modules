@@ -231,8 +231,10 @@ void adsp_aed_worker(struct work_struct *ws)
 #endif
 
 	/* stop adsp, set reset state */
-	for (cid = 0; cid < ADSP_CORE_TOTAL; cid++) {
+	for (cid = 0; cid < MT6785_ADSP_CORE_NUM; cid++) {
 		pdata = get_adsp_core_by_id(cid);
+		if (!pdata)
+			continue;
 		set_adsp_state(pdata, ADSP_RESET);
 		complete_all(&pdata->done);
 	}
@@ -348,11 +350,11 @@ void get_adsp_misc_buffer(unsigned long *vaddr, unsigned long *size)
 	unsigned int w_pos, r_pos, buf_size;
 	unsigned int data_len[2];
 	unsigned int id = 0, n = 0;
-	unsigned int part_len = ADSP_MISC_BUF_SIZE / ADSP_CORE_TOTAL;
+	unsigned int part_len = ADSP_MISC_BUF_SIZE / MT6785_ADSP_CORE_NUM;
 
 	memset(buf, 0, ADSP_KE_DUMP_LEN);
 
-	for (id = 0; id < ADSP_CORE_TOTAL; id++) {
+	for (id = 0; id < MT6785_ADSP_CORE_NUM; id++) {
 		w_pos = 0;
 		pdata = get_adsp_core_by_id(id);
 		if (!pdata || !pdata->log_ctrl ||

@@ -42,11 +42,15 @@ struct adsp_priv *_get_adsp_core(void *ptr, int id)
 
 void set_adsp_state(struct adsp_priv *pdata, int state)
 {
+	if (unlikely(!pdata))
+		return;
 	pdata->state = state;
 }
 
 int get_adsp_state(struct adsp_priv *pdata)
 {
+	if (unlikely(!pdata))
+		return ADSP_RESET;
 	return pdata->state;
 }
 
