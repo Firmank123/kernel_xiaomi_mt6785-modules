@@ -3551,6 +3551,12 @@ int vpu_init_hw(int core_s, struct vpu_device *device)
 			ret = vpu_alloc_shared_memory(
 					&(vpu_service_cores[i].work_buf),
 					&mem_param);
+			if (ret) {
+				LOG_ERR("core(%d):fail to allocate %s! ret=%d\n",
+					i,
+					"working buffer", ret);
+				goto out;
+			}
 
 			vpu_service_cores[i].work_buf_logsize = 0;
 
@@ -3559,12 +3565,6 @@ int vpu_init_hw(int core_s, struct vpu_device *device)
 				(unsigned long)
 				    (vpu_service_cores[i].work_buf->va),
 				vpu_service_cores[i].work_buf->pa);
-			if (ret) {
-				LOG_ERR("core(%d):fail to allocate %s!\n",
-					i,
-					"working buffer");
-				goto out;
-			}
 
 			/* execution kernel library */
 			/* need in reserved region, set end as the end of
@@ -3586,18 +3586,18 @@ int vpu_init_hw(int core_s, struct vpu_device *device)
 			ret = vpu_alloc_shared_memory(
 					&(vpu_service_cores[i].exec_kernel_lib),
 					&mem_param);
+			if (ret) {
+				LOG_ERR("core(%d):fail to allocate %s! ret=%d\n",
+						i,
+						"kernel_lib buffer", ret);
+				goto out;
+			}
 
 			LOG_INF("core(%d):kernel_lib va (0x%lx),pa(0x%x)\n",
 				i,
 				(unsigned long)
 				    (vpu_service_cores[i].exec_kernel_lib->va),
 				vpu_service_cores[i].exec_kernel_lib->pa);
-			if (ret) {
-				LOG_ERR("core(%d):fail to allocate %s!\n",
-						i,
-						"kernel_lib buffer");
-				goto out;
-			}
 		}
 		/* multi-core shared  */
 		/* need in reserved region, set end as the end of reserved
@@ -3608,13 +3608,14 @@ int vpu_init_hw(int core_s, struct vpu_device *device)
 		mem_param.size = VPU_SIZE_SHARED_DATA;
 		mem_param.fixed_addr = VPU_MVA_SHARED_DATA;
 		ret = vpu_alloc_shared_memory(&(core_shared_data), &mem_param);
+		if (ret) {
+			LOG_ERR("fail to allocate shared_data buffer! ret=%d\n",
+				ret);
+			goto out;
+		}
 		LOG_DBG("shared_data va (0x%lx),pa(0x%x)",
 				(unsigned long)(core_shared_data->va),
 				core_shared_data->pa);
-		if (ret) {
-			LOG_ERR("fail to allocate working buffer!\n");
-			goto out;
-		}
 
 		wq = create_workqueue("vpu_wq");
 		g_func_mask = 0x0;
@@ -5230,6 +5231,9 @@ int vpu_alloc_shared_memory(struct vpu_shared_memory **shmem,
 					iommu_unmap(domain, param->fixed_addr,
 						    mapped);
 				ret = mapped < 0 ? (int)mapped : -ENOMEM;
+				LOG_ERR("iommu_map_sgtable failed: iova=0x%x size=0x%zx mapped=%zd ret=%d\n",
+					param->fixed_addr, aligned_size,
+					mapped, ret);
 				goto err_free_sgt;
 			}
 			priv->fixed = true;
@@ -5240,8 +5244,11 @@ int vpu_alloc_shared_memory(struct vpu_shared_memory **shmem,
 		} else {
 			ret = dma_map_sgtable(vpu_dev->dev[0], &priv->sgt,
 					      DMA_BIDIRECTIONAL, 0);
-			if (ret)
+			if (ret) {
+				LOG_ERR("dma_map_sgtable failed: size=0x%zx ret=%d\n",
+					aligned_size, ret);
 				goto err_free_sgt;
+			}
 			priv->fixed = false;
 			priv->iova_mapped = true;
 			priv->mapped_size = aligned_size;
