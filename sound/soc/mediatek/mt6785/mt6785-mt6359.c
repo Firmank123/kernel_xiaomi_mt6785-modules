@@ -1252,7 +1252,7 @@ SND_SOC_DAILINK_DEFS(mt6785_link_67,
 SND_SOC_DAILINK_DEFS(mt6785_link_68,
 	DAILINK_COMP_ARRAY(COMP_CPU("snd-soc-dummy-dai")),
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
-	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd-scp-ultra")));
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd_scp_ultra")));
 #endif
 
 static struct snd_soc_dai_link mt6785_mt6359_dai_links[] = {
