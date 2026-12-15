@@ -1234,7 +1234,7 @@ SND_SOC_DAILINK_DEFS(mt6785_link_64,
 SND_SOC_DAILINK_DEFS(mt6785_link_65,
 	DAILINK_COMP_ARRAY(COMP_CPU("audio_task_capture_raw_dai")),
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
-	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd_audio_dsp")));
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd-audio-dsp")));
 #endif
 #ifdef CONFIG_MTK_VOW_SUPPORT
 SND_SOC_DAILINK_DEFS(mt6785_link_66,
@@ -1252,7 +1252,7 @@ SND_SOC_DAILINK_DEFS(mt6785_link_67,
 SND_SOC_DAILINK_DEFS(mt6785_link_68,
 	DAILINK_COMP_ARRAY(COMP_CPU("snd-soc-dummy-dai")),
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
-	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd_scp_ultra")));
+	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd-scp-ultra")));
 #endif
 
 static struct snd_soc_dai_link mt6785_mt6359_dai_links[] = {
