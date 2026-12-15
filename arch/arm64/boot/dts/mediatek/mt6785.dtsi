@@ -226,7 +226,7 @@
 
 		cci_opp_0: opp-500000000 {
 			opp-hz = /bits/ 64 <500000000>;
-			opp-microvolt = <600000>;
+			opp-microvolt = <625000>;
 		};
 		cci_opp_1: opp-560000000 {
 			opp-hz = /bits/ 64 <560000000>;
@@ -296,7 +296,7 @@
 
 		opp-500000000 {
 			opp-hz = /bits/ 64 <500000000>;
-			opp-microvolt = <600000>;
+			opp-microvolt = <625000>;
 			required-opps = <&cci_opp_0>;
 		};
 		opp-774000000 {
