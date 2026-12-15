@@ -74,3 +74,6 @@ endif
 ifneq ($(wildcard $(srctree)/$(src)/mtk_cm_mgr_mt6781.c),)
 obj-${CONFIG_MTK_CM_MGR_MT6781} += mtk_cm_mgr_mt6781.o
 endif
+ifneq ($(wildcard $(srctree)/$(src)/mtk_cm_mgr_mt6785.c),)
+obj-${CONFIG_MTK_CM_MGR_MT6785} += mtk_cm_mgr_mt6785.o
+endif
