@@ -3424,10 +3424,12 @@ int vpu_init_hw(int core_s, struct vpu_device *device)
 
 	ret = request_irq(device->irq_num[core],
 		(irq_handler_t)VPU_ISR_CB_TBL[core].isr_fp,
-		device->irq_trig_level,
+		IRQF_TRIGGER_NONE,
 		(const char *)VPU_ISR_CB_TBL[core].device_name, NULL);
 	if (ret) {
-		LOG_ERR("[vpu_%d]fail to request vpu irq!\n", core);
+		LOG_ERR("[vpu_%d]fail to request vpu irq(%d, trig=0x%x) ret=%d\n",
+			core, device->irq_num[core],
+			device->irq_trig_level, ret);
 		goto out;
 	}
 #endif
@@ -5391,6 +5393,13 @@ int vpu_dump_mesg_seq(struct seq_file *s, int core_s)
 	char *log_a_pos = NULL;
 	bool jump_out = false;
 	unsigned int core = (unsigned int)core_s;
+
+	if (core >= MTK_VPU_CORE || !vpu_service_cores[core].work_buf ||
+	    !vpu_service_cores[core].work_buf->va) {
+		vpu_print_seq(s, "=== VPU_%d Log Buffer unavailable ===\n",
+			      core);
+		return 0;
+	}
 
 	log_buf = (char *)
 		((uintptr_t)vpu_service_cores[core].work_buf->va +

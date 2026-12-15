@@ -4297,7 +4297,6 @@
 		compatible = "mediatek,vpu_core1";
 		reg = <0 0x19200000 0 0x94000>;
 		interrupts = <GIC_SPI 326 IRQ_TYPE_LEVEL_LOW>;
-		power-domains = <&scpsys MT6785_POWER_DOMAIN_VPU_CORE1>;
 	};
 
 	apu_dvfs: apu_dvfs@19180000 {
