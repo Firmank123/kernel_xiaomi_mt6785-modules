@@ -563,8 +563,6 @@ static int wl2866d_regulator_get_voltage(struct regulator_dev *rdev)
 	int rc;
 	int uv;
 
-	printk(KERN_ERR "%s reg1 is %d\n",__func__,fan_reg->offset);
-	printk(KERN_ERR "%s reg2 is %d\n",__func__,LDO_VSET_REG(fan_reg->offset));
 	rc = wl2866d_i2c_read(camera_chip->regmap, LDO_VSET_REG(fan_reg->offset), &vset, 1);
 	if (rc < 0) {
 		wl2866d_err(fan_reg,

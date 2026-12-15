@@ -673,7 +673,9 @@ int get_charger_zcv(struct mtk_charger *info,
 		return 0;
 
 	ret = charger_dev_get_zcv(chg, &zcv);
-	if (ret < 0)
+	if (ret == -EOPNOTSUPP)
+		chr_debug("%s: get charger zcv not supported\n", __func__);
+	else if (ret < 0)
 		chr_err("%s: get charger zcv failed: %d\n", __func__, ret);
 	else
 		ret = zcv;

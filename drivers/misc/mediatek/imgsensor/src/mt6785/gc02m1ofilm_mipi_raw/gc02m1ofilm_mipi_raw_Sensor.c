@@ -35,7 +35,7 @@
 
 #define PFX "GC02M1OFILM_MIPI_RAW_camera_sensor"
 #define LOG_1 LOG_INF("GC02M1,MIPI 1LANE\n")
-#define LOG_INF(format, args...)    pr_err(PFX "[%s] " format, __func__, ##args)
+#define LOG_INF(format, args...)    pr_debug(PFX "[%s] " format, __func__, ##args)
 
 #define USER_OTP 0
 #define MULTI_WRITE    1

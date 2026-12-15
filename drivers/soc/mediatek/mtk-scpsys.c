@@ -1707,7 +1707,7 @@ static int mtk_pd_get_regmap(struct platform_device *pdev, struct regmap **regma
 	}
 
 	if (PTR_ERR(*regmap) == -ENODEV) {
-		dev_notice(&pdev->dev, "%s regmap is null(%ld)\n",
+		dev_dbg(&pdev->dev, "%s regmap is null(%ld)\n",
 				name, PTR_ERR(*regmap));
 
 		*regmap = NULL;

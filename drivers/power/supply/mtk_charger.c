@@ -6010,7 +6010,7 @@ static int psy_charger_get_property(struct power_supply *psy,
 			val->intval = false;
 			alg = get_chg_alg_by_name("pe5");
 			if (alg == NULL)
-				chr_err("get pe5 fail\n");
+				chr_debug("get pe5 fail\n");
 			else {
 				ret = chg_alg_is_algo_ready(alg);
 				if (ret == ALG_RUNNING)

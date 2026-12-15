@@ -1486,6 +1486,13 @@ static int rt_regmap_check(struct rt_regmap_device *rd)
 	return 0;
 }
 
+static void rt_regmap_dev_release(struct device *dev)
+{
+	struct rt_regmap_device *rd = container_of(dev, struct rt_regmap_device, dev);
+
+	kfree(rd);
+}
+
 struct rt_regmap_device *rt_regmap_device_register_ex
 			(struct rt_regmap_properties *props,
 			 struct rt_regmap_fops *rops,
@@ -1527,10 +1534,12 @@ struct rt_regmap_device *rt_regmap_device_register_ex
 	}
 
 	dev_set_name(&rd->dev, "rt_regmap_%s", rd->props.name);
+	rd->dev.release = rt_regmap_dev_release;
 	ret = device_register(&rd->dev);
 	if (ret) {
 		pr_notice("%s device register fail(%d)\n", __func__, ret);
-		goto out;
+		put_device(&rd->dev);
+		return NULL;
 	}
 
 	rd->err_msg = devm_kzalloc(&rd->dev, ERR_MSG_SIZE, GFP_KERNEL);
@@ -1582,6 +1591,7 @@ err_debug:
 err_cacheinit:
 err_msgalloc:
 	device_unregister(&rd->dev);
+	return NULL;
 out:
 	kfree(rd);
 	return NULL;
@@ -1600,7 +1610,6 @@ void rt_regmap_device_unregister(struct rt_regmap_device *rd)
 	debugfs_remove_recursive(rd->rt_den);
 #endif /* CONFIG_DEBUG_FS */
 	device_unregister(&rd->dev);
-	kfree(rd);
 }
 EXPORT_SYMBOL(rt_regmap_device_unregister);
 
@@ -1626,7 +1635,6 @@ void regmap_plat_exit(void)
 
 MODULE_DESCRIPTION("Richtek regmap Driver");
 MODULE_AUTHOR("Jeff Chang <jeff_chang@richtek.com>");
-MODULE_VERSION(RT_REGMAP_VERSION);
 MODULE_LICENSE("GPL");
 
 /* Release Note
