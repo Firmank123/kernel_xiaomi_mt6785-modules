@@ -1506,7 +1506,7 @@ static int __init fpsgo_init(void)
 	return 0;
 }
 
-#if !IS_ENABLED(CONFIG_ARM64)
+#if !IS_ENABLED(CONFIG_ARM64) || IS_BUILTIN(CONFIG_MTK_FPSGO_V3)
 late_initcall_sync(fpsgo_init);
 #else
 module_init(fpsgo_init);
