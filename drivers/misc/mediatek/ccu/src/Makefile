@@ -27,4 +27,5 @@ obj-$(CONFIG_MTK_CCU) += isp4/
 else
 obj-$(CONFIG_MTK_CCU_ISP4) += isp4/
 obj-$(CONFIG_MTK_CCU_ISP6S) += isp6s/
+obj-$(CONFIG_MTK_CCU_MT6785) += mt6785/
 endif

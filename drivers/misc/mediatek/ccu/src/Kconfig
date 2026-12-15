@@ -48,3 +48,11 @@ config MTK_CCU_ISP6S
 	  into the kernel.
 	  Select no to build the ISP6S CCU driver as
 	  a kernel module.
+
+config MTK_CCU_MT6785
+	bool "Build MT6785 CCU driver into kernel"
+	default n
+	depends on MTK_CCU
+	help
+	  Select yes to build the MT6785 CCU driver
+	  into the kernel.
