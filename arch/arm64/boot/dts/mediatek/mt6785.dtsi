@@ -923,6 +923,10 @@
 		status = "okay";
 	};
 
+	pbm: pbm {
+		compatible = "mediatek,pbm";
+	};
+
 	charger: charger {
 		compatible = "mediatek,charger";
 		gauge = <&mtk_gauge>;

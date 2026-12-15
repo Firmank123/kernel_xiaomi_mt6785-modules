@@ -31,7 +31,9 @@
 #endif
 #if IS_ENABLED(CONFIG_MTK_PBM)
 #include "mtk_pbm.h"
+#if IS_ENABLED(CONFIG_MTK_MDPM) || IS_ENABLED(CONFIG_MTK_MDPM_LEGACY)
 #include "mtk_mdpm.h"
+#endif
 #endif
 #include "ccci_config.h"
 #include "ccci_common_config.h"
@@ -476,7 +478,8 @@ static void md_cd_smem_sub_region_init_old(struct ccci_modem *md)
 	addr[i++] = 0x44444444; /* Guard pattern 1 tail */
 	addr[i++] = 0x44444444; /* Guard pattern 2 tail */
 
-#if IS_ENABLED(CONFIG_MTK_PBM)
+#if IS_ENABLED(CONFIG_MTK_PBM) && \
+	(IS_ENABLED(CONFIG_MTK_MDPM) || IS_ENABLED(CONFIG_MTK_MDPM_LEGACY))
 	addr += CCCI_SMEM_SIZE_DBM_GUARD;
 	init_md_section_level(KR_MD1, addr);
 #endif
@@ -484,7 +487,8 @@ static void md_cd_smem_sub_region_init_old(struct ccci_modem *md)
 
 static void md_cd_smem_sub_region_init_new(struct ccci_modem *md)
 {
-#if IS_ENABLED(CONFIG_MTK_PBM)
+#if IS_ENABLED(CONFIG_MTK_PBM) && \
+	(IS_ENABLED(CONFIG_MTK_MDPM) || IS_ENABLED(CONFIG_MTK_MDPM_LEGACY))
 	int __iomem *addr;
 	struct ccci_smem_region *dbm =
 		ccci_md_get_smem_by_user_id(SMEM_USER_RAW_DBM);
