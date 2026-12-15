@@ -861,14 +861,20 @@ static snd_pcm_uframes_t mtk_dsphw_pcm_pointer_dl
 			pcm_ptr_bytes);
 	pcm_remap_ptr_bytes = dsp_word_size_align(pcm_remap_ptr_bytes);
 	if (pcm_remap_ptr_bytes >=
-	    dsp_mem->adsp_buf.aud_buffer.buf_bridge.bufLen)
-		pr_info("%s pcm_remap_ptr_bytes = %d",
-			__func__,
-			pcm_remap_ptr_bytes);
-	else
+	    dsp_mem->adsp_buf.aud_buffer.buf_bridge.bufLen) {
+		pr_debug("%s pcm_remap_ptr_bytes = %d\n",
+			 __func__,
+			 pcm_remap_ptr_bytes);
+		spin_lock_irqsave(ringbuf_lock, flags);
+		pcm_remap_ptr_bytes = (int)(dsp_mem->ring_buf.pRead -
+					    dsp_mem->ring_buf.pBufBase);
+		spin_unlock_irqrestore(ringbuf_lock, flags);
+		goto POINTER_RETURN_FRAMES;
+	} else {
 		dsp_mem->adsp_buf.aud_buffer.buf_bridge.pRead =
 			(dsp_mem->adsp_buf.aud_buffer.buf_bridge.pBufBase +
 			 pcm_remap_ptr_bytes);
+	}
 
 	spin_lock_irqsave(ringbuf_lock, flags);
 
@@ -1242,8 +1248,12 @@ RETRY:
 	dsp->dsp_mem[id].underflowed = 0;
 
 END:
-	pr_info("%s(), %s(%d) ret[%d] retry[%d]\n", __func__,
-		task_name, id, ret, retry_flag);
+	if (ret)
+		pr_info("%s(), %s(%d) ret[%d] retry[%d]\n", __func__,
+			task_name, id, ret, retry_flag);
+	else
+		pr_debug("%s(), %s(%d) ret[%d] retry[%d]\n", __func__,
+			 task_name, id, ret, retry_flag);
 	return ret;
 }
 
@@ -1261,7 +1271,7 @@ static int mtk_dsp_pcm_close(struct snd_soc_component *component,
 	int slc_sign = get_dsp_task_attr(id, ADSP_TASK_ATTR_ADSP_SLC_SIGN);
 #endif
 
-	pr_info("%s() %s\n", __func__, task_name);
+	pr_debug("%s() %s\n", __func__, task_name);
 #if IS_ENABLED(CONFIG_MTK_SLBC) && !IS_ENABLED(CONFIG_ADSP_SLB_LEGACY)
 	if (slc_sign && (id == AUDIO_TASK_VOIP_ID || id == AUDIO_TASK_DEEPBUFFER_ID)){
 		mutex_lock(&slc_mutex);
@@ -1468,12 +1478,12 @@ static int mtk_dsp_pcm_hw_prepare(struct snd_soc_component *component,
 	if (ret < 0)
 		pr_warn("%s set_audiobuffer_attribute err\n", __func__);
 
-	pr_info("%s(), %s start_threshold: %u stop_threshold: %u period_size: %d period_count: %d\n",
-		__func__, task_name,
-		adsp_buf->aud_buffer.start_threshold,
-		adsp_buf->aud_buffer.stop_threshold,
-		adsp_buf->aud_buffer.period_size,
-		adsp_buf->aud_buffer.period_count);
+	pr_debug("%s(), %s start_threshold: %u stop_threshold: %u period_size: %d period_count: %d\n",
+		 __func__, task_name,
+		 adsp_buf->aud_buffer.start_threshold,
+		 adsp_buf->aud_buffer.stop_threshold,
+		 adsp_buf->aud_buffer.period_size,
+		 adsp_buf->aud_buffer.period_count);
 
 	/* send audio_hw_buffer to SCP side */
 	memcpy(dsp_mem->msg_atod_share_buf.vir_addr, adsp_buf, sizeof(struct audio_hw_buffer));
@@ -1497,9 +1507,9 @@ static int mtk_dsp_start(struct snd_pcm_substream *substream,
 	struct mtk_base_dsp_mem *dsp_mem = &dsp->dsp_mem[id];
 	const char *task_name = get_str_by_dsp_dai_id(id);
 
-	dev_info(dsp->dev, "%s() %s %s\n",
-		 __func__, task_name,
-		 dsp_mem->underflowed ? "just underflow" : "");
+	dev_dbg(dsp->dev, "%s() %s %s\n",
+		__func__, task_name,
+		dsp_mem->underflowed ? "just underflow" : "");
 
 	dsp_mem->underflowed = 0;
 
@@ -1924,7 +1934,7 @@ static int mtk_dsp_probe(struct snd_soc_component *component)
 		spin_lock_init(&dsp->dsp_mem[id].ringbuf_lock);
 
 		dspscene = get_dspscene_by_dspdaiid(id);
-		if (dspscene < 0)
+		if (dspscene < 0 || dspscene >= TASK_SCENE_SIZE)
 			continue;
 
 		ret = audio_task_register_callback(dspscene, mtk_dsp_pcm_ipi_recv);

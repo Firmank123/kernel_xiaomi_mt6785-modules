@@ -760,8 +760,11 @@ static struct mtk_adsp_task_attr adsp_task_attr[AUDIO_TASK_DAI_NUM] = {
 
 static struct audio_dsp_dram *mtk_get_adsp_sharemem_block(int audio_task_id)
 {
-	if (audio_task_id > AUDIO_TASK_DAI_NUM)
-		pr_info("%s err\n", __func__);
+	if (audio_task_id < 0 || audio_task_id >= AUDIO_TASK_DAI_NUM) {
+		pr_debug("%s invalid audio_task_id = %d\n",
+			 __func__, audio_task_id);
+		return NULL;
+	}
 
 	switch (audio_task_id) {
 	case AUDIO_TASK_VOIP_ID:
@@ -776,6 +779,8 @@ static struct audio_dsp_dram *mtk_get_adsp_sharemem_block(int audio_task_id)
 		return adsp_sharemem_dynamic_mblock;
 	case AUDIO_TASK_PLAYBACK_ID:
 		return adsp_sharemem_playback_mblock;
+	case AUDIO_TASK_MUSIC_ID:
+		return NULL;
 	case AUDIO_TASK_CAPTURE_UL1_ID:
 		return adsp_sharemem_capture_ul1_mblock;
 	case AUDIO_TASK_A2DP_ID:
@@ -877,7 +882,7 @@ static struct audio_dsp_dram *mtk_get_adsp_sharemem_block(int audio_task_id)
 		return adsp_sharemem_capture_mch_mblock;
 #endif
 	default:
-		pr_info("%s err audio_task_id = %d\n", __func__, audio_task_id);
+		pr_debug("%s err audio_task_id = %d\n", __func__, audio_task_id);
 	}
 
 	return NULL;
@@ -1596,6 +1601,9 @@ int adsp_task_init(int task_id, struct mtk_base_dsp *dsp)
 		return -EINVAL;
 
 	task_scene = get_dspscene_by_dspdaiid(task_id);
+	if (task_scene < 0 || task_scene >= TASK_SCENE_SIZE ||
+	    !dsp->dsp_mem[task_id].msg_atod_share_buf.phy_addr)
+		return 0;
 
 	/* send share message to adsp side */
 	ret = audio_send_ipi_msg(&ipi_msg, task_scene,
