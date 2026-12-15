@@ -88,6 +88,7 @@ obj-$(CONFIG_MTK_IRTX_PWM_SUPPORT) += irtx/
 obj-$(CONFIG_MTK_PBM) += pbm/
 obj-$(CONFIG_MTK_CG_PEAK_POWER_THROTTLING) += cg_ppt/
 obj-$(CONFIG_MTK_CCU) += ccu/src/
+obj-$(CONFIG_MTK_VPU_MT6785) += vpu/
 obj-$(CONFIG_MEDIATEK_CPUFREQ_DEBUG) += cpufreq_v1/
 obj-$(CONFIG_MEDIATEK_CPU_DVFS) += cpufreq_v2/
 obj-$(CONFIG_MTK_UNIFIED_POWER) += upower/

@@ -335,6 +335,14 @@ static const struct mtk_iommu_iova_region single_domain[] = {
 	{.iova_base = 0,		.size = SZ_4G},
 };
 
+static const struct mtk_iommu_iova_region mt6785_apu_dom[] = {
+	{ .iova_base = 0,		.size = SZ_4G},
+#if IS_ENABLED(CONFIG_MTK_VPU_MT6785)
+	/* Reserve VPU 3.0 fixed MVA window (0x7DA00000 - 0x82600000) */
+	{ .iova_base = 0x7DA00000,	.size = 0x04C00000},
+#endif
+};
+
 static const struct mtk_iommu_iova_region mt8192_multi_dom[] = {
 	{ .iova_base = 0x0,		.size = SZ_4G},		/* disp: 0 ~ 4G */
 	#if IS_ENABLED(CONFIG_ARCH_DMA_ADDR_T_64BIT)
@@ -3652,6 +3660,18 @@ static const struct mtk_iommu_plat_data mt6785_data = {
 			  {MTK_LARB_NR_MAX}, {6}},
 };
 
+static const struct mtk_iommu_plat_data mt6785_data_apu = {
+	.m4u_plat      = M4U_MT6785,
+	.flags         = OUT_ORDER_WR_EN | WR_THROT_EN | NOT_STD_AXI_MODE |
+			 SHARE_PGTABLE | PGTABLE_PA_35_EN | GET_DOM_ID_LEGACY,
+	.inv_sel_reg   = REG_MMU_INV_SEL_GEN2,
+	.iommu_id      = APU_IOMMU0,
+	.iommu_type    = APU_IOMMU,
+	.hw_list       = &apu_iommu_list,
+	.iova_region   = mt6785_apu_dom,
+	.iova_region_nr = ARRAY_SIZE(mt6785_apu_dom),
+};
+
 /* use the same data as mt6873 */
 static const struct mtk_iommu_plat_data mt6833_data = {
 	.m4u_plat = M4U_MT6833,
@@ -4282,6 +4302,7 @@ static const struct of_device_id mtk_iommu_of_ids[] = {
 	{ .compatible = "mediatek,mt6779-m4u", .data = &mt6779_data},
 	{ .compatible = "mediatek,mt6781-m4u", .data = &mt6781_data},
 	{ .compatible = "mediatek,mt6785-m4u", .data = &mt6785_data},
+	{ .compatible = "mediatek,mt6785-vpu-iommu", .data = &mt6785_data_apu},
 	{ .compatible = "mediatek,mt6833-m4u", .data = &mt6833_data},
 	{ .compatible = "mediatek,mt6853-m4u", .data = &mt6853_data},
 	{ .compatible = "mediatek,mt6853-apu-iommu", .data = &mt6853_data_apu},
