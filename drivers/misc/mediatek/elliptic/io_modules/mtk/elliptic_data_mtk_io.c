@@ -141,14 +141,14 @@ void elliptic_data_io_ipi_handler(
         if( NULL != ( header = get_header( dram_payload, current_ipi_counter ) ) )
         {
             payload = header + 1;
-            pr_info( "[ELUS] Got data via dram payload, header: %p, payload: %p, counter: %u", header, payload, current_ipi_counter );
+            pr_debug("[ELUS] Got data via dram payload, header: %p, payload: %p, counter: %u", header, payload, current_ipi_counter);
         }
         // if not in dram buffer, it might be a small message in the ipi buffer
         else if( current_ipi_counter == target_ipi_message_count )
         {
             header = &ipi_msg->header;
             payload = ipi_msg->data;
-            pr_info("[ELUS] Got data via ipi payload, addr: %p", payload);
+            pr_debug("[ELUS] Got data via ipi payload, addr: %p", payload);
         }
         else if( header == NULL )
         {
@@ -156,7 +156,7 @@ void elliptic_data_io_ipi_handler(
             pr_err( "[ELUS] did not find payload with id %u", (unsigned int)current_ipi_counter );
             continue;
         }
-        pr_info("[ELUS] dram_payload: %p ipi_msg: %p  current_ipi_counter: %u", dram_payload, ipi_msg ,current_ipi_counter);
+        pr_debug("[ELUS] dram_payload: %p ipi_msg: %p  current_ipi_counter: %u", dram_payload, ipi_msg ,current_ipi_counter);
 
         //pr_info("[ELUS] header->parameter_id = %u len:%u",
         //        header->parameter_id,
@@ -199,7 +199,7 @@ void elliptic_data_io_ipi_handler(
                            header, payload);
             break;
         case ELLIPTIC_ULTRASOUND_PARAM_ID_ENGINE_DATA:
-            pr_info("[ELUS] engine data push to device %u",
+            pr_debug("[ELUS] engine data push to device %u",
                     header->data_size);
             ret = elliptic_data_push(
                 ELLIPTIC_ALL_DEVICES,

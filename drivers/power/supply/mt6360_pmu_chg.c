@@ -30,7 +30,7 @@
 
 #include <linux/mfd/mt6360-private.h>
 
-static bool dbg_log_en = true;
+static bool dbg_log_en;
 module_param(dbg_log_en, bool, 0644);
 #define mt_dbg(dev, fmt, ...) \
 	do { \
@@ -1843,7 +1843,7 @@ static int mt6360_get_tchg(struct charger_device *chg_dev,
 		mci->tchg = temp_jc;
 	mutex_unlock(&mci->tchg_lock);
 	*tchg_min = *tchg_max = temp_jc;
-	dev_info(mci->dev, "%s: tchg = %d\n", __func__, temp_jc);
+	mt_dbg(mci->dev, "%s: tchg = %d\n", __func__, temp_jc);
 	return 0;
 }
 
