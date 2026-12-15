@@ -197,11 +197,12 @@ static int eem_opp_update_volt(struct eem_det *det, enum mt_cpu_dvfs_id id,
 
 		u_volt = (unsigned long)det->ops->pmic_2_volt(det, pmic_tbl[i]) * 10;
 		/*
-		 * Keep big cluster vproc1 at >= 625 mV so vsram_proc1 (850 mV min)
-		 * stays within MT6785's 225 mV max SRAM-VPROC differential and
-		 * avoids aggressive A76 low-OPP undervolting.
+		 * Keep both CPU clusters at >= 625 mV so vsram_proc1/2 (850 mV
+		 * min) stay within MT6785's 225 mV max SRAM-VPROC differential
+		 * and avoid aggressive low-OPP undervolting.
 		 */
-		if (id == MT_CPU_DVFS_L && u_volt < 625000UL)
+		if ((id == MT_CPU_DVFS_LL || id == MT_CPU_DVFS_L) &&
+		    u_volt < 625000UL)
 			u_volt = 625000UL;
 		ret = dev_pm_opp_adjust_voltage(dev, freq, u_volt, u_volt, u_volt);
 		if (ret)
