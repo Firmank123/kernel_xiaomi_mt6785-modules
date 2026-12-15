@@ -2047,8 +2047,12 @@ int init_opp_cap_info(struct proc_dir_entry *dir)
 	init_sys_max_cap_cpu();
 
 	ret = init_dpt_io();
-	if (ret)
+	if (ret == -ENODEV) {
+		pr_debug("dpt-info not configured, skipping\n");
+		ret = 0;
+	} else if (ret) {
 		pr_info("init_dpt_io fail, return=%d\n", ret);
+	}
 
 	if (legacy_api_support_get()) {
 		for (int i = 0; i < MAX_NR_CPUS; i++) {
