@@ -220,7 +220,8 @@ void __iomem *eem_base;
 void __iomem *infra_base;
 static u32 eem_irq_number;
 #endif
-#define INFRA_AO_NODE		"mediatek,infracfg_ao"
+#define INFRA_AO_NODE		"mediatek,mt6785-infracfg"
+#define INFRA_AO_NODE_LEGACY	"mediatek,infracfg_ao"
 #define INFRA_EEM_RST		(infra_base + 0x150)
 #define INFRA_EEM_CLR		(infra_base + 0x154)
 
@@ -3664,14 +3665,17 @@ static int eem_probe(struct platform_device *pdev)
 
 	/* infra_ao */
 	node_infra = of_find_compatible_node(NULL, NULL, INFRA_AO_NODE);
+	if (!node_infra)
+		node_infra = of_find_compatible_node(NULL, NULL,
+						     INFRA_AO_NODE_LEGACY);
 	if (!node_infra) {
-		eem_debug("INFRA_AO_NODE Not Found\n");
+		eem_error("INFRA_AO_NODE Not Found\n");
 		return 0;
 	}
 
 	infra_base = of_iomap(node_infra, 0);
 	if (!infra_base) {
-		eem_debug("infra_ao Map Failed\n");
+		eem_error("infra_ao Map Failed\n");
 		return 0;
 	}
 #endif
@@ -3693,7 +3697,7 @@ static int eem_probe(struct platform_device *pdev)
 
 	/* set EEM IRQ */
 	ret = request_irq(eem_irq_number, eem_isr,
-			IRQF_TRIGGER_LOW, "eem", NULL);
+			IRQF_TRIGGER_NONE, "eem", NULL);
 	if (ret) {
 		eem_error("EEM IRQ register failed (%d)\n", ret);
 		WARN_ON(1);
