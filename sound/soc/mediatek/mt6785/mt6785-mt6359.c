@@ -254,7 +254,7 @@ static int mt6785_rcv_amp_mode_set(struct snd_kcontrol *kcontrol,
 		return -EINVAL;
 
 	rcv_amp_mode = ucontrol->value.integer.value[0];
-	pr_info("%s() = %d\n", __func__, rcv_amp_mode);
+	pr_debug("%s() = %d\n", __func__, rcv_amp_mode);
 	return 0;
 }
 
@@ -280,7 +280,7 @@ static int mt6785_spk_amp_mode_set(struct snd_kcontrol *kcontrol,
 		return -EINVAL;
 
 	spk_amp_mode = ucontrol->value.integer.value[0];
-	pr_info("%s() = %d\n", __func__, spk_amp_mode);
+	pr_debug("%s() = %d\n", __func__, spk_amp_mode);
 	return 0;
 }
 #endif
@@ -293,7 +293,7 @@ static int mt6785_mt6359_spk_amp_event(struct snd_soc_dapm_widget *w,
 	struct snd_soc_dapm_context *dapm = w->dapm;
 	struct snd_soc_card *card = dapm->card;
 
-	dev_info(card->dev, "%s(), event %d\n", __func__, event);
+	dev_dbg(card->dev, "%s(), event %d\n", __func__, event);
 
 	switch (event) {
 	case SND_SOC_DAPM_POST_PMU:
@@ -301,22 +301,22 @@ static int mt6785_mt6359_spk_amp_event(struct snd_soc_dapm_widget *w,
 // ALPS05007528 begin
 #if defined(CONFIG_SND_SOC_DSPK_LOL_HP)
 		if (1 == spk_amp_mode) {
-			pr_info("%s(), aw87559_audio_krcv()\n", __func__);
+			pr_debug("%s(), aw87559_audio_krcv()\n", __func__);
 			#if defined(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_RCV_MODE, AW87XXX_RIGHT_CHANNEL);
 			#endif
 		} else if (2 == spk_amp_mode) {
-			pr_info("%s(), aw87559_audio_kfm()\n", __func__);
+			pr_debug("%s(), aw87559_audio_kfm()\n", __func__);
 			#if defined(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_FM_MODE, AW87XXX_RIGHT_CHANNEL);
 			#endif
 		} else if (3 == spk_amp_mode) {
-			pr_info("%s(), aw87559_audio_kvoice()\n", __func__);
+			pr_debug("%s(), aw87559_audio_kvoice()\n", __func__);
 			#if defined(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_VOICE_MODE, AW87XXX_RIGHT_CHANNEL);
 			#endif
 		} else {
-			pr_info("%s(), aw87559_audio_kspk()\n", __func__);
+			pr_debug("%s(), aw87559_audio_kspk()\n", __func__);
 			#if defined(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_MUSIC_MODE, AW87XXX_RIGHT_CHANNEL);
 			#endif
@@ -328,7 +328,7 @@ static int mt6785_mt6359_spk_amp_event(struct snd_soc_dapm_widget *w,
 		/* spk amp off control */
 // ALPS05007528 begin
 #if defined(CONFIG_SND_SOC_DSPK_LOL_HP)
-		pr_info("%s(), aw87559_audio_off()\n", __func__);
+		pr_debug("%s(), aw87559_audio_off()\n", __func__);
 		#if defined(CONFIG_SND_SOC_AW87XXX)
 		aw87xxx_audio_scene_load(AW87XXX_OFF_MODE, AW87XXX_RIGHT_CHANNEL);
 		#endif
@@ -351,28 +351,28 @@ static int mt6785_mt6359_rcv_amp_event(struct snd_soc_dapm_widget *w,
 	struct snd_soc_dapm_context *dapm = w->dapm;
 	struct snd_soc_card *card = dapm->card;
 
-	dev_info(card->dev, "%s(), event %d\n", __func__, event);
+	dev_dbg(card->dev, "%s(), event %d\n", __func__, event);
 
 	switch (event) {
 	case SND_SOC_DAPM_POST_PMU:
 		/* spk amp on control */
 		if (1 == rcv_amp_mode) {
-			pr_info("%s(), aw87389_audio_drcv()\n", __func__);
+			pr_debug("%s(), aw87389_audio_drcv()\n", __func__);
 			#if defined(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_RCV_MODE, AW87XXX_LEFT_CHANNEL);
 			#endif
 		} else if (2 == rcv_amp_mode) {
-			pr_info("%s(), aw87389_audio_dfm()\n", __func__);
+			pr_debug("%s(), aw87389_audio_dfm()\n", __func__);
 			#if defined(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_FM_MODE, AW87XXX_LEFT_CHANNEL);
 			#endif
 		} else if (3 == spk_amp_mode) {
-			pr_info("%s(), aw87389_audio_kvoice()\n", __func__);
+			pr_debug("%s(), aw87389_audio_kvoice()\n", __func__);
 			#if defined(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_VOICE_MODE, AW87XXX_LEFT_CHANNEL);
 			#endif
 		} else {
-			pr_info("%s(), aw87389_audio_dspk()\n", __func__);
+			pr_debug("%s(), aw87389_audio_dspk()\n", __func__);
 			#if defined(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_MUSIC_MODE, AW87XXX_LEFT_CHANNEL);
 			#endif
@@ -380,7 +380,7 @@ static int mt6785_mt6359_rcv_amp_event(struct snd_soc_dapm_widget *w,
 		break;
 	case SND_SOC_DAPM_PRE_PMD:
 		/* spk amp off control */
-		pr_info("%s(), aw87389_audio_off()\n", __func__);
+		pr_debug("%s(), aw87389_audio_off()\n", __func__);
 		#if defined(CONFIG_SND_SOC_AW87XXX)
 		aw87xxx_audio_scene_load(AW87XXX_OFF_MODE, AW87XXX_LEFT_CHANNEL);
 		#endif
