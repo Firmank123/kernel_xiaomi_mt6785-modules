@@ -99,6 +99,7 @@ obj-$(CONFIG_MTK_STATIC_POWER) += leakage_table/
 obj-$(CONFIG_MTK_STATIC_POWER_LEGACY) += leakage_table_v2/
 obj-$(CONFIG_EXTCON_MTK_USB) += extcon/
 obj-$(CONFIG_MTK_VOW_SUPPORT) += vow/
+obj-$(CONFIG_MTK_ELLIPTIC_USND_PROXIMITY) += elliptic/
 obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += performance/
 obj-$(CONFIG_MTK_PERF_COMMON) += perf_common/
 obj-$(CONFIG_MTK_AUDIODSP_SUPPORT) += adsp/

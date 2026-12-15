@@ -71,6 +71,7 @@
 // +20240617 wnn add mtk sensor 1.0 flicker support start
 #define SENSOR_TYPE_REAR_ALS                           73
 #define SENSOR_TYPE_REAR_FLICKER                       74
+#define SENSOR_TYPE_ELLIPTIC_FUSION                    74
 
 /*TN Begin modified by jiawei.zou 20220825 EKLAMU-207 start*/
 #define SENSOR_TYPE_FLIP_TWIST                         75
@@ -162,6 +163,7 @@
 // +20240617 wnn add mtk sensor 1.0 flicker support start
 #define ID_REAR_ALS             (ID_BASE + SENSOR_TYPE_REAR_ALS -1)
 #define ID_REAR_FLICKER         (ID_BASE + SENSOR_TYPE_REAR_FLICKER - 1)
+#define ID_ELLIPTIC_FUSION      (ID_BASE + SENSOR_TYPE_ELLIPTIC_FUSION - 1)
 /*TN Begin modified by jiawei.zou 20220825 EKLAMU-207 start*/
 #define ID_FLIP_TWIST           (ID_BASE + SENSOR_TYPE_FLIP_TWIST - 1)
 #define ID_CHOP_CHOP            (ID_BASE + SENSOR_TYPE_CHOP_CHOP - 1)

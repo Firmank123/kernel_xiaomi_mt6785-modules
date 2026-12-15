@@ -890,6 +890,11 @@ static void SCP_sensorHub_init_sensor_state(void)
 	mSensorState[SENSOR_TYPE_FLIP].rate = SENSOR_RATE_ONCHANGE;
 	mSensorState[SENSOR_TYPE_FLIP].timestamp_filter = false;
 
+#if IS_ENABLED(CONFIG_MTK_ELLIPTIC_USND_PROXIMITY)
+	mSensorState[SENSOR_TYPE_ELLIPTIC_FUSION].sensorType =
+		SENSOR_TYPE_ELLIPTIC_FUSION;
+	mSensorState[SENSOR_TYPE_ELLIPTIC_FUSION].timestamp_filter = false;
+#endif
 #if IS_ENABLED(CONFIG_MTK_TAP_TAP_HUB)
 	mSensorState[SENSOR_TYPE_TAP_TAP].sensorType = SENSOR_TYPE_TAP_TAP;
 	mSensorState[SENSOR_TYPE_TAP_TAP].rate = SENSOR_RATE_ONESHOT;

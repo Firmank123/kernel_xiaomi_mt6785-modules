@@ -37,7 +37,7 @@
 #include "../scp_spk/mtk-scp-spk-common.h"
 #endif
 #if defined(CONFIG_MTK_ULTRASND_PROXIMITY)
-#include "../scp_ultra/mtk-scp-ultra-common.h"
+#include "../ultrasound/ultra_scp/mtk-scp-ultra-common.h"
 #endif
 
 /* FORCE_FPGA_ENABLE_IRQ use irq in fpga */
@@ -5494,7 +5494,7 @@ static int mt6785_afe_pcm_dev_probe(struct platform_device *pdev)
 	audio_set_dsp_afe(afe);
 #endif
 #if defined(CONFIG_MTK_ULTRASND_PROXIMITY)
-	ultra_set_afe_base(afe);
+	ultra_set_dsp_afe(afe);
 #endif
 
 	return 0;

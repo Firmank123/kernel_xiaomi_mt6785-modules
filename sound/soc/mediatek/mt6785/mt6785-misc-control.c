@@ -20,7 +20,8 @@
 #define SGEN_MUTE_CH1_KCONTROL_NAME "Audio_SineGen_Mute_Ch1"
 #define SGEN_MUTE_CH2_KCONTROL_NAME "Audio_SineGen_Mute_Ch2"
 
-#if defined(CONFIG_MTK_ULTRASND_PROXIMITY)
+#if IS_ENABLED(CONFIG_MTK_ULTRASND_PROXIMITY) && \
+	IS_ENABLED(CONFIG_MTK_ELLIPTIC_USND_PROXIMITY)
 extern unsigned int elliptic_add_component_controls(void *platform);
 #endif
 
@@ -1855,7 +1856,8 @@ int mt6785_add_misc_control(struct snd_soc_component *platform)
 #endif
 
 	//for ellipitc mixer control
-#if defined(CONFIG_MTK_ULTRASND_PROXIMITY)
+#if IS_ENABLED(CONFIG_MTK_ULTRASND_PROXIMITY) && \
+	IS_ENABLED(CONFIG_MTK_ELLIPTIC_USND_PROXIMITY)
 	elliptic_add_component_controls(platform);
 #endif
 	return 0;

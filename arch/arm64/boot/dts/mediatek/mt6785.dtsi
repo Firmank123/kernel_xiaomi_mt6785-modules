@@ -649,11 +649,14 @@
 				  <11 43>, /* vow vendor_a */
 				  <12 22>; /* vow vendor_g */
 		scp_mem_key = "mediatek,reserve-memory-scp_share";
-		scp_mem_tbl = <1 0x100000>, /* sensor */
+		scp_mem_tbl = <0 0x49200>,  /* vow */
+			      <1 0x100000>, /* sensor */
 			      <3 0x001000>, /* flp */
 			      <4 0x180000>, /* logger */
 			      <5 0x19000>,  /* audio ipi */
-			      <8 0x5A00>;   /* bargin */
+			      <8 0x5A00>,   /* bargin */
+			      <10 0x19000>, /* ultra */
+			      <11 0x8000>;  /* elliptic */
 	};
 
 	scp_dvfs: scp_dvfs {
@@ -4017,6 +4020,12 @@
 		mtk-dsp-ver = <0x0>;
 		swdsp-smartpa-process-enable = <0x5>;
 		mtk-dsp-mem-afe = <0x1 0x40000>;
+	};
+
+	snd_scp_ultra: snd_scp_ultra {
+		compatible = "mediatek,snd_scp_ultra";
+		scp-ultra-dl-memif-id = <0x7>;
+		scp-ultra-ul-memif-id = <0xe>;
 	};
 };
 
