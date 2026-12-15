@@ -2153,6 +2153,7 @@
 			clock-div = <1>;
 			clock-frequency = <400000>;
 			ch-offset-i2c = <0x100>;
+			ch-offset-ccu = <0x200>;
 			i2c-offset-ap = <0x100>;
 			mediatek,control-rs-stop;
 			pinctrl-names = "default";
@@ -2183,6 +2184,11 @@
 				reg = <0x3a>;
 				status = "okay";
 			};
+			ccu_sensor_i2c_2_hw_mtk: ccu_sensor_i2c_2_hw@33 {
+				compatible = "mediatek,ccu_sensor_i2c_2_hw";
+				reg = <0x33>;
+				status = "okay";
+			};
 			camera_main_three_eeprom_mtk: camera_main_three_eeprom@52 {
 				compatible = "mediatek,camera_main_three_eeprom", "mediatek,camera_eeprom";
 				reg = <0x52>;
@@ -2203,6 +2209,7 @@
 			clock-div = <1>;
 			clock-frequency = <400000>;
 			ch-offset-i2c = <0x100>;
+			ch-offset-ccu = <0x200>;
 			i2c-offset-ap = <0x100>;
 			mediatek,control-rs-stop;
 			pinctrl-names = "default";
@@ -2231,6 +2238,11 @@
 			camera_main_two_mtk: camera_main_two@10 {
 				compatible = "mediatek,camera_main_two";
 				reg = <0x10>;
+				status = "okay";
+			};
+			ccu_sensor_i2c_4_hw_mtk: ccu_sensor_i2c_4_hw@36 {
+				compatible = "mediatek,ccu_sensor_i2c_4_hw";
+				reg = <0x36>;
 				status = "okay";
 			};
 			camera_main_two_af_mtk: camera_main_two_af@c {
@@ -4020,6 +4032,21 @@
 		mtk-dsp-ver = <0x0>;
 		swdsp-smartpa-process-enable = <0x5>;
 		mtk-dsp-mem-afe = <0x1 0x40000>;
+	};
+
+	ccu: ccu@1a0a1000 {
+		compatible = "mediatek,ccu";
+		reg = <0 0x1a0a1000 0 0x1000>;
+		interrupts = <GIC_SPI 285 IRQ_TYPE_LEVEL_LOW>;
+		power-domains = <&scpsys MT6785_POWER_DOMAIN_CAM>;
+		mediatek,larbs = <&smi_larb7>;
+		clocks = <&camsys CAMSYS_CCU_CGPDN>,
+			 <&mmsys_config MMSYS_GALS_CCU2MM>;
+		clock-names = "CCU_CLK_CAM_CCU",
+			      "CCU_CLK_MMSYS_CCU";
+		iommus = <&iommu M4U_PORT_CCUI>,
+			 <&iommu M4U_PORT_CCUO>,
+			 <&iommu M4U_PORT_CCUG>;
 	};
 
 	snd_scp_ultra: snd_scp_ultra {
