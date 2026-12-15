@@ -119,9 +119,9 @@ void mt6785_fe_shutdown(struct snd_pcm_substream *substream,
 	}
 }
 
-static inline bool mt6785_is_stop_threshold_max(snd_pcm_uframes_t stop_threshold)
+static inline bool mt6785_fe_trigger_by_scp(const struct mtk_base_afe_memif *memif)
 {
-	return stop_threshold == ~(0U) || stop_threshold == ULONG_MAX;
+	return memif->scp_ultra_enable || memif->vow_barge_in_enable;
 }
 
 int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
@@ -149,14 +149,17 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 	case SNDRV_PCM_TRIGGER_RESUME:
 		/* set memif enable */
 #if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
-		/* with dsp enable, not to set when stop_threshold = ~(0U) */
-		if (mt6785_is_stop_threshold_max(runtime->stop_threshold))
+		/* SCP ultrasound and VOW barge-in own their memif and IRQ */
+		if (mt6785_fe_trigger_by_scp(memif))
 			ret = 0;
 		else
 			/* only when adsp enable using hw semaphore to set memif */
 			ret = mtk_memif_set_enable(afe, id);
 #else
-		ret = mtk_memif_set_enable(afe, id);
+		if (mt6785_fe_trigger_by_scp(memif))
+			ret = 0;
+		else
+			ret = mtk_memif_set_enable(afe, id);
 #endif
 
 		/*
@@ -193,8 +196,8 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 				       fs, irq_data->irq_fs_shift);
 
 		/* enable interrupt */
-		/* barge-in set stop_threshold == ~(0U), interrupt is set by scp */
-		if (!mt6785_is_stop_threshold_max(runtime->stop_threshold))
+		/* SCP ultrasound and VOW barge-in manage their own interrupts */
+		if (!mt6785_fe_trigger_by_scp(memif))
 #if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 			mtk_irq_set_enable(afe, irq_data, id);
 #else
@@ -218,8 +221,8 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 			}
 		}
 #if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP) ||\
-	defined(CONFIG_MTK_VOW_SUPPORT)  /* TODO: check memif->vow_barge_in_enable */
-		if (mt6785_is_stop_threshold_max(runtime->stop_threshold))
+	defined(CONFIG_MTK_VOW_SUPPORT)
+		if (mt6785_fe_trigger_by_scp(memif))
 			ret = 0;
 		else
 /* only when adsp enable using hw semaphore to set memif */
@@ -229,7 +232,10 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 			ret = mtk_memif_set_disable(afe, id);
 #endif
 #else
-		ret = mtk_memif_set_disable(afe, id);
+		if (mt6785_fe_trigger_by_scp(memif))
+			ret = 0;
+		else
+			ret = mtk_memif_set_disable(afe, id);
 #endif
 		if (ret) {
 			dev_err(afe->dev, "%s(), error, id %d, memif enable, ret %d\n",
@@ -238,11 +244,11 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 
 		/* disable interrupt */
 #if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP) ||\
-	defined(CONFIG_MTK_VOW_SUPPORT)  /* TODO: check memif->vow_barge_in_enable */
-		if (!mt6785_is_stop_threshold_max(runtime->stop_threshold))
+	defined(CONFIG_MTK_VOW_SUPPORT)
+		if (!mt6785_fe_trigger_by_scp(memif))
 			mtk_irq_set_disable(afe, irq_data, id);
 #else
-		if (!mt6785_is_stop_threshold_max(runtime->stop_threshold))
+		if (!mt6785_fe_trigger_by_scp(memif))
 			mtk_regmap_update_bits(afe->regmap,
 					       irq_data->irq_en_reg,
 					       1, 0, irq_data->irq_en_shift);
@@ -250,8 +256,10 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 #endif
 		/* and clear pending IRQ */
 #if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP) ||\
-	defined(CONFIG_MTK_VOW_SUPPORT)  /* TODO: check memif->vow_barge_in_enable */
-		if (!mt6785_is_stop_threshold_max(runtime->stop_threshold))
+	defined(CONFIG_MTK_VOW_SUPPORT)
+		if (!mt6785_fe_trigger_by_scp(memif))
+#else
+		if (!mt6785_fe_trigger_by_scp(memif))
 #endif
 			regmap_write(afe->regmap, irq_data->irq_clr_reg,
 				     1 << irq_data->irq_clr_shift);

@@ -34,7 +34,15 @@ int audio_task_register_callback(
 	const uint8_t task_scene,
 	recv_message_t  recv_message)
 {
-	struct audio_task_t *task = &g_audio_task_array[task_scene];
+	struct audio_task_t *task;
+
+	if (task_scene >= TASK_SCENE_SIZE) {
+		pr_debug("%s(), skip invalid task_scene %u\n",
+			 __func__, task_scene);
+		return -EINVAL;
+	}
+
+	task = &g_audio_task_array[task_scene];
 
 	/* create hanlder when registering */
 	task->ipi_queue_handler = create_ipi_queue_handler(task_scene);
