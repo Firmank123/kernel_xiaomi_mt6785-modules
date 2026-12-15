@@ -1268,11 +1268,6 @@ static int dsp_send_msg_to_dsp(
 
 		if (ret == 0) { /* pass */
 			start_flag[dsp_id] = true;
-			if (p_dsp_msg->ipi_id == audio_ipi_id) {
-				if (check_print_msg_info(p_ipi_msg) &&
-				    !retry_flag)
-					DUMP_IPI_MSG("pass", p_ipi_msg);
-			}
 			ret = 0;
 			break;
 		}

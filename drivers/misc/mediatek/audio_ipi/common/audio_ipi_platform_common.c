@@ -81,7 +81,7 @@ uint32_t ipi_dsp_id_to_adsp_cid(const uint32_t dsp_id)
 
 	core_id = dsp_id - AUDIO_OPENDSP_USE_HIFI3_A;
 	if (core_id >= get_adsp_core_total()) {
-		pr_notice("invalid cid %u, total %u", core_id, get_adsp_core_total());
+		pr_debug("invalid cid %u, total %u", core_id, get_adsp_core_total());
 		return 0xFFFFFFFF;
 	}
 

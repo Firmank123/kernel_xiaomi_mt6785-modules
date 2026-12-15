@@ -124,7 +124,7 @@ static int dsp_pcm_taskattr_init(struct platform_device *pdev)
 	int ret = 0;
 	int dsp_id = 0;
 
-	pr_info("%s\n", __func__);
+	pr_debug("%s\n", __func__);
 	if (!dsp)
 		return -1;
 
@@ -135,8 +135,8 @@ static int dsp_pcm_taskattr_init(struct platform_device *pdev)
 						 (unsigned int *)&task_attr,
 						 SND_DSP_DTS_SIZE);
 			if (ret != 0) {
-				pr_info("%s error dsp_id[%d]\n",
-					__func__, dsp_id);
+				pr_debug("%s skip optional dsp_id[%d]\n",
+					 __func__, dsp_id);
 				continue;
 			}
 			set_task_attr(dsp_id,
