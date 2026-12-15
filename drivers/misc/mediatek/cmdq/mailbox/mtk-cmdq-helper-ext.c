@@ -500,11 +500,18 @@ struct cmdq_client *cmdq_mbox_create(struct device *dev, int index)
 	client->client.knows_txdone = true;
 	client->chan = mbox_request_channel(&client->client, index);
 	if (IS_ERR(client->chan)) {
-		cmdq_err("channel request fail:%ld idx:%d",
-			PTR_ERR(client->chan), index);
+		long err = PTR_ERR(client->chan);
+
+		if (err == -ENOENT || err == -ENODEV) {
+			pr_debug("[cmdq] channel not configured:%ld idx:%d\n",
+				 err, index);
+		} else {
+			cmdq_err("channel request fail:%ld idx:%d",
+				 err, index);
 #if !IS_ENABLED(CONFIG_VHOST_CMDQ)
-		dump_stack();
+			dump_stack();
 #endif
+		}
 		kfree(client);
 		return NULL;
 	}
