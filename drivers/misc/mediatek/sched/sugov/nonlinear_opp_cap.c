@@ -1060,7 +1060,7 @@ int init_legacy_capacity_table(void)
 
 	}
 
-	if (entry_count != count)
+	if (!legacy_pd_count || entry_count != count)
 		goto err;
 
 	legacy_pd_enable = 1;
@@ -1084,7 +1084,7 @@ int em_opp2freq(int cpu, int opp)
 
 	pd = em_cpu_get(cpu);
 	if (!pd) {
-		pr_info("error, pd = NULL, %s\n", __func__);
+		printk_deferred_once("error, pd = NULL, %s\n", __func__);
 		return 1;
 	}
 	opp = clamp_val(opp, 0, pd->nr_perf_states - 1);
@@ -1120,7 +1120,7 @@ int em_opp2cap(int cpu, int opp)
 	} else {
 		pd = em_cpu_get(cpu);
 		if (!pd) {
-			pr_info("error, pd = NULL, %s\n", __func__);
+			printk_deferred_once("error, pd = NULL, %s\n", __func__);
 			return 1;
 		}
 		opp = clamp_val(opp, 0, pd->nr_perf_states - 1);
@@ -1142,7 +1142,7 @@ int em_opp2pwr_eff(int cpu, int opp)
 
 	pd = em_cpu_get(cpu);
 	if (!pd) {
-		pr_info("error, pd = NULL, %s\n", __func__);
+		printk_deferred_once("error, pd = NULL, %s\n", __func__);
 		return 1;
 	}
 	opp = clamp_val(opp, 0, pd->nr_perf_states - 1);
@@ -1159,7 +1159,7 @@ int em_freq2opp(int cpu, int freq)
 
 	pd = em_cpu_get(cpu);
 	if (!pd) {
-		pr_info("error, pd = NULL, %s\n", __func__);
+		printk_deferred_once("error, pd = NULL, %s\n", __func__);
 		return 1;
 	}
 	for (i = pd->nr_perf_states - 1; i >= 0; i--)
@@ -1189,7 +1189,7 @@ int em_util2opp(int cpu, int util)
 	} else {
 		pd = em_cpu_get(cpu);
 		if (!pd) {
-			pr_info("error, pd = NULL, %s\n", __func__);
+			printk_deferred_once("error, pd = NULL, %s\n", __func__);
 			return 1;
 		}
 		for (i = pd->nr_perf_states - 1; i >= 0; i--) {
@@ -2047,8 +2047,12 @@ int init_opp_cap_info(struct proc_dir_entry *dir)
 	init_sys_max_cap_cpu();
 
 	ret = init_dpt_io();
-	if (ret)
+	if (ret == -ENODEV) {
+		pr_debug("dpt-info not configured, skipping\n");
+		ret = 0;
+	} else if (ret) {
 		pr_info("init_dpt_io fail, return=%d\n", ret);
+	}
 
 	if (legacy_api_support_get()) {
 		for (int i = 0; i < MAX_NR_CPUS; i++) {
