@@ -8,6 +8,10 @@ subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/ultrasound/ultra
 
 ifneq ($(CONFIG_MTK_TINYSYS_SCP_SUPPORT),)
 subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/include
+ifeq ($(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT),y)
+subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/cm4
+subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/audio_ipi/include
+endif
 endif
 
 # common code

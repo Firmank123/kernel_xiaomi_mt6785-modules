@@ -83,7 +83,7 @@ static int scp_ultra_pcm_dev_probe(struct platform_device *pdev)
 		goto err_platform;
 	}
 
-	set_ipi_recv_private((void *)scp_ultra);
+	ultra_set_ipi_recv_private((void *)scp_ultra);
 	set_scp_ultra_base((void *)scp_ultra);
 
 	return 0;
@@ -101,6 +101,7 @@ static int scp_ultra_pcm_dev_remove(struct platform_device *pdev)
 
 static const struct of_device_id scp_ultra_pcm_dt_match[] = {
 	{ .compatible = "mediatek,snd-scp-ultra", },
+	{ .compatible = "mediatek,snd_scp_ultra", },
 	{},
 };
 MODULE_DEVICE_TABLE(of, scp_ultra_pcm_dt_match);
