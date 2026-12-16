@@ -122,6 +122,9 @@ struct mtk_pd {
 	int slave_mivr_diff;
 	int min_charger_voltage;
 	int pd_stop_battery_soc;
+	bool allow_fixed_pd;
+	bool reset_pending;
+	bool charge_full;
 
 	/* single charger dtsi setting*/
 	int sc_input_current;

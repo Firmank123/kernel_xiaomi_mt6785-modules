@@ -13,6 +13,8 @@
 #include <linux/property.h>
 #include <linux/regmap.h>
 
+#include "mtk_rosemary_direct_charge.h"
+
 #define LN8000_DEVICE_ID		0x00
 #define LN8000_ID			0x42
 #define LN8000_INT_MASK			0x02
@@ -29,6 +31,7 @@
 #define LN8000_IIN_OC			BIT(7)
 #define LN8000_ADC_IIN			0x09
 #define LN8000_ADC_VIN			0x0b
+#define LN8000_ADC_VBAT			0x0e
 #define LN8000_ADC_TDIE			0x0f
 #define LN8000_IIN_CTRL			0x1b
 #define LN8000_IIN_LIMIT		GENMASK(6, 0)
@@ -58,7 +61,11 @@
 #define LN8000_NTC_MONITORS		GENMASK(1, 0)
 #define LN8000_TIMER_CTRL		0x26
 #define LN8000_WDT_EN			BIT(7)
+#define LN8000_WDT_CFG			GENMASK(6, 5)
+#define LN8000_WDT_5S			0
+#define LN8000_CLEAR_LATCH		BIT(2)
 #define LN8000_ADC_PAUSE		BIT(1)
+#define LN8000_WDT_RESET		BIT(0)
 #define LN8000_VFLOAT_CTRL		0x28
 
 #define LN8000_VFLOAT_MIN_UV		3725000
@@ -71,6 +78,7 @@
 struct ln8000 {
 	struct regmap *regmap;
 	struct mutex lock;
+	bool owned;
 	bool stopping;
 };
 
@@ -209,6 +217,10 @@ static int ln8000_read_adc(struct ln8000 *ln, unsigned int reg, int *val)
 	case LN8000_ADC_VIN:
 		code = ((data[1] & 0x3f) << 4) | (data[0] >> 4);
 		*val = code * 16000;
+		break;
+	case LN8000_ADC_VBAT:
+		code = ((data[1] & 0x03) << 8) | data[0];
+		*val = code * 5000;
 		break;
 	case LN8000_ADC_TDIE:
 		code = ((data[1] & 0x0f) << 6) | (data[0] >> 2);
@@ -352,11 +364,158 @@ static void ln8000_stop(struct i2c_client *client)
 
 	mutex_lock(&ln->lock);
 	ln->stopping = true;
+	ln->owned = false;
+	regmap_clear_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_WDT_EN);
 	ret = ln8000_standby(ln);
 	mutex_unlock(&ln->lock);
 	if (ret)
 		dev_err(&client->dev, "failed to enter standby: %d\n", ret);
 }
+
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+static struct ln8000 *ln8000_direct_lock(struct i2c_client *client)
+{
+	struct ln8000 *ln;
+
+	if (!client)
+		return NULL;
+	device_lock(&client->dev);
+	ln = i2c_get_clientdata(client);
+	if (!ln || ln->stopping) {
+		device_unlock(&client->dev);
+		return NULL;
+	}
+	mutex_lock(&ln->lock);
+	return ln;
+}
+
+static void ln8000_direct_unlock(struct i2c_client *client, struct ln8000 *ln)
+{
+	mutex_unlock(&ln->lock);
+	device_unlock(&client->dev);
+}
+
+static int ln8000_clear_latch(struct ln8000 *ln)
+{
+	int ret;
+
+	ret = regmap_set_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_CLEAR_LATCH);
+	if (ret)
+		return ret;
+	return regmap_clear_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_CLEAR_LATCH);
+}
+
+static int ln8000_kick_wdt(struct ln8000 *ln)
+{
+	int ret;
+
+	ret = regmap_set_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_WDT_RESET);
+	if (ret)
+		return ret;
+	return regmap_clear_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_WDT_RESET);
+}
+
+int ln8000_direct_prepare(struct i2c_client *client)
+{
+	struct ln8000 *ln = ln8000_direct_lock(client);
+	int ret;
+
+	if (!ln)
+		return -ENODEV;
+
+	ret = regmap_clear_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_WDT_EN);
+	if (!ret)
+		ret = ln8000_standby(ln);
+	if (!ret)
+		ret = ln8000_clear_latch(ln);
+	if (!ret)
+		ln->owned = true;
+	ln8000_direct_unlock(client, ln);
+	return ret;
+}
+
+int ln8000_direct_sample(struct i2c_client *client, struct bq25968_sample *sample)
+{
+	struct ln8000 *ln = ln8000_direct_lock(client);
+	u8 status[LN8000_STATUS_COUNT];
+	unsigned int ctrl;
+	int ret = -EAGAIN;
+
+	if (!ln)
+		return -ENODEV;
+	if (!ln->owned)
+		goto out;
+
+	ret = regmap_read(ln->regmap, LN8000_SYS_CTRL, &ctrl);
+	if (!ret && !(ctrl & LN8000_STANDBY_EN))
+		ret = ln8000_kick_wdt(ln);
+	if (!ret)
+		ret = regmap_bulk_read(ln->regmap, LN8000_SYS_STS, status, sizeof(status));
+	if (!ret)
+		ret = ln8000_read_adc(ln, LN8000_ADC_VIN, &sample->vbus_uv);
+	if (!ret)
+		ret = ln8000_read_adc(ln, LN8000_ADC_VBAT, &sample->vbat_uv);
+	if (!ret)
+		ret = ln8000_read_adc(ln, LN8000_ADC_IIN, &sample->ibus_ua);
+	if (!ret)
+		ret = ln8000_read_adc(ln, LN8000_ADC_TDIE, &sample->die_temp);
+	if (ret)
+		goto out;
+
+	sample->ibat_ua = sample->ibus_ua * 2;
+	sample->present = !(status[LN8000_FAULT1] & LN8000_VAC_UNPLUG);
+	sample->health = ln8000_health(status);
+	sample->enabled = !(ctrl & LN8000_STANDBY_EN);
+	sample->switching = !!(status[LN8000_SYS] & LN8000_SWITCHING);
+	sample->bus_low = false;
+	sample->bus_high = false;
+out:
+	ln8000_direct_unlock(client, ln);
+	return ret;
+}
+
+int ln8000_direct_start(struct i2c_client *client)
+{
+	struct ln8000 *ln = ln8000_direct_lock(client);
+	const unsigned int active = LN8000_REV_IIN_DET;
+	const unsigned int mask = LN8000_STANDBY_EN | LN8000_REV_IIN_DET | LN8000_EN_1TO1;
+	int ret = -EBUSY;
+
+	if (!ln)
+		return -ENODEV;
+	if (!ln->owned)
+		goto out;
+
+	ret = ln8000_clear_latch(ln);
+	if (!ret)
+		ret = regmap_update_bits(ln->regmap, LN8000_TIMER_CTRL,
+					 LN8000_WDT_EN | LN8000_WDT_CFG,
+					 LN8000_WDT_EN | FIELD_PREP(LN8000_WDT_CFG, LN8000_WDT_5S));
+	if (!ret)
+		ret = ln8000_kick_wdt(ln);
+	if (!ret)
+		ret = regmap_update_bits(ln->regmap, LN8000_SYS_CTRL, mask, active);
+out:
+	ln8000_direct_unlock(client, ln);
+	return ret;
+}
+
+int ln8000_direct_stop(struct i2c_client *client)
+{
+	struct ln8000 *ln = ln8000_direct_lock(client);
+	int ret;
+
+	if (!ln)
+		return -ENODEV;
+
+	ret = ln8000_standby(ln);
+	regmap_clear_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_WDT_EN);
+	if (!ret)
+		ln->owned = false;
+	ln8000_direct_unlock(client, ln);
+	return ret;
+}
+#endif
 
 static const struct of_device_id ln8000_of_match[] = {
 	{ .compatible = "lionsemi,ln8000" },

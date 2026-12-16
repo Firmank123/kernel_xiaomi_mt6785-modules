@@ -272,6 +272,8 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 	struct chg_limit_setting *setting)
 {
 	struct charger_data *pdata, *pdata2, *pdata_dvchg;
+	bool limit_pd = info->data.pd_fallback_input_current && info->adapter_dev[PD] &&
+			READ_ONCE(info->select_adapter) == info->adapter_dev[PD];
 	bool is_basic = false;
 	u32 ichg1_min = 0, aicr1_min = 0;
 	int ret;
@@ -473,7 +475,7 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 	else {
 		is_basic = true;
 		/* AICL */
-		if (!info->disable_aicl)
+		if (!info->disable_aicl && !limit_pd)
 			charger_dev_run_aicl(info->chg1_dev,
 				&pdata->input_current_limit_by_aicl);
 		if (info->enable_dynamic_mivr) {
@@ -482,7 +484,7 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 				pdata->input_current_limit_by_aicl =
 					info->data.max_dmivr_charger_current;
 		}
-		if (is_typec_adapter(info)) {
+		if (!limit_pd && is_typec_adapter(info)) {
 			if (adapter_dev_get_property(info->adapter_dev[PD]
 			, TYPEC_RP_LEVEL)
 				== 3000) {
@@ -684,7 +686,7 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 
 	if (is_basic == true && pdata->input_current_limit_by_aicl != -1
 		&& !info->charger_unlimited
-		&& !info->disable_aicl) {
+		&& !info->disable_aicl && !limit_pd) {
 		if (pdata->input_current_limit_by_aicl <
 		    pdata->input_current_limit)
 			pdata->input_current_limit =
@@ -694,6 +696,10 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 		pdata_dvchg->thermal_input_current_limit;
 
 done:
+	if (limit_pd && pdata->input_current_limit > 0)
+		pdata->input_current_limit = min_t(u32, pdata->input_current_limit,
+						  info->data.pd_fallback_input_current);
+
 	ret = charger_dev_get_min_charging_current(info->chg1_dev, &ichg1_min);
 	if (ret != -EOPNOTSUPP && pdata->charging_current_limit < ichg1_min) {
 		pdata->charging_current_limit = 0;
@@ -735,6 +741,17 @@ done:
 		info->bootmode, is_basic);
 
 	return is_basic;
+}
+
+static bool pd_fallback_abort(struct mtk_charger *info,
+			      const struct chg_alg_device *alg, int err)
+{
+	if (err >= 0 || alg->alg_id != PDC_ID ||
+	    !info->data.pd_fallback_input_current)
+		return false;
+
+	charger_dev_enable(info->chg1_dev, false);
+	return true;
 }
 
 static int do_algorithm(struct mtk_charger *info)
@@ -922,8 +939,11 @@ static int do_algorithm(struct mtk_charger *info)
 			    pdata->charging_current_limit == 0 ||
 			    pdata->input_current_limit == 0) {
 				chg_alg_get_prop(alg, ALG_MAX_VBUS, &val);
-				if (val > 5000)
-					chg_alg_stop_algo(alg);
+				if (val > 5000) {
+					ret = chg_alg_stop_algo(alg);
+					if (pd_fallback_abort(info, alg, ret))
+						return ret;
+				}
 				chr_err("%s: alg:%s alg_vbus:%d\n", __func__,
 					dev_name(&alg->dev), val);
 				continue;
@@ -981,7 +1001,9 @@ static int do_algorithm(struct mtk_charger *info)
 					if (lst_rnd_alg_idx != i && lst_rnd_alg_idx < MAX_ALG_NO)
 						chg_alg_stop_algo(info->alg[lst_rnd_alg_idx]);
 				}
-				chg_alg_start_algo(alg);
+				val = chg_alg_start_algo(alg);
+				if (pd_fallback_abort(info, alg, val))
+					return val;
 				chr_err("%s: %d, %d.\n", __func__, ret, info->cs_hw_disable);
 				if (ret == (int) ALG_RUNNING && info->cschg1_dev && !info->cs_hw_disable) {
 					ret = charger_dev_set_charging_current(info->cschg1_dev, info->cs_cc_now);
@@ -1021,8 +1043,11 @@ static int do_algorithm(struct mtk_charger *info)
 					continue;
 
 				chg_alg_get_prop(alg, ALG_MAX_VBUS, &val);
-				if (val > 5000 && chg_alg_is_algo_running(alg))
-					chg_alg_stop_algo(alg);
+				if (val > 5000 && chg_alg_is_algo_running(alg)) {
+					ret = chg_alg_stop_algo(alg);
+					if (pd_fallback_abort(info, alg, ret))
+						return ret;
+				}
 
 				chr_err("%s: Stop hv charging. en_hv:%d alg:%s alg_vbus:%d\n",
 					__func__, info->enable_hv_charging,

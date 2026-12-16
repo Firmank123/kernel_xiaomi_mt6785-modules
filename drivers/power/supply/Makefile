@@ -16,12 +16,13 @@ obj-$(CONFIG_CHARGER_BQ25601) += mtk_charger_framework.o charger_class.o adapter
 else
 obj-$(CONFIG_MTK_CHARGER) += mtk_charger_framework.o mtk_pd_charging.o charger_class.o adapter_class.o mtk_charger_algorithm_class.o mtk_pd_adapter.o mtk_ufcs_adapter.o
 endif
-mtk_charger_framework-objs := mtk_charger.o mtk_charger_intf.o mtk_basic_charger.o mtk_pulse_charger.o mtk_adapter_switch.o
+mtk_charger_framework-y := mtk_charger.o mtk_charger_intf.o mtk_basic_charger.o mtk_pulse_charger.o mtk_adapter_switch.o
+mtk_charger_framework-$(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE) += mtk_rosemary_direct_charge.o
 
 mtk_pd_charging-objs := mtk_pd.o mtk_pd_hal.o
 obj-$(CONFIG_CHARGER_RT9465)	+= rt9465.o
 #obj-$(CONFIG_BATTERY_MT6359P) += mt6359p_battery.o
-obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360) += mt6360_charger.o
+#obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360) += mt6360_charger.o
 obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6370)	+= mt6370-charger.o
 obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360)	+= mt6360_pmu_chg.o
 obj-$(CONFIG_CHARGER_MT6362)	+= mt6362-chg.o
@@ -33,7 +34,7 @@ mt6375-battery-objs := mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_a
 ifneq ($(wildcard $(srctree)/$(src)/k6985v1_64_alpha),)
 obj-$(CONFIG_GAUGE_BQ28Z610)      += k6985v1_64_alpha/
 endif
-mtk_battery_manager-objs := mtk-battery-manager.o mtk_battery_interface.o
+mtk_battery_manager-objs := mtk-battery-manager.o
 mt6357_battery-objs := mt6357-gauge.o mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_algo.o mtk_battery_daemon.o mtk_battery_interface.o
 obj-$(CONFIG_BATTERY_MT6357) += mt6357_battery.o mtk_battery_manager.o
 mt6358_battery-objs := mt6358-gauge.o mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_algo.o mtk_battery_daemon.o mtk_battery_interface.o
@@ -68,7 +69,11 @@ obj-$(CONFIG_CURRENT_SELECTOR_MTK_2P_CHARGER) += mtk_2p_charger.o
 obj-$(CONFIG_CHARGER_RT9759)	+= rt9759.o
 obj-$(CONFIG_CHARGER_RT9490)	+= rt9490-charger.o
 obj-$(CONFIG_CHARGER_RT9758)	+= rt9758-charger.o
+obj-$(CONFIG_MTK_XIAOMI_PD_AUTH)	+= mtk_xiaomi_pd_auth.o
+obj-$(CONFIG_CHARGER_BQ2597X)	+= bq2597x_charger.o
+obj-$(CONFIG_CHARGER_LN8000)	+= ln8000_charger.o
 obj-$(CONFIG_UFCS_CLASS)	+= ufcs/
 
 obj-$(CONFIG_CHARGER_BQ2589X)	+= bq2589x_charger.o
 obj-$(CONFIG_CHARGER_BQ25601) += bq25601.o
+obj-$(CONFIG_BATT_VERIFY_BY_DS28E16) += maxim/

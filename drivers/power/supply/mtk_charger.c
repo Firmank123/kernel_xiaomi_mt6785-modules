@@ -65,6 +65,7 @@
 
 #include "mtk_charger.h"
 #include "mtk_battery.h"
+#include "mtk_rosemary_direct_charge.h"
 
 /* TN Begin modified by hao.jia/809321 20240729 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
@@ -249,6 +250,8 @@ int _mtk_enable_charging(struct mtk_charger *info,
 	bool en)
 {
 	chr_debug("%s en:%d\n", __func__, en);
+	if (en && rosemary_bq_owns_port(info))
+		return 0;
 	if (info->algo.enable_charging != NULL)
 		return info->algo.enable_charging(info, en);
 	return false;
@@ -712,6 +715,8 @@ static void mtk_charger_parse_dt(struct mtk_charger *info,
 	/*	adapter priority */
 	if (of_property_read_u32(np, "adapter-priority", &val)>= 0)
 		info->setting.adapter_priority = val;
+	of_property_read_u32(np, "mediatek,pd-fallback-input-microamp",
+			     &info->data.pd_fallback_input_current);
 
 /* TN Begin modified by xinjun.lu/860715 20240809 CR/EKLAMU-202 */
 	if (of_property_read_u32(np, "jeita_temp_above_t4_icurrent", &val) >= 0)
@@ -855,10 +860,9 @@ static void mtk_charger_parse_dt(struct mtk_charger *info,
 	}
 }
 
-static void mtk_charger_start_timer(struct mtk_charger *info)
+static void mtk_charger_start_timer(struct mtk_charger *info, unsigned int poll_ms)
 {
-	struct timespec64 end_time, time_now;
-	ktime_t ktime, ktime_now;
+	ktime_t ktime;
 	int ret = 0;
 
 	/* If the timer was already set, cancel it */
@@ -868,12 +872,12 @@ static void mtk_charger_start_timer(struct mtk_charger *info)
 		return;
 	}
 
-	ktime_now = ktime_get_boottime();
-	time_now = ktime_to_timespec64(ktime_now);
-	end_time.tv_sec = time_now.tv_sec + info->polling_interval;
-	end_time.tv_nsec = time_now.tv_nsec + 0;
-	info->endtime = end_time;
-	ktime = ktime_set(info->endtime.tv_sec, info->endtime.tv_nsec);
+	ktime = ktime_get_boottime();
+	if (poll_ms)
+		ktime = ktime_add_ms(ktime, poll_ms);
+	else
+		ktime = ktime_add(ktime, ktime_set(info->polling_interval, 0));
+	info->endtime = ktime_to_timespec64(ktime);
 
 	chr_err("%s: alarm timer start:%d, %lld %ld\n", __func__, ret,
 		info->endtime.tv_sec, info->endtime.tv_nsec);
@@ -1801,6 +1805,41 @@ static DEVICE_ATTR_RW(factory_charging_limit_soc);
 /* TN Begin modified by jirui.li/860702 20240724 CR/EKLAMU-620 */
 #endif /* CONFIG_OEM_TINNO_CHARGER && CONFIG_FACTORY_BUILD */
 
+static ssize_t enable_charger_show(struct device *dev,
+				  struct device_attribute *attr, char *buf)
+{
+	struct mtk_charger *pinfo = dev->driver_data;
+	bool en_chg = true;
+
+	en_chg = pinfo->enable_charger;
+
+	chr_err("%s: %d\n", __func__, en_chg);
+	return sprintf(buf, "%d\n", en_chg);
+}
+
+static ssize_t enable_charger_store(struct device *dev,
+				   struct device_attribute *attr,
+				   const char *buf, size_t size)
+{
+	struct mtk_charger *pinfo = dev->driver_data;
+	signed int temp;
+
+	if (kstrtoint(buf, 10, &temp) == 0) {
+		if (temp == 1) {
+			pinfo->enable_charger = true;
+		} else {
+			pinfo->enable_charger = false;
+		}
+		charger_dev_enable(pinfo->chg1_dev, pinfo->enable_charger);
+		_wake_up_charger(pinfo);
+	} else {
+		chr_err("%s: format error!\n", __func__);
+	}
+	return size;
+}
+
+static DEVICE_ATTR_RW(enable_charger);
+
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 static ssize_t enable_hiz_show(struct device *dev,
 				  struct device_attribute *attr, char *buf)
@@ -1836,41 +1875,6 @@ static ssize_t enable_hiz_store(struct device *dev,
 }
 
 static DEVICE_ATTR_RW(enable_hiz);
-
-static ssize_t enable_charger_show(struct device *dev,
-				  struct device_attribute *attr, char *buf)
-{
-	struct mtk_charger *pinfo = dev->driver_data;
-	bool en_chg = true;
-
-	en_chg = pinfo->enable_charger;
-
-	chr_err("%s: %d\n", __func__, en_chg);
-	return sprintf(buf, "%d\n", en_chg);
-}
-
-static ssize_t enable_charger_store(struct device *dev,
-				   struct device_attribute *attr,
-				   const char *buf, size_t size)
-{
-	struct mtk_charger *pinfo = dev->driver_data;
-	signed int temp;
-
-	if (kstrtoint(buf, 10, &temp) == 0) {
-		if (temp == 1) {
-			pinfo->enable_charger = true;
-		} else {
-			pinfo->enable_charger = false;
-		}
-		charger_dev_enable(pinfo->chg1_dev, pinfo->enable_charger);
-		_wake_up_charger(pinfo);
-	} else {
-		chr_err("%s: format error!\n", __func__);
-	}
-	return size;
-}
-
-static DEVICE_ATTR_RW(enable_charger);
 
 /* TN Begin modified by xinjun.lu/860715 20240719 CR/EKLAMU-202 */
 static ssize_t disable_thermal_current_limit_show(struct device *dev,
@@ -2103,6 +2107,7 @@ static ssize_t mtk_chg_current_cmd_write(struct file *file,
 	desc[len] = '\0';
 
 	if (sscanf(desc, "%d %d", &current_unlimited, &cmd_discharging) == 2) {
+		mutex_lock(&info->charger_lock);
 		info->usb_unlimited = current_unlimited;
 		if (cmd_discharging == 1) {
 			info->cmd_discharging = true;
@@ -2111,10 +2116,14 @@ static ssize_t mtk_chg_current_cmd_write(struct file *file,
 					EVENT_DISCHARGE, 0);
 		} else if (cmd_discharging == 0) {
 			info->cmd_discharging = false;
-			charger_dev_enable(info->chg1_dev, true);
-			charger_dev_do_event(info->chg1_dev,
-					EVENT_RECHARGE, 0);
+			if (!rosemary_bq_owns_port(info)) {
+				charger_dev_enable(info->chg1_dev, true);
+				charger_dev_do_event(info->chg1_dev, EVENT_RECHARGE, 0);
+			}
 		}
+		if (rosemary_bq_owns_port(info))
+			_wake_up_charger(info);
+		mutex_unlock(&info->charger_lock);
 
 		chr_info("%s: current_unlimited=%d, cmd_discharging=%d\n",
 			__func__, current_unlimited, cmd_discharging);
@@ -4436,11 +4445,11 @@ static void charger_check_status(struct mtk_charger *info)
 		charging = false;
 	if (info->sc.disable_charger == true)
 		charging = false;
+	if (info->enable_charger == false)
+		charging = false;
 /* TN Begin modified by hao.jia/809321 20240718 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	if (info->enable_hiz == true)
-		charging = false;
-	if (info->enable_charger == false)
 		charging = false;
 #if IS_ENABLED(CONFIG_FACTORY_BUILD)
 	if (info->enable_factory_charging_test == true) {
@@ -5075,7 +5084,9 @@ static int mtk_charger_plug_in(struct mtk_charger *info,
 	info->batpro_done = false;
 	smart_charging(info);
 	chr_err("mtk_is_charger_on plug in, type:%d\n", chr_type);
+#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	info->hvdcp_plug_in_time = ktime_get_boottime();
+#endif
 
 	vbat = get_battery_voltage(info);
 
@@ -5478,23 +5489,27 @@ static int charger_routine_thread(void *arg)
 	struct mtk_charger *info = arg;
 	unsigned long flags;
 	unsigned int init_times = 3;
-	static bool is_module_init_done;
+	unsigned int bq_poll_ms;
+	bool is_module_init_done = false;
 	bool is_charger_on;
+	bool can_charge;
 	int ret;
 	int vbat_min = 0;
 	int vbat_max = 0;
 	int cs_vbat, cs_ibat;
 	u32 chg_cv = 0;
 
-	while (1) {
+	while (!kthread_should_stop()) {
 		ret = wait_event_interruptible(info->wait_que,
-			(info->charger_thread_timeout == true));
+			info->charger_thread_timeout || kthread_should_stop());
+		if (kthread_should_stop())
+			break;
 		if (ret < 0) {
 			chr_err("%s: wait event been interrupted(%d)\n", __func__, ret);
 			continue;
 		}
 
-		while (is_module_init_done == false) {
+		while (!is_module_init_done && !kthread_should_stop()) {
 			if (charger_init_algo(info) == true) {
 				is_module_init_done = true;
 				if (info->charger_unlimited) {
@@ -5506,13 +5521,17 @@ static int charger_routine_thread(void *arg)
 				if (init_times > 0) {
 					chr_err("retry to init charger\n");
 					init_times = init_times - 1;
-					msleep(10000);
+					wait_event_interruptible_timeout(info->wait_que,
+						kthread_should_stop(), msecs_to_jiffies(10000));
 				} else {
 					chr_err("holding to init charger\n");
-					msleep(60000);
+					wait_event_interruptible_timeout(info->wait_que,
+						kthread_should_stop(), msecs_to_jiffies(60000));
 				}
 			}
 		}
+		if (kthread_should_stop())
+			break;
 
 		mutex_lock(&info->charger_lock);
 		spin_lock_irqsave(&info->slock, flags);
@@ -5534,9 +5553,6 @@ static int charger_routine_thread(void *arg)
 		get_cs_side_battery_current(info, &cs_ibat);
 
 		is_charger_on = mtk_is_charger_on(info);
-
-		if (info->charger_thread_polling == true)
-			mtk_charger_start_timer(info);
 
 		check_battery_exist(info);
 		check_dynamic_mivr(info);
@@ -5577,9 +5593,9 @@ static int charger_routine_thread(void *arg)
 				dump_charger_type(get_charger_type(info), get_usb_type(info)), info->select_adapter_idx,
 				info->ta_status[info->select_adapter_idx], get_ibat(info), chg_cv, info->cmd_pp);
 
-		if (is_disable_charger(info) == false &&
-			is_charger_on == true &&
-			info->can_charging == true) {
+		can_charge = !is_disable_charger(info) && is_charger_on && info->can_charging;
+		bq_poll_ms = rosemary_bq_run(info, can_charge);
+		if (can_charge && !bq_poll_ms) {
 			if (info->algo.do_algorithm)
 				info->algo.do_algorithm(info);
 			charger_status_check(info);
@@ -5592,15 +5608,18 @@ static int charger_routine_thread(void *arg)
 			}
 #endif /* CONFIG_OEM_TURBO_CHARGER */
 /* TN End modified by hao.jia/809321 20240628 CR/EKLAMU-202 */
-		} else {
+		} else if (!can_charge) {
 			chr_debug("disable charging %d %d %d\n",
 			    is_disable_charger(info), is_charger_on, info->can_charging);
 		}
 		if (info->bootmode != 1 && info->bootmode != 2 && info->bootmode != 4
 			&& info->bootmode != 8 && info->bootmode != 9)
 			smart_charging(info);
+		if (info->charger_thread_polling || bq_poll_ms)
+			mtk_charger_start_timer(info, bq_poll_ms);
 		spin_lock_irqsave(&info->slock, flags);
-		__pm_relax(info->charger_wakelock);
+		if (bq_poll_ms != ROSEMARY_BQ_POLL_MS)
+			__pm_relax(info->charger_wakelock);
 		spin_unlock_irqrestore(&info->slock, flags);
 		chr_debug("%s end , %d\n",
 			__func__, info->charger_thread_timeout);
@@ -5682,7 +5701,7 @@ static void mtk_charger_init_timer(struct mtk_charger *info)
 {
 	alarm_init(&info->charger_timer, ALARM_BOOTTIME,
 			mtk_charger_alarm_timer_func);
-	mtk_charger_start_timer(info);
+	mtk_charger_start_timer(info, 0);
 
 }
 
@@ -5814,14 +5833,15 @@ static int mtk_charger_setup_files(struct platform_device *pdev)
 /* TN End modified by jirui.li/860702 20240722 CR/EKLAMU-620 */
 #endif /* CONFIG_OEM_TINNO_CHARGER && CONFIG_FACTORY_BUILD */
 
+	ret = device_create_file(&(pdev->dev), &dev_attr_enable_charger);
+	if (ret)
+		goto _out;
+
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	ret = device_create_file(&(pdev->dev), &dev_attr_enable_hiz);
 	if (ret)
 		goto _out;
 
-	ret = device_create_file(&(pdev->dev), &dev_attr_enable_charger);
-	if (ret)
-		goto _out;
 	ret = device_create_file(&(pdev->dev), &dev_attr_disable_thermal_current_limit);
 	if (ret)
 		goto _out;
@@ -5990,7 +6010,7 @@ static int psy_charger_get_property(struct power_supply *psy,
 			val->intval = false;
 			alg = get_chg_alg_by_name("pe5");
 			if (alg == NULL)
-				chr_err("get pe5 fail\n");
+				chr_debug("get pe5 fail\n");
 			else {
 				ret = chg_alg_is_algo_ready(alg);
 				if (ret == ALG_RUNNING)
@@ -6401,17 +6421,56 @@ static char *mtk_charger_supplied_to[] = {
 	"battery"
 };
 
+static bool mtk_charger_has_pd_adapter_dt(void)
+{
+	struct device_node *np;
+	const char *adapter_name = NULL;
+	bool has_pd = false;
+
+	if (!IS_ENABLED(CONFIG_TCPC_CLASS) ||
+	    IS_ENABLED(CONFIG_CHARGER_SGM41516D) ||
+	    IS_ENABLED(CONFIG_CHARGER_BQ25601))
+		return false;
+
+	for_each_compatible_node(np, NULL, "mediatek,pd_adapter") {
+		if (!of_device_is_available(np))
+			continue;
+		if (of_property_read_string(np, "adapter-name", &adapter_name) < 0)
+			adapter_name = "pd_adapter";
+		if (!strcmp(adapter_name, adapter_type_names[PD])) {
+			has_pd = true;
+			of_node_put(np);
+			break;
+		}
+	}
+
+	return has_pd;
+}
+
 static int mtk_charger_probe(struct platform_device *pdev)
 {
 	struct mtk_charger *info = NULL;
+	struct adapter_device *pd_adapter = NULL;
 	int i;
 	char *name = NULL;
+
+	if (mtk_charger_has_pd_adapter_dt()) {
+		pd_adapter = get_adapter_by_name(adapter_type_names[PD]);
+		if (!pd_adapter) {
+			chr_err("%s: %s not ready, deferring probe\n",
+				__func__, adapter_type_names[PD]);
+			return -EPROBE_DEFER;
+		}
+	}
 
 	chr_err("%s: starts\n", __func__);
 
 	info = devm_kzalloc(&pdev->dev, sizeof(*info), GFP_KERNEL);
-	if (!info)
+	if (!info) {
+		if (pd_adapter)
+			put_device(&pd_adapter->dev);
 		return -ENOMEM;
+	}
 	platform_set_drvdata(pdev, info);
 	info->pdev = pdev;
 
@@ -6438,6 +6497,8 @@ static int mtk_charger_probe(struct platform_device *pdev)
 #ifdef CONFIG_PM
 	if (register_pm_notifier(&info->pm_notifier)) {
 		chr_err("%s: register pm failed\n", __func__);
+		if (pd_adapter)
+			put_device(&pd_adapter->dev);
 		return -ENODEV;
 	}
 	info->pm_notifier.notifier_call = charger_pm_event;
@@ -6599,9 +6660,12 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	info->log_level = CHRLOG_ERROR_LEVEL;
 	mtk_adapter_protocol_init(info);
 
-	for (i = 0;i < MAX_TA_IDX;i++) {
-		info->adapter_dev[i] =
-			get_adapter_by_name(adapter_type_names[i]);
+	for (i = 0; i < MAX_TA_IDX; i++) {
+		if (i == PD && pd_adapter)
+			info->adapter_dev[i] = pd_adapter;
+		else
+			info->adapter_dev[i] =
+				get_adapter_by_name(adapter_type_names[i]);
 		if (!info->adapter_dev[i])
 			chr_err("%s: No %s found\n", __func__, adapter_type_names[i]);
 		else {
@@ -6636,11 +6700,11 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	info->en_power_path = true;
 	info->safety_timer_cmd = -1;
 	info->cmd_pp = -1;
+	info->enable_charger = true;
 
 /* TN Begin modified by hao.jia/809321 20240718 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	info->enable_hiz = false;
-	info->enable_charger = true;
 	info->disable_thermal_current_limit = 0;
 	info->battery_protection_mode = false;
 	info->is_over_bpm_max_soc = false;
@@ -6672,13 +6736,24 @@ static int mtk_charger_probe(struct platform_device *pdev)
 #endif
 /* TN End modified by xinjun.lu/860715 20240729 CR/EKLAMU-202 */
 
-	kthread_run(charger_routine_thread, info, "charger_thread");
+	rosemary_bq_init(info);
+	info->charger_task = kthread_run(charger_routine_thread, info, "charger_thread");
 
 	return 0;
 }
 
+static void mtk_charger_quiesce(struct mtk_charger *info)
+{
+	if (!IS_ERR_OR_NULL(info->charger_task))
+		kthread_stop(info->charger_task);
+	alarm_cancel(&info->charger_timer);
+	rosemary_bq_shutdown(info);
+	__pm_relax(info->charger_wakelock);
+}
+
 static int mtk_charger_remove(struct platform_device *dev)
 {
+	mtk_charger_quiesce(platform_get_drvdata(dev));
 	return 0;
 }
 
@@ -6687,6 +6762,9 @@ static void mtk_charger_shutdown(struct platform_device *dev)
 	struct mtk_charger *info = platform_get_drvdata(dev);
 	int i;
 
+	mtk_charger_quiesce(info);
+	if (rosemary_bq_owns_port(info))
+		return;
 	for (i = 0; i < MAX_ALG_NO; i++) {
 		if (info->alg[i] == NULL)
 			continue;

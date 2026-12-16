@@ -14,6 +14,8 @@
 #include <tcpci.h>
 #include <tcpm.h>
 
+#include "mtk_rosemary_direct_charge.h"
+
 #define XIAOMI_PD_SVID		0x2717
 #define XIAOMI_PD_REQUEST	0x100
 #define XIAOMI_PD_WORDS		4
@@ -712,6 +714,7 @@ static int xiaomi_pd_probe(struct platform_device *pdev)
 	if (changed)
 		power_supply_changed(pd->usb);
 
+	platform_set_drvdata(pdev, pd);
 	return 0;
 }
 
@@ -728,6 +731,135 @@ static struct platform_driver xiaomi_pd_driver = {
 		.of_match_table = xiaomi_pd_of_match,
 	},
 };
+
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+static u32 xiaomi_pd_verified_generation(struct xiaomi_pd_auth *pd)
+{
+	u32 generation;
+
+	mutex_lock(&pd->state_lock);
+	generation = tcpc_pd_session_id(pd->tcpc);
+	if (!xiaomi_pd_session_active(&pd->session, generation) ||
+	    !pd->session.verified || pd->session.verifying)
+		generation = 0;
+	mutex_unlock(&pd->state_lock);
+	return generation;
+}
+
+u32 xiaomi_pd_direct_session(struct platform_device *pdev)
+{
+	struct xiaomi_pd_auth *pd;
+	u32 generation = 0;
+
+	device_lock(&pdev->dev);
+	pd = platform_get_drvdata(pdev);
+	if (pdev->dev.driver == &xiaomi_pd_driver.driver && pd)
+		generation = xiaomi_pd_verified_generation(pd);
+	device_unlock(&pdev->dev);
+	return generation;
+}
+
+static int xiaomi_pd_find_direct_pdo(const struct tcpm_power_cap *caps, bool pps, int mv, int ma)
+{
+	unsigned int i;
+	u32 pdo;
+
+	for (i = 0; i < min_t(unsigned int, caps->cnt, ARRAY_SIZE(caps->pdos)); i++) {
+		int min_mv, max_mv, max_ma;
+
+		pdo = caps->pdos[i];
+		if (!pps && PDO_TYPE(pdo) == PDO_TYPE_FIXED && mv == PDO_FIXED_EXTRACT_VOLT(pdo) &&
+		    PDO_FIXED_EXTRACT_CURR(pdo) > 0)
+			return i + 1;
+		if (!pps || PDO_TYPE(pdo) != PDO_TYPE_APDO || APDO_TYPE(pdo) != APDO_TYPE_PPS)
+			continue;
+
+		min_mv = APDO_PPS_EXTRACT_MIN_VOLT(pdo);
+		max_mv = APDO_PPS_EXTRACT_MAX_VOLT(pdo);
+		max_ma = APDO_PPS_EXTRACT_CURR(pdo);
+		if ((min_mv == 3300 || min_mv == 3600) && max_mv == 11000 &&
+		    max_ma >= ROSEMARY_BQ_MAX_PPS_MA &&
+		    mv >= min_mv && mv <= max_mv && ma <= max_ma)
+			return i + 1;
+	}
+	return -EOPNOTSUPP;
+}
+
+static int xiaomi_pd_direct_contract(struct platform_device *pdev, u32 session, int mv, int ma,
+				     bool recover)
+{
+	struct tcpm_power_cap caps;
+	struct xiaomi_pd_auth *pd;
+	bool pps = session != 0;
+	int ret = -ENODEV;
+	int contract_mv, contract_ma;
+	int pos;
+
+	device_lock(&pdev->dev);
+	if (pdev->dev.driver != &xiaomi_pd_driver.driver)
+		goto unlock_device;
+	pd = platform_get_drvdata(pdev);
+	if (!pd)
+		goto unlock_device;
+	mutex_lock(&pd->request_lock);
+	if (pps && xiaomi_pd_verified_generation(pd) != session) {
+		ret = -ESTALE;
+		goto unlock_request;
+	}
+	if (!pps) {
+		if (tcpm_inquire_typec_attach_state(pd->tcpc) == TYPEC_UNATTACHED) {
+			ret = 0;
+			goto unlock_request;
+		}
+		session = tcpm_inquire_pd_sink_session(pd->tcpc);
+		if (!session) {
+			ret = tcpm_inquire_pd_connected(pd->tcpc) ? -EAGAIN : -ENODATA;
+			goto unlock_request;
+		}
+		if (recover) {
+			tcpm_dpm_pd_hard_reset(pd->tcpc, NULL);
+			ret = -ECONNRESET;
+			goto unlock_request;
+		}
+	}
+	if (tcpm_inquire_pd_source_cap(pd->tcpc, &caps) != TCPM_SUCCESS) {
+		ret = -EAGAIN;
+		goto unlock_request;
+	}
+	pos = xiaomi_pd_find_direct_pdo(&caps, pps, mv, ma);
+	if (pos < 0) {
+		ret = pos;
+		goto unlock_request;
+	}
+	if (!pps)
+		ma = min_t(int, ma, PDO_FIXED_EXTRACT_CURR(caps.pdos[pos - 1]));
+	ret = tcpm_dpm_pd_request_pdo_for_session(pd->tcpc, session, pos,
+						 caps.pdos[pos - 1], mv, ma);
+	if (ret != TCPM_SUCCESS ||
+	    tcpm_inquire_pd_contract(pd->tcpc, &contract_mv, &contract_ma) != TCPM_SUCCESS ||
+	    !tcpc_pd_session_matches(pd->tcpc, session) || contract_mv != mv || contract_ma != ma)
+		ret = -EIO;
+unlock_request:
+	mutex_unlock(&pd->request_lock);
+unlock_device:
+	device_unlock(&pdev->dev);
+	return ret;
+}
+
+int xiaomi_pd_direct_request(struct platform_device *pdev, u32 session, int mv, int ma)
+{
+	if (!session || mv < 3300 || mv > 11000 ||
+	    ma <= 0 || ma > ROSEMARY_BQ_MAX_PPS_MA)
+		return -EINVAL;
+	return xiaomi_pd_direct_contract(pdev, session, mv, ma, false);
+}
+
+int xiaomi_pd_direct_exit(struct platform_device *pdev, bool recover)
+{
+	return xiaomi_pd_direct_contract(pdev, 0, 5000, 1500, recover);
+}
+#endif
+
 module_platform_driver(xiaomi_pd_driver);
 
 MODULE_DESCRIPTION("Xiaomi USB-PD adapter authentication interface");

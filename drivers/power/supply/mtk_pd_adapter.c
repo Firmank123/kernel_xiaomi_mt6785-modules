@@ -167,6 +167,8 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 
 	switch (event) {
 	case TCP_NOTIFY_PD_STATE:
+		if (noti->pd_state.connected == PD_CONNECT_NEW_SRC_CAP)
+			break;
 		dev_info(info->dev, "%s pd state = %d\n",
 				    __func__, noti->pd_state.connected);
 		mutex_lock(&info->idx_lock);
@@ -699,7 +701,7 @@ static int mtk_pd_adapter_probe(struct platform_device *pdev)
 		if (!info->tcpc[i]) {
 			dev_notice(info->dev, "%s get %s fail\n",
 					      __func__, name);
-			ret = -ENODEV;
+			ret = -EPROBE_DEFER;
 			goto out;
 		}
 

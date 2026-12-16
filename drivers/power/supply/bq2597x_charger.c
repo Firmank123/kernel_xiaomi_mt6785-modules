@@ -7,10 +7,14 @@
 
 #include <linux/bits.h>
 #include <linux/i2c.h>
+#include <linux/jiffies.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/power_supply.h>
 #include <linux/property.h>
 #include <linux/regmap.h>
+
+#include "mtk_rosemary_direct_charge.h"
 
 #define BQ2597X_BAT_OVP			0x00
 #define BQ2597X_BAT_OCP			0x02
@@ -23,10 +27,16 @@
 #define BQ2597X_PROT_DISABLE		BIT(7)
 #define BQ2597X_CONV_STAT		0x0a
 #define BQ2597X_TSHUT			BIT(6)
+#define BQ25968_VBUS_LOW		BIT(5)
+#define BQ25968_VBUS_HIGH		BIT(4)
 #define BQ2597X_SWITCHING		BIT(2)
+#define BQ25968_CONV_FAULT_FLAGS	(BIT(7) | BIT(3) | BIT(1) | BIT(0))
 #define BQ2597X_CTRL1			0x0b
 #define BQ2597X_FSW			GENMASK(6, 4)
+#define BQ25968_WDT_TIMEOUT_FLAG	BIT(3)
 #define BQ2597X_WDT_DISABLE		BIT(2)
+#define BQ25968_WDT_PERIOD		GENMASK(1, 0)
+#define BQ25968_WDT_5S			BIT(1)
 #define BQ2597X_CTRL2			0x0c
 #define BQ2597X_CHG_EN			BIT(7)
 #define BQ2597X_MODE			GENMASK(6, 5)
@@ -40,6 +50,7 @@
 #define BQ2597X_OVP_FAULTS		(BIT(7) | BIT(5))
 #define BQ2597X_OCP_FAULTS		(BIT(6) | BIT(4))
 #define BQ2597X_THERM_FAULTS		GENMASK(2, 0)
+#define BQ2597X_FAULT_FLAG		0x11
 #define BQ2597X_FAULT_MASK		0x12
 #define BQ2597X_PART_INFO		0x13
 #define BQ25970_ID			0x10
@@ -52,9 +63,13 @@
 #define BQ2597X_IBUS_ADC_DISABLE		BIT(0)
 #define BQ2597X_ADC_DISABLE		0x15
 #define BQ2597X_VBUS_ADC_DISABLE		BIT(7)
+#define BQ25968_VBAT_ADC_DISABLE	BIT(4)
+#define BQ25968_IBAT_ADC_DISABLE	BIT(3)
 #define BQ2597X_TDIE_ADC_DISABLE		BIT(0)
 #define BQ2597X_IBUS_ADC			0x16
 #define BQ2597X_VBUS_ADC			0x18
+#define BQ25968_VBAT_ADC			0x1e
+#define BQ25968_IBAT_ADC			0x20
 #define BQ2597X_TDIE_ADC			0x26
 #define BQ2597X_PROT_CTRL		0x2b
 #define BQ2597X_SS_TIMEOUT		GENMASK(7, 5)
@@ -71,6 +86,16 @@ struct bq2597x {
 	struct regmap *regmap;
 	const char *model;
 	u8 id;
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+	struct mutex direct_lock;
+	struct bq25968_sample sample;
+	unsigned long quiet_until;
+	bool owned;
+	bool sample_valid;
+	bool watchdog_attempted;
+	bool watchdog_timeout;
+	bool quiet;
+#endif
 };
 
 struct bq2597x_limit {
@@ -204,6 +229,17 @@ static int bq2597x_init(struct device *dev, struct bq2597x *bq)
 				  BQ2597X_IBUS_ADC_DISABLE, BQ2597X_ADC_EN | BQ2597X_ADC_AVG);
 }
 
+static int bq2597x_fault_health(unsigned int ac, unsigned int conv, unsigned int faults)
+{
+	if ((conv & BQ2597X_TSHUT) || (faults & BQ2597X_THERM_FAULTS))
+		return POWER_SUPPLY_HEALTH_OVERHEAT;
+	if ((ac & BQ2597X_AC_OVP_STAT) || (faults & BQ2597X_OVP_FAULTS))
+		return POWER_SUPPLY_HEALTH_OVERVOLTAGE;
+	if (faults & BQ2597X_OCP_FAULTS)
+		return POWER_SUPPLY_HEALTH_OVERCURRENT;
+	return POWER_SUPPLY_HEALTH_GOOD;
+}
+
 static int bq2597x_health(struct regmap *regmap, int *health)
 {
 	unsigned int ac, conv, faults;
@@ -219,14 +255,7 @@ static int bq2597x_health(struct regmap *regmap, int *health)
 	if (ret)
 		return ret;
 
-	if ((conv & BQ2597X_TSHUT) || (faults & BQ2597X_THERM_FAULTS))
-		*health = POWER_SUPPLY_HEALTH_OVERHEAT;
-	else if ((ac & BQ2597X_AC_OVP_STAT) || (faults & BQ2597X_OVP_FAULTS))
-		*health = POWER_SUPPLY_HEALTH_OVERVOLTAGE;
-	else if (faults & BQ2597X_OCP_FAULTS)
-		*health = POWER_SUPPLY_HEALTH_OVERCURRENT;
-	else
-		*health = POWER_SUPPLY_HEALTH_GOOD;
+	*health = bq2597x_fault_health(ac, conv, faults);
 	return 0;
 }
 
@@ -257,8 +286,8 @@ static int bq2597x_read_adc(struct bq2597x *bq, unsigned int reg, int *val)
 	return 0;
 }
 
-static int bq2597x_get_property(struct power_supply *psy, enum power_supply_property prop,
-			       union power_supply_propval *val)
+static int bq2597x_read_property(struct power_supply *psy, enum power_supply_property prop,
+				union power_supply_propval *val)
 {
 	struct bq2597x *bq = power_supply_get_drvdata(psy);
 	unsigned int status;
@@ -295,6 +324,61 @@ static int bq2597x_get_property(struct power_supply *psy, enum power_supply_prop
 	}
 }
 
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+static int bq25968_cached_property(struct bq2597x *bq, enum power_supply_property prop,
+				   union power_supply_propval *val)
+{
+	const struct bq25968_sample *s = &bq->sample;
+
+	if (!bq->sample_valid)
+		return -EAGAIN;
+	switch (prop) {
+	case POWER_SUPPLY_PROP_STATUS:
+		val->intval = s->switching ? POWER_SUPPLY_STATUS_CHARGING :
+					    POWER_SUPPLY_STATUS_NOT_CHARGING;
+		break;
+	case POWER_SUPPLY_PROP_ONLINE:
+		val->intval = s->present;
+		break;
+	case POWER_SUPPLY_PROP_HEALTH:
+		val->intval = s->health;
+		break;
+	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
+		val->intval = s->vbus_uv;
+		break;
+	case POWER_SUPPLY_PROP_CURRENT_NOW:
+		val->intval = s->ibus_ua;
+		break;
+	case POWER_SUPPLY_PROP_TEMP:
+		val->intval = s->die_temp;
+		break;
+	default:
+		return -EINVAL;
+	}
+	return 0;
+}
+#endif
+
+static int bq2597x_get_property(struct power_supply *psy, enum power_supply_property prop,
+				union power_supply_propval *val)
+{
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+	struct bq2597x *bq = power_supply_get_drvdata(psy);
+	int ret;
+
+	mutex_lock(&bq->direct_lock);
+	/* Every completed I2C transaction reloads the BQ25968 watchdog. */
+	if (bq->owned && prop != POWER_SUPPLY_PROP_MODEL_NAME && prop != POWER_SUPPLY_PROP_SCOPE)
+		ret = bq25968_cached_property(bq, prop, val);
+	else
+		ret = bq2597x_read_property(psy, prop, val);
+	mutex_unlock(&bq->direct_lock);
+	return ret;
+#else
+	return bq2597x_read_property(psy, prop, val);
+#endif
+}
+
 static enum power_supply_property bq2597x_properties[] = {
 	POWER_SUPPLY_PROP_MODEL_NAME,
 	POWER_SUPPLY_PROP_SCOPE,
@@ -318,6 +402,11 @@ static const struct regmap_config bq2597x_regmap_config = {
 	.reg_bits = 8,
 	.val_bits = 8,
 	.max_register = SC8551_ADC_CTRL,
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+	/* direct_lock serializes I2C; regmap debugfs must not reload the watchdog. */
+	.disable_locking = true,
+	.can_sleep = true,
+#endif
 };
 
 static int bq2597x_standby(struct bq2597x *bq)
@@ -335,6 +424,226 @@ static int bq2597x_standby(struct bq2597x *bq)
 	}
 	return ret ?: -EIO;
 }
+
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+static struct i2c_driver bq2597x_driver;
+
+static struct bq2597x *bq25968_direct_lock(struct i2c_client *client)
+{
+	struct bq2597x *bq;
+
+	device_lock(&client->dev);
+	bq = i2c_get_clientdata(client);
+	if (client->dev.driver != &bq2597x_driver.driver || !bq || bq->id != BQ25968_ID) {
+		device_unlock(&client->dev);
+		return NULL;
+	}
+	mutex_lock(&bq->direct_lock);
+	return bq;
+}
+
+static void bq25968_direct_unlock(struct i2c_client *client, struct bq2597x *bq)
+{
+	mutex_unlock(&bq->direct_lock);
+	device_unlock(&client->dev);
+}
+
+int bq25968_direct_prepare(struct i2c_client *client)
+{
+	struct bq2597x *bq = bq25968_direct_lock(client);
+	/* BAT_OCP starts at 2 A in 100 mA steps. */
+	const unsigned int ocp_code = (ROSEMARY_BQ_MAX_BAT_UA - 2000000) / 100000;
+	unsigned int ocp, faults;
+	int ret = -EBUSY;
+
+	if (!bq)
+		return -ENODEV;
+	if (bq->owned)
+		goto out;
+
+	ret = bq2597x_standby(bq);
+	if (ret)
+		goto out;
+	ret = bq2597x_init(&client->dev, bq);
+	if (ret)
+		goto out;
+	ret = regmap_update_bits(bq->regmap, BQ2597X_BAT_OCP, 0xff, ocp_code);
+	if (ret)
+		goto out;
+	ret = regmap_read(bq->regmap, BQ2597X_BAT_OCP, &ocp);
+	if (ret || ocp != ocp_code) {
+		ret = ret ?: -EIO;
+		goto out;
+	}
+	ret = regmap_clear_bits(bq->regmap, BQ2597X_ADC_DISABLE,
+				BQ25968_VBAT_ADC_DISABLE | BQ25968_IBAT_ADC_DISABLE);
+	if (ret)
+		goto out;
+
+	/* The fault latch can survive detach, so drain it before this attempt. */
+	ret = regmap_read(bq->regmap, BQ2597X_FAULT_FLAG, &faults);
+	if (ret) {
+		dev_warn(&client->dev, "BQ25968 could not clear fault flags before PPS: %d\n", ret);
+		goto out;
+	}
+	bq->sample_valid = false;
+	bq->owned = true;
+out:
+	bq25968_direct_unlock(client, bq);
+	return ret;
+}
+
+int bq25968_direct_sample(struct i2c_client *client, struct bq25968_sample *sample)
+{
+	struct bq2597x *bq = bq25968_direct_lock(client);
+	unsigned int ctrl, conv, status, ac, faults;
+	int ret = -EAGAIN;
+
+	if (!bq)
+		return -ENODEV;
+	if (!bq->owned || bq->quiet)
+		goto out;
+
+	bq->sample_valid = false;
+	ret = regmap_read(bq->regmap, BQ2597X_CTRL2, &ctrl);
+	if (!ret)
+		ret = regmap_read(bq->regmap, BQ2597X_CONV_STAT, &conv);
+	if (ret)
+		goto out;
+	if (conv & BQ25968_CONV_FAULT_FLAGS) {
+		dev_warn(&client->dev, "BQ25968 converter fault status: 0x%02x\n", conv);
+		ret = -EIO;
+		goto out;
+	}
+	ret = regmap_read(bq->regmap, BQ2597X_INT_STAT, &status);
+	if (!ret)
+		ret = regmap_read(bq->regmap, BQ2597X_AC_PROT, &ac);
+	if (!ret)
+		ret = regmap_read(bq->regmap, BQ2597X_FAULT_STAT, &faults);
+	if (!ret)
+		ret = bq2597x_read_adc(bq, BQ2597X_VBUS_ADC, &sample->vbus_uv);
+	if (!ret)
+		ret = bq2597x_read_adc(bq, BQ25968_VBAT_ADC, &sample->vbat_uv);
+	if (!ret)
+		ret = bq2597x_read_adc(bq, BQ2597X_IBUS_ADC, &sample->ibus_ua);
+	if (!ret)
+		ret = bq2597x_read_adc(bq, BQ25968_IBAT_ADC, &sample->ibat_ua);
+	if (!ret)
+		ret = bq2597x_read_adc(bq, BQ2597X_TDIE_ADC, &sample->die_temp);
+	if (ret)
+		goto out;
+
+	sample->present = status & BQ2597X_ADAPTER_PRESENT;
+	sample->health = bq2597x_fault_health(ac, conv, faults);
+	sample->enabled = ctrl & BQ2597X_CHG_EN;
+	sample->switching = conv & BQ2597X_SWITCHING;
+	sample->bus_low = conv & BQ25968_VBUS_LOW;
+	sample->bus_high = conv & BQ25968_VBUS_HIGH;
+	bq->sample = *sample;
+	bq->sample_valid = true;
+out:
+	bq25968_direct_unlock(client, bq);
+	return ret;
+}
+
+int bq25968_direct_start(struct i2c_client *client)
+{
+	struct bq2597x *bq = bq25968_direct_lock(client);
+	unsigned int ctrl, mask = BQ2597X_WDT_DISABLE | BQ25968_WDT_PERIOD;
+	int ret = -EBUSY;
+
+	if (!bq)
+		return -ENODEV;
+	if (!bq->owned || bq->watchdog_attempted || bq->quiet)
+		goto out;
+
+	/* A failed I2C operation can still have armed the watchdog. */
+	bq->watchdog_attempted = true;
+	ret = regmap_update_bits(bq->regmap, BQ2597X_CTRL1, mask, BQ25968_WDT_5S);
+	if (!ret)
+		ret = regmap_read(bq->regmap, BQ2597X_CTRL1, &ctrl);
+	if (ret)
+		goto out;
+	if (ctrl & BQ25968_WDT_TIMEOUT_FLAG) {
+		bq->watchdog_timeout = true;
+		ret = -ETIMEDOUT;
+		goto out;
+	}
+	if ((ctrl & mask) != BQ25968_WDT_5S) {
+		ret = -EIO;
+		goto out;
+	}
+	ret = regmap_set_bits(bq->regmap, BQ2597X_CTRL2, BQ2597X_CHG_EN);
+	if (!ret)
+		ret = regmap_read(bq->regmap, BQ2597X_CTRL2, &ctrl);
+	if (!ret && !(ctrl & BQ2597X_CHG_EN))
+		ret = -EIO;
+out:
+	bq25968_direct_unlock(client, bq);
+	return ret;
+}
+
+static int bq25968_standby_locked(struct bq2597x *bq, struct device *dev)
+{
+	unsigned int conv, ctrl, faults;
+	int ret;
+
+	if (bq->quiet && time_before(jiffies, bq->quiet_until))
+		return -EAGAIN;
+
+	ret = bq2597x_standby(bq);
+	if (!ret)
+		ret = regmap_read(bq->regmap, BQ2597X_CONV_STAT, &conv);
+	if (!ret && (conv & BQ25968_CONV_FAULT_FLAGS))
+		dev_warn(dev, "BQ25968 converter fault status during stop: 0x%02x\n", conv);
+	if (ret || (conv & BQ2597X_SWITCHING)) {
+		bq->sample_valid = false;
+		bq->quiet = true;
+		bq->quiet_until = jiffies + msecs_to_jiffies(ROSEMARY_BQ_QUIET_MS);
+		return -EAGAIN;
+	}
+
+	ret = regmap_read(bq->regmap, BQ2597X_CTRL1, &ctrl);
+	if (!ret && bq->watchdog_attempted && (ctrl & BQ25968_WDT_TIMEOUT_FLAG))
+		bq->watchdog_timeout = true;
+	if (bq->watchdog_timeout)
+		dev_warn(dev, "BQ25968 watchdog timeout reported%s\n",
+			 bq->quiet ? " after standby retry" : "");
+	if (!ret && !(ctrl & BQ2597X_WDT_DISABLE))
+		ret = regmap_write(bq->regmap, BQ2597X_CTRL1,
+				   (ctrl & ~BQ25968_WDT_TIMEOUT_FLAG) |
+				   BQ2597X_WDT_DISABLE);
+	if (!ret && bq->watchdog_timeout)
+		ret = regmap_set_bits(bq->regmap, BQ2597X_ADC_CTRL, BQ2597X_ADC_EN);
+
+	/* Telemetry recovery must not block handoff after confirmed standby. */
+	if (ret)
+		dev_warn(dev, "BQ25968 standby telemetry recovery failed: %d\n", ret);
+	ret = regmap_read(bq->regmap, BQ2597X_FAULT_FLAG, &faults);
+	if (ret)
+		dev_warn(dev, "BQ25968 session fault read failed: %d\n", ret);
+	else if (faults)
+		dev_warn(dev, "BQ25968 session fault flags: 0x%02x\n", faults);
+	bq->watchdog_attempted = false;
+	bq->watchdog_timeout = false;
+	bq->quiet = false;
+	bq->owned = false;
+	return 0;
+}
+
+int bq25968_direct_stop(struct i2c_client *client)
+{
+	struct bq2597x *bq = bq25968_direct_lock(client);
+	int ret = 0;
+
+	if (!bq)
+		return -ENODEV;
+	if (bq->owned)
+		ret = bq25968_standby_locked(bq, &client->dev);
+	bq25968_direct_unlock(client, bq);
+	return ret;
+}
+#endif
 
 static int bq2597x_probe(struct i2c_client *client)
 {
@@ -369,6 +678,9 @@ static int bq2597x_probe(struct i2c_client *client)
 		return -ENODEV;
 	}
 	bq->id = id;
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+	mutex_init(&bq->direct_lock);
+#endif
 
 	ret = regmap_read(bq->regmap, BQ2597X_CTRL2, &ctrl);
 	if (ret)
@@ -396,7 +708,13 @@ static void bq2597x_stop(struct i2c_client *client)
 	struct bq2597x *bq = i2c_get_clientdata(client);
 	int ret;
 
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+	mutex_lock(&bq->direct_lock);
+	ret = bq->owned ? bq25968_standby_locked(bq, &client->dev) : bq2597x_standby(bq);
+	mutex_unlock(&bq->direct_lock);
+#else
 	ret = bq2597x_standby(bq);
+#endif
 	if (ret)
 		dev_err(&client->dev, "failed to stop charge pump: %d\n", ret);
 }

@@ -52,6 +52,7 @@ do {								\
 
 struct mtk_charger;
 struct charger_data;
+struct rosemary_bq_direct;
 #define BATTERY_CV 4350000
 #define V_CHARGER_MAX 6500000 /* 6.5 V */
 #define V_CHARGER_MIN 4600000 /* 4.6 V */
@@ -294,6 +295,7 @@ struct charger_custom_data {
 	int ac_charger_current;
 	int ac_charger_input_current;
 	int charging_host_charger_current;
+	u32 pd_fallback_input_current;
 
 	/* sw jeita */
 	int jeita_temp_above_t4_cv;
@@ -523,6 +525,7 @@ struct pe50_params {
 
 struct mtk_charger {
 	struct platform_device *pdev;
+	struct rosemary_bq_direct *rosemary_bq;
 	struct charger_device *chg1_dev;
 	struct notifier_block chg1_nb;
 	struct charger_device *chg2_dev;
@@ -606,6 +609,7 @@ struct mtk_charger {
 	struct mutex charger_lock;
 
 	/* thread related */
+	struct task_struct *charger_task;
 	wait_queue_head_t  wait_que;
 	bool charger_thread_timeout;
 	unsigned int polling_interval;
@@ -754,9 +758,9 @@ struct mtk_charger {
 /* TN End modified by hao.jia/809321 20240628 CR/EKLAMU-202 */
 
 /* TN Begin modified by hao.jia/809321 20240924 CR/EKLAMU-202 */
+	bool enable_charger;
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	bool enable_hiz;
-	bool enable_charger;
 	int disable_thermal_current_limit;
 	struct power_supply  *qc_phy_psy;
 	int ext_chr_type;
