@@ -16,7 +16,7 @@ $(info "enter cameraisp makefile")
 
 obj-$(CONFIG_MTK_CAMERA_ISP_SUPPORT) += dip/
 obj-$(CONFIG_MTK_CAMERA_ISP_RAW_SUPPORT) += src/
-#obj-y += owe/
+obj-$(CONFIG_MTK_CAMERA_ISP_SUPPORT) += owe/
 obj-$(CONFIG_MTK_CAMERA_ISP_SUPPORT) += rsc/
 obj-$(CONFIG_MTK_CAMERA_ISP_SUPPORT) += wpe/
 obj-$(CONFIG_MTK_CAMERA_ISP_SUPPORT) += dpe/
