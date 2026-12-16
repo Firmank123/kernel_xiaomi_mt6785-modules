@@ -6421,17 +6421,56 @@ static char *mtk_charger_supplied_to[] = {
 	"battery"
 };
 
+static bool mtk_charger_has_pd_adapter_dt(void)
+{
+	struct device_node *np;
+	const char *adapter_name = NULL;
+	bool has_pd = false;
+
+	if (!IS_ENABLED(CONFIG_TCPC_CLASS) ||
+	    IS_ENABLED(CONFIG_CHARGER_SGM41516D) ||
+	    IS_ENABLED(CONFIG_CHARGER_BQ25601))
+		return false;
+
+	for_each_compatible_node(np, NULL, "mediatek,pd_adapter") {
+		if (!of_device_is_available(np))
+			continue;
+		if (of_property_read_string(np, "adapter-name", &adapter_name) < 0)
+			adapter_name = "pd_adapter";
+		if (!strcmp(adapter_name, adapter_type_names[PD])) {
+			has_pd = true;
+			of_node_put(np);
+			break;
+		}
+	}
+
+	return has_pd;
+}
+
 static int mtk_charger_probe(struct platform_device *pdev)
 {
 	struct mtk_charger *info = NULL;
+	struct adapter_device *pd_adapter = NULL;
 	int i;
 	char *name = NULL;
+
+	if (mtk_charger_has_pd_adapter_dt()) {
+		pd_adapter = get_adapter_by_name(adapter_type_names[PD]);
+		if (!pd_adapter) {
+			chr_err("%s: %s not ready, deferring probe\n",
+				__func__, adapter_type_names[PD]);
+			return -EPROBE_DEFER;
+		}
+	}
 
 	chr_err("%s: starts\n", __func__);
 
 	info = devm_kzalloc(&pdev->dev, sizeof(*info), GFP_KERNEL);
-	if (!info)
+	if (!info) {
+		if (pd_adapter)
+			put_device(&pd_adapter->dev);
 		return -ENOMEM;
+	}
 	platform_set_drvdata(pdev, info);
 	info->pdev = pdev;
 
@@ -6458,6 +6497,8 @@ static int mtk_charger_probe(struct platform_device *pdev)
 #ifdef CONFIG_PM
 	if (register_pm_notifier(&info->pm_notifier)) {
 		chr_err("%s: register pm failed\n", __func__);
+		if (pd_adapter)
+			put_device(&pd_adapter->dev);
 		return -ENODEV;
 	}
 	info->pm_notifier.notifier_call = charger_pm_event;
@@ -6619,9 +6660,12 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	info->log_level = CHRLOG_ERROR_LEVEL;
 	mtk_adapter_protocol_init(info);
 
-	for (i = 0;i < MAX_TA_IDX;i++) {
-		info->adapter_dev[i] =
-			get_adapter_by_name(adapter_type_names[i]);
+	for (i = 0; i < MAX_TA_IDX; i++) {
+		if (i == PD && pd_adapter)
+			info->adapter_dev[i] = pd_adapter;
+		else
+			info->adapter_dev[i] =
+				get_adapter_by_name(adapter_type_names[i]);
 		if (!info->adapter_dev[i])
 			chr_err("%s: No %s found\n", __func__, adapter_type_names[i]);
 		else {
