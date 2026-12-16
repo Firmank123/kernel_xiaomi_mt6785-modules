@@ -1034,7 +1034,8 @@
 
 	pd_adapter: pd_adapter {
 		compatible = "mediatek,pd_adapter";
-		adapter_name = "pd_adapter";
+		nr-port = <1>;
+		adapter-name = "pd_adapter";
 	};
 
 	rt-pd-manager {
