@@ -25,6 +25,10 @@ ccflags-$(CONFIG_MTK_IOMMU_V2) += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek
 $(info RSC: CONFIG_MTK_CAMERA_RSC_ISP6S = $(CONFIG_MTK_CAMERA_RSC_ISP6S))
 $(info RSC: CONFIG_MTK_CAMERA_RSC_ISP6S_V1 = $(CONFIG_MTK_CAMERA_RSC_ISP6S_V1))
 #obj-y += camera_rsc_dummy.c
+obj-$(CONFIG_MTK_CAMERA_RSC_ISP50) += camera_rsc_mt6785.o
+camera_rsc_mt6785-objs += engine_request.o
+camera_rsc_mt6785-objs += mt6785/camera_rsc.o
+
 obj-$(CONFIG_MTK_CAMERA_RSC_ISP6S) += camera_rsc_isp6s.o
 camera_rsc_isp6s-objs += engine_request.o
 camera_rsc_isp6s-objs += isp_6s/camera_rsc.o
