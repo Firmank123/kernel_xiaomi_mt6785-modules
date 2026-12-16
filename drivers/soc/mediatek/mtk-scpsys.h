@@ -58,9 +58,11 @@
 
 struct sram_ctl {
 	u32 offs;
+	u32 ack_offs;
 	u32 msk;
 	u32 ack_msk;
 	bool wait_ack;
+	bool wait_off_ack;
 };
 
 struct pre_chk_data {

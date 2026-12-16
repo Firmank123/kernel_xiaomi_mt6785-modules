@@ -133,8 +133,8 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 				MT6785_TOP_AXI_PROT_EN_MM_CAM),
 			BUS_PROT_IGN(IFR_TYPE, 0x02A0, 0x02A4, 0x0220, 0x0228,
 				MT6785_TOP_AXI_PROT_EN_CAM),
-			BUS_PROT_IGN(IFR_TYPE, 0x02D4, 0x02D8, 0x02D0, 0x02EC,
-				MT6785_TOP_AXI_PROT_EN_MM_CAM_2ND),
+			BUS_PROT_IGN_DEP_STA(IFR_TYPE, 0x02D4, 0x02D8, 0x02D0, 0x02EC,
+				MT6785_TOP_AXI_PROT_EN_MM_CAM_2ND, BIT(27)),
 			BUS_PROT_IGN(SMI_TYPE, 0x03C4, 0x03C8, 0x03C0, 0x03C0,
 				(BIT(6) | BIT(7))),
 		},
@@ -151,8 +151,8 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 		.bp_table = {
 			BUS_PROT_IGN(IFR_TYPE, 0x02D4, 0x02D8, 0x02D0, 0x02EC,
 				MT6785_TOP_AXI_PROT_EN_MM_ISP),
-			BUS_PROT_IGN(IFR_TYPE, 0x02D4, 0x02D8, 0x02D0, 0x02EC,
-				MT6785_TOP_AXI_PROT_EN_MM_ISP_2ND),
+			BUS_PROT_IGN_DEP_STA(IFR_TYPE, 0x02D4, 0x02D8, 0x02D0, 0x02EC,
+				MT6785_TOP_AXI_PROT_EN_MM_ISP_2ND, BIT(27)),
 			BUS_PROT_IGN(SMI_TYPE, 0x03C4, 0x03C8, 0x03C0, 0x03C0,
 				BIT(4)),
 		},
@@ -229,7 +229,13 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 		.name = "vpu_vcore",
 		.sta_mask = BIT(26),
 		.ctl_offs = 0x33C,
-		.caps = MTK_SCPD_BYPASS_INIT_ON,
+		.sram_table = {
+			{
+				.offs = 0x384,
+				.msk = GENMASK(19, 16),
+			},
+		},
+		.caps = MTK_SCPD_BYPASS_INIT_ON | MTK_SCPD_L2TCM_SRAM,
 	},
 	[MT6785_POWER_DOMAIN_VPU_CONN] = {
 		.name = "vpu_conn",
@@ -247,7 +253,20 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 			BUS_PROT_IGN(IFR_TYPE, 0x02D4, 0x02D8, 0x02D0, 0x02EC,
 				MT6785_TOP_AXI_PROT_EN_MM_VPU_CONN_2ND),
 		},
-		.caps = MTK_SCPD_BYPASS_INIT_ON,
+		.sram_table = {
+			{
+				.offs = 0x388,
+				.ack_offs = 0x388,
+				.msk = BIT(16),
+				.ack_msk = BIT(28),
+				.wait_ack = true,
+			},
+			{
+				.offs = 0x388,
+				.msk = GENMASK(19, 17),
+			},
+		},
+		.caps = MTK_SCPD_BYPASS_INIT_ON | MTK_SCPD_L2TCM_SRAM,
 	},
 	[MT6785_POWER_DOMAIN_VPU_CORE0] = {
 		.name = "vpu_core0",
@@ -261,7 +280,27 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 			BUS_PROT_IGN(IFR_TYPE, 0x02C4, 0x02C8, 0x02C0, 0x02E4,
 				MT6785_TOP_AXI_PROT_EN_MCU_VPU_CORE0_2ND),
 		},
-		.caps = MTK_SCPD_BYPASS_INIT_ON,
+		.sram_table = {
+			{
+				.offs = 0x38C,
+				.ack_offs = 0x398,
+				.msk = BIT(16),
+				.ack_msk = BIT(16),
+				.wait_ack = true,
+			},
+			{
+				.offs = 0x38C,
+				.ack_offs = 0x398,
+				.msk = BIT(17),
+				.ack_msk = BIT(17),
+				.wait_ack = true,
+			},
+			{
+				.offs = 0x38C,
+				.msk = GENMASK(27, 18),
+			},
+		},
+		.caps = MTK_SCPD_BYPASS_INIT_ON | MTK_SCPD_L2TCM_SRAM,
 	},
 	[MT6785_POWER_DOMAIN_VPU_CORE1] = {
 		.name = "vpu_core1",
@@ -275,7 +314,27 @@ static const struct scp_domain_data scp_domain_data_mt6785[] = {
 			BUS_PROT_IGN(IFR_TYPE, 0x02C4, 0x02C8, 0x02C0, 0x02E4,
 				MT6785_TOP_AXI_PROT_EN_MCU_VPU_CORE1_2ND),
 		},
-		.caps = MTK_SCPD_BYPASS_INIT_ON,
+		.sram_table = {
+			{
+				.offs = 0x390,
+				.ack_offs = 0x39C,
+				.msk = BIT(16),
+				.ack_msk = BIT(16),
+				.wait_ack = true,
+			},
+			{
+				.offs = 0x390,
+				.ack_offs = 0x39C,
+				.msk = BIT(17),
+				.ack_msk = BIT(17),
+				.wait_ack = true,
+			},
+			{
+				.offs = 0x390,
+				.msk = GENMASK(27, 18),
+			},
+		},
+		.caps = MTK_SCPD_BYPASS_INIT_ON | MTK_SCPD_L2TCM_SRAM,
 	},
 	[MT6785_POWER_DOMAIN_VPU_CORE2] = {
 		.name = "vpu_core2",

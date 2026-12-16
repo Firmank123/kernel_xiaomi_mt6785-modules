@@ -5,9 +5,9 @@
 #ifndef __SOC_MEDIATEK_SCPSYS_H
 #define __SOC_MEDIATEK_SCPSYS_H
 
-#define _BUS_PROT(_type, _set_ofs, _clr_ofs,			\
+#define _BUS_PROT_DEP(_type, _set_ofs, _clr_ofs,		\
 		_en_ofs, _sta_ofs, _mask, _ack_mask,		\
-		_ignore_clr_ack) {				\
+		_ignore_clr_ack, _ack_dep_sta_mask) {		\
 		.type = _type,					\
 		.set_ofs = _set_ofs,				\
 		.clr_ofs = _clr_ofs,				\
@@ -16,7 +16,15 @@
 		.mask = _mask,					\
 		.ack_mask = _ack_mask,				\
 		.ignore_clr_ack = _ignore_clr_ack,		\
+		.ack_dep_sta_mask = _ack_dep_sta_mask,		\
 	}
+
+#define _BUS_PROT(_type, _set_ofs, _clr_ofs,			\
+		_en_ofs, _sta_ofs, _mask, _ack_mask,		\
+		_ignore_clr_ack)				\
+		_BUS_PROT_DEP(_type, _set_ofs, _clr_ofs,	\
+		_en_ofs, _sta_ofs, _mask, _ack_mask,		\
+		_ignore_clr_ack, 0)
 
 #define BUS_PROT(_type, _set_ofs, _clr_ofs,		\
 		_en_ofs, _sta_ofs, _mask)		\
@@ -27,6 +35,12 @@
 		_en_ofs, _sta_ofs, _mask)		\
 		_BUS_PROT(_type, _set_ofs, _clr_ofs,	\
 		_en_ofs, _sta_ofs, _mask, _mask, true)
+
+#define BUS_PROT_IGN_DEP_STA(_type, _set_ofs, _clr_ofs,	\
+		_en_ofs, _sta_ofs, _mask, _ack_dep_sta_mask)	\
+		_BUS_PROT_DEP(_type, _set_ofs, _clr_ofs,	\
+		_en_ofs, _sta_ofs, _mask, _mask, true,		\
+		_ack_dep_sta_mask)
 
 #define BUS_PROT_CON(_type, _set_ofs, _clr_ofs,	\
 		_en_ofs, _sta_ofs, _mask, _ack_mask)		\
@@ -135,6 +149,7 @@ struct bus_prot {
 	u32 mask;
 	u32 ack_mask;
 	bool ignore_clr_ack;
+	u32 ack_dep_sta_mask;
 };
 
 #endif /* __SOC_MEDIATEK_SCPSYS_H */

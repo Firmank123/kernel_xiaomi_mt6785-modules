@@ -265,7 +265,8 @@ static int scpsys_clk_enable(struct clk *clk[], int max_num)
 }
 
 static int scpsys_sram_on(struct scp_domain *scpd, void __iomem *ctl_addr,
-			u32 set_bits, u32 ack_bits, bool wait_ack)
+			void __iomem *ack_addr, u32 set_bits, u32 ack_bits,
+			bool wait_ack)
 {
 	u32 ack_mask, ack_sta;
 	u32 val;
@@ -295,7 +296,7 @@ static int scpsys_sram_on(struct scp_domain *scpd, void __iomem *ctl_addr,
 	} else {
 		/* Either wait until SRAM_PDN_ACK all 1 or 0 */
 		if (wait_ack) {
-			ret = readl_poll_timeout_atomic(ctl_addr, tmp,
+			ret = readl_poll_timeout_atomic(ack_addr, tmp,
 				(tmp & ack_mask) == ack_sta,
 				MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
 			if (ret < 0)
@@ -307,7 +308,8 @@ static int scpsys_sram_on(struct scp_domain *scpd, void __iomem *ctl_addr,
 }
 
 static int scpsys_sram_off(struct scp_domain *scpd, void __iomem *ctl_addr,
-			u32 set_bits, u32 ack_bits, bool wait_ack)
+			void __iomem *ack_addr, u32 set_bits, u32 ack_bits,
+			bool wait_ack)
 {
 	u32 val;
 	u32 ack_mask, ack_sta;
@@ -327,7 +329,7 @@ static int scpsys_sram_off(struct scp_domain *scpd, void __iomem *ctl_addr,
 
 	/* Either wait until SRAM_PDN_ACK all 1 or 0 */
 	if (wait_ack)
-		ret = readl_poll_timeout_atomic(ctl_addr, tmp,
+		ret = readl_poll_timeout_atomic(ack_addr, tmp,
 				(tmp & ack_mask) == ack_sta,
 				MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
 
@@ -340,10 +342,12 @@ static int scpsys_sram_enable(struct scp_domain *scpd, void __iomem *ctl_addr)
 	int ret = 0;
 
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_SRAM_SLP))
-		ret = scpsys_sram_on(scpd, ctl_addr, scpd->data->sram_slp_bits,
+		ret = scpsys_sram_on(scpd, ctl_addr, ctl_addr,
+				scpd->data->sram_slp_bits,
 				scpd->data->sram_slp_ack_bits, true);
 	else
-		ret = scpsys_sram_on(scpd, ctl_addr, scpd->data->sram_pdn_bits,
+		ret = scpsys_sram_on(scpd, ctl_addr, ctl_addr,
+				scpd->data->sram_pdn_bits,
 				scpd->data->sram_pdn_ack_bits, true);
 
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_SRAM_ISO)) {
@@ -371,10 +375,12 @@ static int scpsys_sram_disable(struct scp_domain *scpd, void __iomem *ctl_addr)
 	}
 
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_SRAM_SLP))
-		ret = scpsys_sram_off(scpd, ctl_addr, scpd->data->sram_slp_bits,
+		ret = scpsys_sram_off(scpd, ctl_addr, ctl_addr,
+				scpd->data->sram_slp_bits,
 				scpd->data->sram_slp_ack_bits, true);
 	else
-		ret = scpsys_sram_off(scpd, ctl_addr, scpd->data->sram_pdn_bits,
+		ret = scpsys_sram_off(scpd, ctl_addr, ctl_addr,
+				scpd->data->sram_pdn_bits,
 				scpd->data->sram_pdn_ack_bits, true);
 
 	return ret;
@@ -390,9 +396,13 @@ static int scpsys_sram_table_enable(struct scp_domain *scpd)
 	for (i = 0; i < MAX_SRAM_STEPS; i++) {
 		if (sram_table[i].offs) {
 			void __iomem *ctl_addr = scp->base + sram_table[i].offs;
+			void __iomem *ack_addr = sram_table[i].ack_offs ?
+				scp->base + sram_table[i].ack_offs : ctl_addr;
 
-			ret = scpsys_sram_on(scpd, ctl_addr, sram_table[i].msk,
-					sram_table[i].ack_msk, sram_table[i].wait_ack);
+			ret = scpsys_sram_on(scpd, ctl_addr, ack_addr,
+					sram_table[i].msk,
+					sram_table[i].ack_msk,
+					sram_table[i].wait_ack);
 			if (ret)
 				return ret;
 		}
@@ -411,9 +421,13 @@ static int scpsys_sram_table_disable(struct scp_domain *scpd)
 	for (i = 0; i < MAX_SRAM_STEPS; i++) {
 		if (sram_table[i].offs) {
 			void __iomem *ctl_addr = scp->base + sram_table[i].offs;
+			void __iomem *ack_addr = sram_table[i].ack_offs ?
+				scp->base + sram_table[i].ack_offs : ctl_addr;
 
-			ret = scpsys_sram_off(scpd, ctl_addr, sram_table[i].msk,
-					sram_table[i].ack_msk, sram_table[i].wait_ack);
+			ret = scpsys_sram_off(scpd, ctl_addr, ack_addr,
+					sram_table[i].msk,
+					sram_table[i].ack_msk,
+					sram_table[i].wait_off_ack);
 			if (ret)
 				return ret;
 		}
@@ -422,7 +436,8 @@ static int scpsys_sram_table_disable(struct scp_domain *scpd)
 	return ret;
 }
 
-static int set_bus_protection(struct regmap *map, struct bus_prot *bp)
+static int set_bus_protection(struct scp *scp, struct regmap *map,
+			      struct bus_prot *bp)
 {
 	u32 val = 0;
 	u32 set_ofs = bp->set_ofs;
@@ -446,6 +461,10 @@ static int set_bus_protection(struct regmap *map, struct bus_prot *bp)
 
 		retry++;
 	}
+
+	if (bp->ack_dep_sta_mask &&
+	    !(readl(scp->base + scp->ctrl_reg.pwr_sta_offs) & bp->ack_dep_sta_mask))
+		return 0;
 
 	ret = regmap_read_poll_timeout_atomic(map, sta_ofs,
 			val, (val & ack_mask) == ack_mask,
@@ -559,7 +578,7 @@ static int scpsys_bus_protect_enable(struct scp_domain *scpd)
 		if (!map)
 			continue;
 
-		ret = set_bus_protection(map, &bp);
+		ret = set_bus_protection(scp, map, &bp);
 
 		if (ret) {
 			if (scpd->data->lock)
@@ -636,6 +655,8 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	ret = scpsys_clk_enable(scpd->lp_clk, MAX_CLKS);
 	if (ret)
 		goto err_lp_clk;
+
+	scpsys_extb_iso_down(scpd);
 
 	/* subsys power on */
 	val = readl(ctl_addr);
@@ -912,6 +933,8 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 				MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
 	if (ret < 0)
 		goto out;
+
+	scpsys_extb_iso_up(scpd);
 
 	scpsys_clk_disable(scpd->clk, MAX_CLKS);
 
