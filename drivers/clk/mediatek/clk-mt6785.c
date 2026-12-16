@@ -1819,7 +1819,7 @@ static const struct mtk_gate_regs infra3_cg_regs = {
 		.parent_name = _parent,			\
 		.regs = &infra0_cg_regs,		\
 		.shift = _shift,			\
-		.ops = &mtk_clk_gate_ops_dummy,		\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 #define GATE_INFRA1_DUMMY(_id, _name, _parent, _shift) {	\
@@ -1828,7 +1828,7 @@ static const struct mtk_gate_regs infra3_cg_regs = {
 		.parent_name = _parent,			\
 		.regs = &infra1_cg_regs,		\
 		.shift = _shift,			\
-		.ops = &mtk_clk_gate_ops_dummy,		\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 #define GATE_INFRA2_DUMMY(_id, _name, _parent, _shift) {	\
@@ -1837,7 +1837,7 @@ static const struct mtk_gate_regs infra3_cg_regs = {
 		.parent_name = _parent,			\
 		.regs = &infra2_cg_regs,		\
 		.shift = _shift,			\
-		.ops = &mtk_clk_gate_ops_dummy,		\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 #define GATE_INFRA3_DUMMY(_id, _name, _parent, _shift) {	\
@@ -1846,7 +1846,7 @@ static const struct mtk_gate_regs infra3_cg_regs = {
 		.parent_name = _parent,			\
 		.regs = &infra3_cg_regs,		\
 		.shift = _shift,			\
-		.ops = &mtk_clk_gate_ops_dummy,		\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 static const struct mtk_gate infra_clks[] = {
@@ -2336,7 +2336,7 @@ static const struct mtk_gate_regs mfg_cfg_cg_regs = {
 		.parent_name = _parent,			\
 		.regs = &mfg_cfg_cg_regs,		\
 		.shift = _shift,			\
-		.ops = &mtk_clk_gate_ops_dummy,		\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 static const struct mtk_gate mfg_cfg_clks[] = {
@@ -2641,7 +2641,7 @@ static const struct mtk_gate_regs cam_cg_regs = {
 		.parent_name = _parent,		\
 		.regs = &cam_cg_regs,		\
 		.shift = _shift,		\
-		.ops = &mtk_clk_gate_ops_dummy,	\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 static const struct mtk_gate cam_clks[] = {
@@ -2691,7 +2691,7 @@ static const struct mtk_gate_regs img_cg_regs = {
 		.parent_name = _parent,		\
 		.regs = &img_cg_regs,		\
 		.shift = _shift,		\
-		.ops = &mtk_clk_gate_ops_dummy,	\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 static const struct mtk_gate img_clks[] = {
@@ -2758,7 +2758,7 @@ static const struct mtk_gate_regs mm1_cg_regs = {
 		.parent_name = _parent,		\
 		.regs = &mm0_cg_regs,		\
 		.shift = _shift,		\
-		.ops = &mtk_clk_gate_ops_dummy,	\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 #define GATE_MM0_DUMP(_id, _name, _parent, _shift) {	\
@@ -2785,7 +2785,7 @@ static const struct mtk_gate_regs mm1_cg_regs = {
 		.parent_name = _parent,		\
 		.regs = &mm1_cg_regs,		\
 		.shift = _shift,		\
-		.ops = &mtk_clk_gate_ops_dummy,	\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 static const struct mtk_gate mm_clks[] = {
@@ -3035,7 +3035,7 @@ static const struct mtk_gate_regs apu_conn_cg_regs = {
 		.parent_name = _parent,		\
 		.regs = &apu_conn_cg_regs,	\
 		.shift = _shift,		\
-		.ops = &mtk_clk_gate_ops_dummy,	\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 static const struct mtk_gate apu_conn_clks[] = {
@@ -3074,7 +3074,7 @@ static const struct mtk_gate_regs apu0_cg_regs = {
 		.parent_name = _parent,		\
 		.regs = &apu0_cg_regs,		\
 		.shift = _shift,		\
-		.ops = &mtk_clk_gate_ops_dummy,	\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 static const struct mtk_gate apu0_clks[] = {
@@ -3110,7 +3110,7 @@ static const struct mtk_gate_regs apu1_cg_regs = {
 		.parent_name = _parent,		\
 		.regs = &apu1_cg_regs,		\
 		.shift = _shift,		\
-		.ops = &mtk_clk_gate_ops_dummy,	\
+		.ops = &mtk_clk_gate_ops_setclr_dummy,	\
 	}
 
 static const struct mtk_gate apu1_clks[] = {
