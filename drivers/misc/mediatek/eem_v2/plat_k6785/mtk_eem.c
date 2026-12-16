@@ -3384,64 +3384,81 @@ struct eem_init01_qos {
 	bool active_b;
 };
 
+static int eem_init01_lock_cluster(struct cpufreq_policy **pol_out,
+				   struct freq_qos_request *min_req,
+				   struct freq_qos_request *max_req,
+				   unsigned int cpu, s32 khz)
+{
+	struct cpufreq_policy *pol;
+	int ret;
+
+	pol = cpufreq_cpu_get(cpu);
+	if (!pol)
+		return -ENODEV;
+
+	/*
+	 * freq_qos_add_request() returns >= 0 on success (1 if the effective
+	 * constraint changed, 0 if unchanged) and < 0 on error.
+	 */
+	ret = freq_qos_add_request(&pol->constraints, min_req,
+				   FREQ_QOS_MIN, khz);
+	if (ret < 0) {
+		cpufreq_cpu_put(pol);
+		return ret;
+	}
+
+	ret = freq_qos_add_request(&pol->constraints, max_req,
+				   FREQ_QOS_MAX, khz);
+	if (ret < 0) {
+		freq_qos_remove_request(min_req);
+		cpufreq_cpu_put(pol);
+		return ret;
+	}
+
+	*pol_out = pol;
+	return 0;
+}
+
 static int eem_init01_cpu_lock(struct eem_init01_qos *qos)
 {
-	int ret;
+	int ret_l, ret_b;
 
 	memset(qos, 0, sizeof(*qos));
 
-	qos->pol_l = cpufreq_cpu_get(0);
-	if (qos->pol_l) {
-		ret = freq_qos_add_request(&qos->pol_l->constraints,
-					   &qos->min_l, FREQ_QOS_MIN,
-					   EEM_INIT01_LITTLE_KHZ);
-		if (!ret) {
-			ret = freq_qos_add_request(&qos->pol_l->constraints,
-						   &qos->max_l, FREQ_QOS_MAX,
-						   EEM_INIT01_LITTLE_KHZ);
-			if (!ret)
-				qos->active_l = true;
-			else
-				freq_qos_remove_request(&qos->min_l);
-		}
-	}
+	ret_l = eem_init01_lock_cluster(&qos->pol_l, &qos->min_l, &qos->max_l,
+					0, EEM_INIT01_LITTLE_KHZ);
+	if (!ret_l)
+		qos->active_l = true;
 
-	qos->pol_b = cpufreq_cpu_get(6);
-	if (qos->pol_b) {
-		ret = freq_qos_add_request(&qos->pol_b->constraints,
-					   &qos->min_b, FREQ_QOS_MIN,
-					   EEM_INIT01_BIG_KHZ);
-		if (!ret) {
-			ret = freq_qos_add_request(&qos->pol_b->constraints,
-						   &qos->max_b, FREQ_QOS_MAX,
-						   EEM_INIT01_BIG_KHZ);
-			if (!ret)
-				qos->active_b = true;
-			else
-				freq_qos_remove_request(&qos->min_b);
-		}
-	}
+	ret_b = eem_init01_lock_cluster(&qos->pol_b, &qos->min_b, &qos->max_b,
+					6, EEM_INIT01_BIG_KHZ);
+	if (!ret_b)
+		qos->active_b = true;
 
-	return (qos->active_l && qos->active_b) ? 0 : -EAGAIN;
+	if (!qos->active_l)
+		return ret_l;
+	if (!qos->active_b)
+		return ret_b;
+	return 0;
 }
 
 static void eem_init01_cpu_unlock(struct eem_init01_qos *qos)
 {
-	if (qos->active_b) {
+	if (freq_qos_request_active(&qos->max_b))
 		freq_qos_remove_request(&qos->max_b);
+	if (freq_qos_request_active(&qos->min_b))
 		freq_qos_remove_request(&qos->min_b);
-		qos->active_b = false;
-	}
+	qos->active_b = false;
 	if (qos->pol_b) {
 		cpufreq_cpu_put(qos->pol_b);
 		qos->pol_b = NULL;
 	}
 
-	if (qos->active_l) {
+	if (freq_qos_request_active(&qos->max_l))
 		freq_qos_remove_request(&qos->max_l);
+	if (freq_qos_request_active(&qos->min_l))
 		freq_qos_remove_request(&qos->min_l);
-		qos->active_l = false;
-	}
+	qos->active_l = false;
 	if (qos->pol_l) {
 		cpufreq_cpu_put(qos->pol_l);
 		qos->pol_l = NULL;
@@ -3545,7 +3562,7 @@ void eem_init01(void)
 {
 	struct eem_det *det;
 	struct eem_ctrl *ctrl;
-	unsigned int out = 0, timeout = 0;
+	unsigned int out = 0, launched = 0, timeout = 0;
 #if !EARLY_PORTING && !IS_ENABLED(CONFIG_MEDIATEK_CPU_DVFS)
 	struct eem_init01_qos qos;
 	int qos_ret;
@@ -3576,6 +3593,7 @@ void eem_init01(void)
 
 	for_each_det_ctrl(det, ctrl) {
 		unsigned long flag;
+		int vboot_tries;
 
 		if (HAS_FEATURE(det, FEA_INIT01)) {
 #ifdef CORN_LOAD
@@ -3584,32 +3602,63 @@ void eem_init01(void)
 #endif
 			det->eem_eemEn[EEM_PHASE_INIT01] = 0;
 			if (det->ops->get_volt != NULL) {
-				det->real_vboot = det->ops->volt_2_eem(
-					det, det->ops->get_volt(det));
+				for (vboot_tries = 0; vboot_tries < 10; vboot_tries++) {
+					det->real_vboot = det->ops->volt_2_eem(
+						det, det->ops->get_volt(det));
+					if (abs((int)det->real_vboot -
+						(int)det->VBOOT) <= 1)
+						break;
+					usleep_range(1000, 1500);
+				}
+				if (abs((int)det->real_vboot -
+					(int)det->VBOOT) > 1) {
+					eem_error("skip init01 %s: real_vboot=0x%x != VBOOT=0x%x\n",
+						  det->name, det->real_vboot,
+						  det->VBOOT);
+					continue;
+				}
 			}
 
 			mt_ptp_lock(&flag);
 			det->ops->init01(det);
 			mt_ptp_unlock(&flag);
+			launched |= BIT(det->ctrl_id);
 		}
 	}
 
-	/* Wait for all INIT01 banks to complete, bounded to 50 ms */
-	while (timeout < 500) {
+	/* Wait for launched INIT01 banks to complete, bounded to 50 ms */
+	while (launched && timeout < 500) {
 		for_each_det(det) {
-			if (((out & BIT(det->ctrl_id)) == 0) &&
+			if ((launched & BIT(det->ctrl_id)) &&
+			    ((out & BIT(det->ctrl_id)) == 0) &&
 			    (det->eem_eemEn[EEM_PHASE_INIT01] ==
 			     (1 | SEC_MOD_SEL)))
 				out |= BIT(det->ctrl_id);
 		}
 
-		if (out == final_init01_flag) {
+		if (out == launched) {
 			eem_debug("init01 finish time is %d, bankmask:0x%x\n",
 				  timeout, out);
 			break;
 		}
 		udelay(100);
 		timeout++;
+	}
+
+	/* Stop any bank that timed out before releasing VBOOT/PWM locks */
+	if (out != launched) {
+		for_each_det(det) {
+			unsigned long flag;
+
+			if ((launched & BIT(det->ctrl_id)) &&
+			    !(out & BIT(det->ctrl_id))) {
+				mt_ptp_lock(&flag);
+				det->ops->switch_bank(det, NR_EEM_PHASE);
+				eem_write(EEMEN, 0x0 | SEC_MOD_SEL);
+				eem_write(EEMINTSTS, 0x00ffffff);
+				mt_ptp_unlock(&flag);
+			}
+		}
 	}
 
 #if !EARLY_PORTING
@@ -3631,8 +3680,8 @@ void eem_init01(void)
 #endif
 
 	if (out != final_init01_flag) {
-		eem_error("init01 timeout: done=0x%x expected=0x%x\n",
-			  out, final_init01_flag);
+		eem_error("init01 incomplete: done=0x%x launched=0x%x expected=0x%x\n",
+			  out, launched, final_init01_flag);
 		for_each_det(det) {
 			if (HAS_FEATURE(det, FEA_INIT01) &&
 			    !(out & BIT(det->ctrl_id))) {

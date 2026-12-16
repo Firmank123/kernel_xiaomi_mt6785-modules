@@ -1648,6 +1648,7 @@
 						regulator-max-microvolt = <1193750>;
 						regulator-ramp-delay = <7500>;
 						regulator-enable-ramp-delay = <200>;
+						regulator-allowed-modes = <0 1 2>;
 						regulator-always-on;
 					};
 
@@ -1657,6 +1658,7 @@
 						regulator-max-microvolt = <1193750>;
 						regulator-ramp-delay = <7500>;
 						regulator-enable-ramp-delay = <200>;
+						regulator-allowed-modes = <0 1 2>;
 						regulator-always-on;
 					};
 
@@ -1666,6 +1668,7 @@
 						regulator-max-microvolt = <1193750>;
 						regulator-enable-ramp-delay = <200>;
 						regulator-ramp-delay = <5000>;
+						regulator-allowed-modes = <0 1 2>;
 					};
 
 					mt6359p_vpu_reg: buck-vpu {

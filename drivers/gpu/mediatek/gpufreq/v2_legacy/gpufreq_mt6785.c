@@ -952,10 +952,10 @@ unsigned int mt_gpufreq_update_volt(unsigned int pmic_volt[], unsigned int array
 	if (__gpufreq_get_power_state() && !g_fixed_freq_volt_state) {
 		_gpufreq_volt_switch_without_vsram_gpu(
 			g_gpu.cur_volt,
-			signed_table[g_gpu.cur_oppidx].volt);
+			g_gpu.working_table[g_gpu.cur_oppidx].volt);
 
-		g_gpu.cur_volt = signed_table[g_gpu.cur_oppidx].volt;
-		g_gpu.cur_vsram = signed_table[g_gpu.cur_oppidx].vsram;
+		g_gpu.cur_volt = g_gpu.working_table[g_gpu.cur_oppidx].volt;
+		g_gpu.cur_vsram = g_gpu.working_table[g_gpu.cur_oppidx].vsram;
 	}
 
 	mutex_unlock(&ptpod_lock);

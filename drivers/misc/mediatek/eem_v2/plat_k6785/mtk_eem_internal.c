@@ -102,7 +102,7 @@ struct eem_det eem_detectors[NR_EEM_DET] = {
 		.volt_offset	= 0,
 #endif
 		.ctrl_id	= EEM_CTRL_L,
-		.features	= FEA_INIT02 | FEA_MON,
+		.features	= FEA_INIT01 | FEA_INIT02 | FEA_MON,
 		.max_freq_khz	= L_FREQ_BASE,
 		.VBOOT		= VBOOT_VAL, /* 10uV */
 		.eem_v_base	= EEM_V_BASE,
@@ -132,7 +132,7 @@ struct eem_det eem_detectors[NR_EEM_DET] = {
 		.volt_offset	= 0,
 #endif
 		.ctrl_id	= EEM_CTRL_B,
-		.features	= FEA_INIT02 | FEA_MON,
+		.features	= FEA_INIT01 | FEA_INIT02 | FEA_MON,
 		.max_freq_khz	= B_FREQ_BASE,
 		.VBOOT		= VBOOT_VAL, /* 10uV */
 		.eem_v_base	= EEM_V_BASE,
@@ -167,7 +167,7 @@ struct eem_det eem_detectors[NR_EEM_DET] = {
 		.volt_offset = 0,
 #endif
 		.ctrl_id	= EEM_CTRL_CCI,
-		.features	= FEA_INIT02 | FEA_MON,
+		.features	= FEA_INIT01 | FEA_INIT02 | FEA_MON,
 		.max_freq_khz	= CCI_FREQ_BASE,
 		.VBOOT		= VBOOT_VAL, /* 10uV */
 		.VMAX		= VMAX_VAL_CCI,
@@ -196,7 +196,7 @@ struct eem_det eem_detectors[NR_EEM_DET] = {
 		.volt_offset	= 0,
 #endif
 		.ctrl_id	= EEM_CTRL_GPU,
-		.features	= FEA_INIT02 | FEA_MON,
+		.features	= FEA_INIT01 | FEA_INIT02 | FEA_MON,
 		.max_freq_khz   = GPU_FREQ_BASE,
 		.VMAX		= VMAX_VAL_GPU,
 		.VBOOT		= VBOOT_VAL, /* 10uV */

@@ -213,7 +213,8 @@ static int eem_opp_update_volt(struct eem_det *det, enum mt_cpu_dvfs_id id,
 			    u_volt < orig_u_volt - 100000UL)
 				u_volt = orig_u_volt - 100000UL;
 		}
-		if ((id == MT_CPU_DVFS_LL || id == MT_CPU_DVFS_L) &&
+		if ((id == MT_CPU_DVFS_LL || id == MT_CPU_DVFS_L ||
+		     id == MT_CPU_DVFS_CCI) &&
 		    u_volt < 625000UL)
 			u_volt = 625000UL;
 		ret = dev_pm_opp_adjust_voltage(dev, freq, u_volt, u_volt, u_volt);
@@ -509,7 +510,19 @@ int set_volt_gpu(struct eem_det *det)
 	unsigned int output[NR_FREQ_GPU];
 
 	for (i = 0; i < det->num_freq_tbl; i++) {
-		output[i] = det->ops->pmic_2_volt(det, det->volt_tbl_pmic[i]);
+		unsigned int volt =
+			det->ops->pmic_2_volt(det, det->volt_tbl_pmic[i]);
+
+		if (det->volt_tbl_orig[i]) {
+			unsigned int orig_volt =
+				det->ops->pmic_2_volt(det, det->volt_tbl_orig[i]);
+
+			if (volt > orig_volt)
+				volt = orig_volt;
+			if (orig_volt > 10000U && volt < orig_volt - 10000U)
+				volt = orig_volt - 10000U;
+		}
+		output[i] = volt;
 #if 0
 		eem_error("set_volt_[%s]=0x%x(%d), ",
 		det->name,
