@@ -636,6 +636,134 @@ static const DECLARE_TLV_DB_SCALE(hp_playback_tlv, -2200, 100, 0);
 static const DECLARE_TLV_DB_SCALE(playback_tlv, -1000, 100, 0);
 static const DECLARE_TLV_DB_SCALE(capture_tlv, 0, 600, 0);
 
+static const char *const dl_pga_gain[] = {
+	"8Db", "7Db", "6Db", "5Db", "4Db",
+	"3Db", "2Db", "1Db", "0Db", "-1Db",
+	"-2Db", "-3Db", "-4Db", "-5Db", "-6Db",
+	"-7Db", "-8Db", "-9Db", "-10Db", "-40Db"
+};
+
+static const struct soc_enum dl_pga_enum[] = {
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(dl_pga_gain), dl_pga_gain),
+};
+
+static const char *const ul_pga_gain[] = {
+	"0Db", "6Db", "12Db", "18Db", "24Db"
+};
+
+static const struct soc_enum ul_pga_enum[] = {
+	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(ul_pga_gain), ul_pga_gain),
+};
+
+static int dl_pga_get(struct snd_kcontrol *kcontrol,
+		      struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
+	unsigned int id = kcontrol->id.device;
+	int array_size = ARRAY_SIZE(dl_pga_gain);
+
+	ucontrol->value.integer.value[0] = priv->ana_gain[id];
+	if (ucontrol->value.integer.value[0] == PGA_MINUS_40_DB_REG_VAL)
+		ucontrol->value.integer.value[0] = array_size - 1;
+
+	return 0;
+}
+
+static int dl_pga_set(struct snd_kcontrol *kcontrol,
+		      struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
+	int index = ucontrol->value.integer.value[0];
+	unsigned int id = kcontrol->id.device;
+	int array_size = ARRAY_SIZE(dl_pga_gain);
+
+	if (index < 0 || index >= array_size)
+		return -EINVAL;
+
+	if (index == array_size - 1)
+		index = PGA_MINUS_40_DB_REG_VAL;
+
+	switch (id) {
+	case AUDIO_ANALOG_VOLUME_HPOUTL:
+		regmap_update_bits(priv->regmap, MT6359_ZCD_CON2,
+				   RG_AUDHPLGAIN_MASK_SFT,
+				   index << RG_AUDHPLGAIN_SFT);
+		break;
+	case AUDIO_ANALOG_VOLUME_HPOUTR:
+		regmap_update_bits(priv->regmap, MT6359_ZCD_CON2,
+				   RG_AUDHPRGAIN_MASK_SFT,
+				   index << RG_AUDHPRGAIN_SFT);
+		break;
+	case AUDIO_ANALOG_VOLUME_HSOUTL:
+		regmap_update_bits(priv->regmap, MT6359_ZCD_CON3,
+				   RG_AUDHSGAIN_MASK_SFT,
+				   index << RG_AUDHSGAIN_SFT);
+		break;
+	case AUDIO_ANALOG_VOLUME_LINEOUTL:
+		regmap_update_bits(priv->regmap, MT6359_ZCD_CON1,
+				   RG_AUDLOLGAIN_MASK_SFT,
+				   index << RG_AUDLOLGAIN_SFT);
+		break;
+	case AUDIO_ANALOG_VOLUME_LINEOUTR:
+		regmap_update_bits(priv->regmap, MT6359_ZCD_CON1,
+				   RG_AUDLORGAIN_MASK_SFT,
+				   index << RG_AUDLORGAIN_SFT);
+		break;
+	default:
+		return 0;
+	}
+
+	priv->ana_gain[id] = index;
+	return 0;
+}
+
+static int ul_pga_get(struct snd_kcontrol *kcontrol,
+		      struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
+
+	ucontrol->value.integer.value[0] = priv->ana_gain[kcontrol->id.device];
+	return 0;
+}
+
+static int ul_pga_set(struct snd_kcontrol *kcontrol,
+		      struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
+	int index = ucontrol->value.integer.value[0];
+	unsigned int id = kcontrol->id.device;
+
+	if (index < 0 || index >= ARRAY_SIZE(ul_pga_gain))
+		return -EINVAL;
+
+	switch (id) {
+	case AUDIO_ANALOG_VOLUME_MICAMP1:
+		regmap_update_bits(priv->regmap, MT6359_AUDENC_ANA_CON0,
+				   RG_AUDPREAMPLGAIN_MASK_SFT,
+				   index << RG_AUDPREAMPLGAIN_SFT);
+		break;
+	case AUDIO_ANALOG_VOLUME_MICAMP2:
+		regmap_update_bits(priv->regmap, MT6359_AUDENC_ANA_CON1,
+				   RG_AUDPREAMPRGAIN_MASK_SFT,
+				   index << RG_AUDPREAMPRGAIN_SFT);
+		break;
+	case AUDIO_ANALOG_VOLUME_MICAMP3:
+		regmap_update_bits(priv->regmap, MT6359_AUDENC_ANA_CON2,
+				   RG_AUDPREAMP3GAIN_MASK_SFT,
+				   index << RG_AUDPREAMP3GAIN_SFT);
+		break;
+	default:
+		return 0;
+	}
+
+	priv->ana_gain[id] = index;
+	return 0;
+}
+
 static const struct snd_kcontrol_new mt6359_snd_controls[] = {
 	/* dl pga gain */
 	SOC_DOUBLE_EXT_TLV("Headset Volume",
@@ -649,6 +777,22 @@ static const struct snd_kcontrol_new mt6359_snd_controls[] = {
 			   MT6359_ZCD_CON3, 0, 0x12, 0,
 			   snd_soc_get_volsw, mt6359_put_volsw, playback_tlv),
 
+	MT_SOC_ENUM_EXT_ID("Headset_PGAL_GAIN", dl_pga_enum[0],
+			   dl_pga_get, dl_pga_set,
+			   AUDIO_ANALOG_VOLUME_HPOUTL),
+	MT_SOC_ENUM_EXT_ID("Headset_PGAR_GAIN", dl_pga_enum[0],
+			   dl_pga_get, dl_pga_set,
+			   AUDIO_ANALOG_VOLUME_HPOUTR),
+	MT_SOC_ENUM_EXT_ID("Handset_PGA_GAIN", dl_pga_enum[0],
+			   dl_pga_get, dl_pga_set,
+			   AUDIO_ANALOG_VOLUME_HSOUTL),
+	MT_SOC_ENUM_EXT_ID("Lineout_PGAL_GAIN", dl_pga_enum[0],
+			   dl_pga_get, dl_pga_set,
+			   AUDIO_ANALOG_VOLUME_LINEOUTL),
+	MT_SOC_ENUM_EXT_ID("Lineout_PGAR_GAIN", dl_pga_enum[0],
+			   dl_pga_get, dl_pga_set,
+			   AUDIO_ANALOG_VOLUME_LINEOUTR),
+
 	/* ul pga gain */
 	SOC_SINGLE_EXT_TLV("PGA1 Volume",
 			   MT6359_AUDENC_ANA_CON0, RG_AUDPREAMPLGAIN_SFT, 4, 0,
@@ -659,6 +803,16 @@ static const struct snd_kcontrol_new mt6359_snd_controls[] = {
 	SOC_SINGLE_EXT_TLV("PGA3 Volume",
 			   MT6359_AUDENC_ANA_CON2, RG_AUDPREAMP3GAIN_SFT, 4, 0,
 			   snd_soc_get_volsw, mt6359_put_volsw, capture_tlv),
+
+	MT_SOC_ENUM_EXT_ID("Audio_PGA1_Setting", ul_pga_enum[0],
+			   ul_pga_get, ul_pga_set,
+			   AUDIO_ANALOG_VOLUME_MICAMP1),
+	MT_SOC_ENUM_EXT_ID("Audio_PGA2_Setting", ul_pga_enum[0],
+			   ul_pga_get, ul_pga_set,
+			   AUDIO_ANALOG_VOLUME_MICAMP2),
+	MT_SOC_ENUM_EXT_ID("Audio_PGA3_Setting", ul_pga_enum[0],
+			   ul_pga_get, ul_pga_set,
+			   AUDIO_ANALOG_VOLUME_MICAMP3),
 };
 
 /* LOL MUX */
@@ -1470,8 +1624,8 @@ static int mt_rcv_event(struct snd_soc_dapm_widget *w,
 	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
-	dev_info(priv->dev, "%s(), event 0x%x, mux %u\n",
-		 __func__, event, dapm_kcontrol_get_value(w->kcontrols[0]));
+	dev_dbg(priv->dev, "%s(), event 0x%x, mux %u\n",
+		__func__, event, dapm_kcontrol_get_value(w->kcontrols[0]));
 
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
@@ -3789,8 +3943,8 @@ static int mt6359_codec_dai_hw_params(struct snd_pcm_substream *substream,
 	unsigned int rate = params_rate(params);
 	int id = dai->id;
 
-	dev_info(priv->dev, "%s(), id %d, substream->stream %d, rate %d, number %d\n",
-		 __func__, id, substream->stream, rate, substream->number);
+	dev_dbg(priv->dev, "%s(), id %d, substream->stream %d, rate %d, number %d\n",
+		__func__, id, substream->stream, rate, substream->number);
 
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
 		priv->dl_rate[id] = rate;
@@ -5548,7 +5702,12 @@ static int mt6359_codec_probe(struct snd_soc_component *cmpnt)
 
 static void mt6359_codec_remove(struct snd_soc_component *cmpnt)
 {
-	snd_soc_component_exit_regmap(cmpnt);
+	/*
+	 * mt6359 borrows the parent mt6397/pwrap regmap instead of owning one;
+	 * calling snd_soc_component_exit_regmap() would free it via
+	 * regmap_exit() while PMIC regulators and gauge still use it.
+	 */
+	cmpnt->regmap = NULL;
 }
 
 static const struct snd_soc_component_driver mt6359_soc_component_driver = {
