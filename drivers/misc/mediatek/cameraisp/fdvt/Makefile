@@ -3,12 +3,23 @@ MTK_CUSTOM_PATH  := $(DEVICE_MODULES_PATH)/drivers/misc/mediatek
 
 $(info FDVT Tina: Drv use folder: $(DEVICE_MODULES_PATH))
 
+ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_ISP50)),m y))
+  MTKCAM_FDVT_VERSION := 5.0
+  MTKCAM_FDVT_PATH := $(MTK_CUSTOM_PATH)/cameraisp/fdvt/mt6785
+  subdir-ccflags-y += -I$(MTK_CUSTOM_PATH)/cameraisp/fdvt/mt6785/inc
+endif
+
 ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_VERSION40)),m y))
   $(info FDVT LBJ: Drv use 4.0 folder)
   MTKCAM_FDVT_VERSION := 4.0
   MTKCAM_FDVT_PATH := $(MTK_CUSTOM_PATH)/cameraisp/fdvt/4.0
   subdir-ccflags-y += -I$(MTK_CUSTOM_PATH)/cameraisp/fdvt/4.0/inc
   obj-y += 4.0/
+endif
+
+ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_ISP50)),m y))
+obj-$(CONFIG_MTK_CAMERA_FD_ISP50) += camera_fdvt_isp50.o
+camera_fdvt_isp50-objs += mt6785/camera_fdvt.o
 endif
 
 ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_ISP6S)),m y))
@@ -55,6 +66,11 @@ endif
 
 #obj-y:= fdvt_dummy.o
 
+ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_ISP50)),m y))
+obj-$(CONFIG_MTK_CAMERA_FD_ISP50) += camera_fdvt_isp50.o
+camera_fdvt_isp50-objs += mt6785/camera_fdvt.o
+endif
+
 ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_ISP6S)),m y))
 obj-$(CONFIG_MTK_CAMERA_FD_ISP6S) += camera_fdvt_isp51.o
 camera_fdvt_isp51-objs += 5.1/camera_fdvt.o
@@ -63,6 +79,12 @@ endif
 ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_ISP6S_V1)),m y))
 obj-$(CONFIG_MTK_CAMERA_FD_ISP6S_V1) += camera_fdvt_isp51_v1.o
 camera_fdvt_isp51_v1-objs += 6781/camera_fdvt.o
+endif
+
+ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_ISP50)),m y))
+  MTKCAM_FDVT_VERSION := 5.0
+  MTKCAM_FDVT_PATH := $(MTK_CUSTOM_PATH)/cameraisp/fdvt/mt6785
+  subdir-ccflags-y += -I$(MTK_CUSTOM_PATH)/cameraisp/fdvt/mt6785/inc
 endif
 
 ifneq (, $(filter $(strip $(CONFIG_MTK_CAMERA_FD_VERSION40)),m y))
