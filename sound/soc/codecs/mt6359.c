@@ -5702,7 +5702,12 @@ static int mt6359_codec_probe(struct snd_soc_component *cmpnt)
 
 static void mt6359_codec_remove(struct snd_soc_component *cmpnt)
 {
-	snd_soc_component_exit_regmap(cmpnt);
+	/*
+	 * mt6359 borrows the parent mt6397/pwrap regmap instead of owning one;
+	 * calling snd_soc_component_exit_regmap() would free it via
+	 * regmap_exit() while PMIC regulators and gauge still use it.
+	 */
+	cmpnt->regmap = NULL;
 }
 
 static const struct snd_soc_component_driver mt6359_soc_component_driver = {
