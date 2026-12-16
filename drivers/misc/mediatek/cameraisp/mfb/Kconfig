@@ -1,3 +1,11 @@
+config MTK_CAMERA_MFB_ISP50
+	tristate "[MFB] Multi Frame Blending ISP 5.0"
+	depends on MTK_CAMERA_ISP_SUPPORT
+	help
+	  Multi Frame Blending engine for ISP 5.0 platforms (such as MT6785).
+	  Provides /dev/camera-mfb interface for multi-frame noise reduction.
+	  Disable if it is not supported or not wanted.
+
 config MTK_CAMERA_MFB_ISP6S
 	tristate "[MFB] Multi Frame Blending"
 	depends on MTK_CAMERA_ISP_SUPPORT

@@ -26,6 +26,14 @@ config MTK_CAMERA_DPE_ISP6S
 	  between two images on Dual Camera Application.
 	  Disable if it is not supported or not wanted.
 
+config MTK_CAMERA_DPE_ISP50
+	tristate "[DPE] Depth Engine ISP 5.0"
+	depends on MTK_CAMERA_ISP_SUPPORT
+	help
+	  Depth Engine for ISP 5.0 platforms (such as MT6785).
+	  Provides /dev/camera-dpe for stereo depth estimation.
+	  Disable if it is not supported or not wanted.
+
 config MTK_CAMERA_DPE_ISP40
 	tristate "[DPE] Depth Engine"
 	depends on MTK_CAMERA_ISP_SUPPORT

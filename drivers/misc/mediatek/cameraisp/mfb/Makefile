@@ -26,6 +26,8 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cmdq/mailbox/
 
 $(info "enter mfb makefile 1")
 
+obj-$(CONFIG_MTK_CAMERA_MFB_ISP50) += isp_50/camera_mfb.o
+
 ifeq ($(CONFIG_MTK_CAMERA_MFB_ISP6S),m)
 $(info "enter mfb makefile CONFIG_MTK_CAMERA_MFB_ISP6S")
 obj-$(CONFIG_MTK_CAMERA_MFB_ISP6S) += camera_mfb_isp6s.o
