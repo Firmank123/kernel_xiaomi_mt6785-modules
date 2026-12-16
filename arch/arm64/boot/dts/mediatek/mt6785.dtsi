@@ -95,7 +95,6 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
-			cpu-idle-states = <&standby &mcdi_cpu &mcdi_cluster>;
 		};
 
 		cpu1: cpu@100 {
@@ -112,7 +111,6 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
-			cpu-idle-states = <&standby &mcdi_cpu &mcdi_cluster>;
 		};
 
 		cpu2: cpu@200 {
@@ -129,7 +127,6 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
-			cpu-idle-states = <&standby &mcdi_cpu &mcdi_cluster>;
 		};
 
 		cpu3: cpu@300 {
@@ -146,7 +143,6 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
-			cpu-idle-states = <&standby &mcdi_cpu &mcdi_cluster>;
 		};
 
 		cpu4: cpu@400 {
@@ -163,7 +159,6 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
-			cpu-idle-states = <&standby &mcdi_cpu &mcdi_cluster>;
 		};
 
 		cpu5: cpu@500 {
@@ -180,7 +175,6 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
-			cpu-idle-states = <&standby &mcdi_cpu &mcdi_cluster>;
 		};
 
 		cpu6: cpu@600 {
@@ -197,7 +191,6 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc1_reg>;
 			sram-supply = <&mt6359p_vsram_proc1_reg>;
-			cpu-idle-states = <&standby &mcdi_cpu &mcdi_cluster>;
 		};
 
 		cpu7: cpu@700 {
@@ -214,37 +207,6 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc1_reg>;
 			sram-supply = <&mt6359p_vsram_proc1_reg>;
-			cpu-idle-states = <&standby &mcdi_cpu &mcdi_cluster>;
-		};
-
-		idle-states {
-			entry-method = "arm,psci";
-
-			standby: standby {
-				compatible = "arm,idle-state";
-				arm,psci-suspend-param = <0x00000001>;
-				entry-latency-us = <50>;
-				exit-latency-us = <50>;
-				min-residency-us = <200>;
-			};
-
-			mcdi_cpu: mcdi-cpu {
-				compatible = "arm,idle-state";
-				arm,psci-suspend-param = <0x00010001>;
-				local-timer-stop;
-				entry-latency-us = <50>;
-				exit-latency-us = <100>;
-				min-residency-us = <1600>;
-			};
-
-			mcdi_cluster: mcdi-cluster {
-				compatible = "arm,idle-state";
-				arm,psci-suspend-param = <0x01010001>;
-				local-timer-stop;
-				entry-latency-us = <100>;
-				exit-latency-us = <200>;
-				min-residency-us = <3000>;
-			};
 		};
 	};
 
