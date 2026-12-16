@@ -1,0 +1,8 @@
+config MTK_CAMERA_OWE_ISP50
+	tristate "[OWE] Occlusion and Warping Engine ISP 5.0"
+	depends on MTK_CAMERA_ISP_SUPPORT
+	select MTK_CAMERA_RSC_ISP50
+	help
+	  Occlusion and Warping Engine (OCC + WMFE) for ISP 5.0 platforms
+	  such as MT6785. Provides /dev/camera-owe.
+	  Disable if it is not supported or not wanted.
