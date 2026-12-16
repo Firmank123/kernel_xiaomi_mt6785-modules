@@ -1,3 +1,11 @@
+config MTK_CAMERA_RSC_ISP50
+	tristate "[RSC] Rolling Shutter Cancellation ISP 5.0"
+	depends on MTK_CAMERA_ISP_SUPPORT
+	help
+	  Rolling Shutter Cancellation engine for ISP 5.0 platforms (MT6785).
+	  Provides /dev/camera-rsc and shared engine_request queue support.
+	  Disable if it is not supported or not wanted.
+
 config MTK_CAMERA_RSC_ISP6S
 	tristate "[RSC]Rolling Shutter Cancellation Support"
 	depends on MTK_CAMERA_ISP_SUPPORT
@@ -6,6 +14,14 @@ config MTK_CAMERA_RSC_ISP6S
 	  any distortion due to the interplay of moving objects
 	  and rolling shutters of CMOS sensors. Disable if it is
 	  not supported or not wanted.
+config MTK_CAMERA_RSC_ISP50
+	tristate "[RSC] Rolling Shutter Cancellation ISP 5.0"
+	depends on MTK_CAMERA_ISP_SUPPORT
+	help
+	  Rolling Shutter Cancellation engine for ISP 5.0 platforms (MT6785).
+	  Provides /dev/camera-rsc and shared engine_request queue support.
+	  Disable if it is not supported or not wanted.
+
 config MTK_CAMERA_RSC_ISP6S_V1
 	tristate "[RSC]Rolling Shutter Cancellation Support"
 	depends on MTK_CAMERA_ISP_SUPPORT
