@@ -44,6 +44,8 @@
 #include <linux/nvmem-consumer.h>
 #include <linux/of_platform.h>
 #include <linux/pm_opp.h>
+#include <linux/cpufreq.h>
+#include <linux/pm_qos.h>
 
 #if IS_ENABLED(CONFIG_OF)
 	#include <linux/cpu.h>
@@ -113,7 +115,7 @@ struct regulator *eem_regulator_vproc2;
 static int create_procfs(void);
 static void eem_set_eem_volt(struct eem_det *det);
 static void eem_restore_eem_volt(struct eem_det *det);
-#if !EARLY_PORTING && ENABLE_INIT1_STRESS
+#if !EARLY_PORTING
 static void eem_buck_set_mode(unsigned int mode);
 #endif
 static unsigned int interpolate(unsigned int y1, unsigned int y0,
@@ -3334,40 +3336,119 @@ void eem_init02(const char *str)
 	FUNC_EXIT(FUNC_LV_LOCAL);
 }
 
-#if !EARLY_PORTING && ENABLE_INIT1_STRESS
+#if !EARLY_PORTING
 /* get regulator reference */
 static int eem_buck_get(struct platform_device *pdev)
 {
-	int ret = 0;
-
-	eem_regulator_vproc1 = regulator_get(&pdev->dev, "vproc1");
-	if (!eem_regulator_vproc1) {
-		eem_error("eem_regulator_vproc1 error\n");
-		return -EINVAL;
+	eem_regulator_vproc1 = regulator_get_optional(&pdev->dev, "vproc1");
+	if (IS_ERR(eem_regulator_vproc1)) {
+		eem_error("eem_regulator_vproc1 error (%ld)\n",
+			  PTR_ERR(eem_regulator_vproc1));
+		eem_regulator_vproc1 = NULL;
 	}
 
-	eem_regulator_vproc2 = regulator_get(&pdev->dev, "vproc2");
-	if (!eem_regulator_vproc2) {
-		eem_error("eem_regulator_vproc2 error\n");
-		return -EINVAL;
+	eem_regulator_vproc2 = regulator_get_optional(&pdev->dev, "vproc2");
+	if (IS_ERR(eem_regulator_vproc2)) {
+		eem_error("eem_regulator_vproc2 error (%ld)\n",
+			  PTR_ERR(eem_regulator_vproc2));
+		eem_regulator_vproc2 = NULL;
 	}
 
-	return ret;
+	return (eem_regulator_vproc1 && eem_regulator_vproc2) ? 0 : -ENODEV;
 }
 
 static void eem_buck_set_mode(unsigned int mode)
 {
+	unsigned int reg_mode = mode ? REGULATOR_MODE_FAST : REGULATOR_MODE_NORMAL;
+
 	/* set pwm mode for each buck */
 	eem_debug("pmic set mode (%d)\n", mode);
-	if (mode) {
-		regulator_set_mode(eem_regulator_vproc1, REGULATOR_MODE_FAST);
-		regulator_set_mode(eem_regulator_vproc2, REGULATOR_MODE_FAST);
-	} else {
-		regulator_set_mode(eem_regulator_vproc1, REGULATOR_MODE_NORMAL);
-		regulator_set_mode(eem_regulator_vproc2, REGULATOR_MODE_NORMAL);
+	if (eem_regulator_vproc1)
+		regulator_set_mode(eem_regulator_vproc1, reg_mode);
+	if (eem_regulator_vproc2)
+		regulator_set_mode(eem_regulator_vproc2, reg_mode);
+}
+
+#if !IS_ENABLED(CONFIG_MEDIATEK_CPU_DVFS)
+#define EEM_INIT01_LITTLE_KHZ	1275000 /* 800 mV OPP in mt6785.dtsi */
+#define EEM_INIT01_BIG_KHZ	1169000 /* 800 mV OPP in mt6785.dtsi */
+
+struct eem_init01_qos {
+	struct cpufreq_policy *pol_l;
+	struct cpufreq_policy *pol_b;
+	struct freq_qos_request min_l;
+	struct freq_qos_request max_l;
+	struct freq_qos_request min_b;
+	struct freq_qos_request max_b;
+	bool active_l;
+	bool active_b;
+};
+
+static int eem_init01_cpu_lock(struct eem_init01_qos *qos)
+{
+	int ret;
+
+	memset(qos, 0, sizeof(*qos));
+
+	qos->pol_l = cpufreq_cpu_get(0);
+	if (qos->pol_l) {
+		ret = freq_qos_add_request(&qos->pol_l->constraints,
+					   &qos->min_l, FREQ_QOS_MIN,
+					   EEM_INIT01_LITTLE_KHZ);
+		if (!ret) {
+			ret = freq_qos_add_request(&qos->pol_l->constraints,
+						   &qos->max_l, FREQ_QOS_MAX,
+						   EEM_INIT01_LITTLE_KHZ);
+			if (!ret)
+				qos->active_l = true;
+			else
+				freq_qos_remove_request(&qos->min_l);
+		}
+	}
+
+	qos->pol_b = cpufreq_cpu_get(6);
+	if (qos->pol_b) {
+		ret = freq_qos_add_request(&qos->pol_b->constraints,
+					   &qos->min_b, FREQ_QOS_MIN,
+					   EEM_INIT01_BIG_KHZ);
+		if (!ret) {
+			ret = freq_qos_add_request(&qos->pol_b->constraints,
+						   &qos->max_b, FREQ_QOS_MAX,
+						   EEM_INIT01_BIG_KHZ);
+			if (!ret)
+				qos->active_b = true;
+			else
+				freq_qos_remove_request(&qos->min_b);
+		}
+	}
+
+	return (qos->active_l && qos->active_b) ? 0 : -EAGAIN;
+}
+
+static void eem_init01_cpu_unlock(struct eem_init01_qos *qos)
+{
+	if (qos->active_b) {
+		freq_qos_remove_request(&qos->max_b);
+		freq_qos_remove_request(&qos->min_b);
+		qos->active_b = false;
+	}
+	if (qos->pol_b) {
+		cpufreq_cpu_put(qos->pol_b);
+		qos->pol_b = NULL;
+	}
+
+	if (qos->active_l) {
+		freq_qos_remove_request(&qos->max_l);
+		freq_qos_remove_request(&qos->min_l);
+		qos->active_l = false;
+	}
+	if (qos->pol_l) {
+		cpufreq_cpu_put(qos->pol_l);
+		qos->pol_l = NULL;
 	}
 }
-#endif
+#endif /* !CONFIG_MEDIATEK_CPU_DVFS */
+#endif /* !EARLY_PORTING */
 #ifdef CORN_LOAD
 void eem_corner(int testcnt)
 {
@@ -3462,7 +3543,122 @@ det->ops->get_volt(det));
 #endif
 void eem_init01(void)
 {
+	struct eem_det *det;
+	struct eem_ctrl *ctrl;
+	unsigned int out = 0, timeout = 0;
+#if !EARLY_PORTING && !IS_ENABLED(CONFIG_MEDIATEK_CPU_DVFS)
+	struct eem_init01_qos qos;
+	int qos_ret;
+#endif
+
 	FUNC_ENTER(FUNC_LV_LOCAL);
+
+#if !EARLY_PORTING
+#if IS_ENABLED(CONFIG_MEDIATEK_MCDI)
+	mcdi_pause(MCDI_PAUSE_BY_EEM, true);
+#endif
+#if IS_ENABLED(CONFIG_MEDIATEK_CPU_DVFS)
+	mt_cpufreq_ctrl_cci_volt(VBOOT_PMIC_VAL);
+#if IS_ENABLED(CONFIG_MTK_PPM_V3)
+	mt_ppm_ptpod_policy_activate();
+#endif
+#else
+	qos_ret = eem_init01_cpu_lock(&qos);
+	if (qos_ret)
+		eem_error("eem_init01_cpu_lock partial/failed (%d)\n", qos_ret);
+#endif
+#if IS_ENABLED(CONFIG_MTK_GPU_SUPPORT)
+	mt_gpufreq_disable_by_ptpod();
+#endif
+	eem_buck_set_mode(1);
+	usleep_range(2000, 3000);
+#endif
+
+	for_each_det_ctrl(det, ctrl) {
+		unsigned long flag;
+
+		if (HAS_FEATURE(det, FEA_INIT01)) {
+#ifdef CORN_LOAD
+			if (HAS_FEATURE(det, FEA_CORN))
+				continue;
+#endif
+			det->eem_eemEn[EEM_PHASE_INIT01] = 0;
+			if (det->ops->get_volt != NULL) {
+				det->real_vboot = det->ops->volt_2_eem(
+					det, det->ops->get_volt(det));
+			}
+
+			mt_ptp_lock(&flag);
+			det->ops->init01(det);
+			mt_ptp_unlock(&flag);
+		}
+	}
+
+	/* Wait for all INIT01 banks to complete, bounded to 50 ms */
+	while (timeout < 500) {
+		for_each_det(det) {
+			if (((out & BIT(det->ctrl_id)) == 0) &&
+			    (det->eem_eemEn[EEM_PHASE_INIT01] ==
+			     (1 | SEC_MOD_SEL)))
+				out |= BIT(det->ctrl_id);
+		}
+
+		if (out == final_init01_flag) {
+			eem_debug("init01 finish time is %d, bankmask:0x%x\n",
+				  timeout, out);
+			break;
+		}
+		udelay(100);
+		timeout++;
+	}
+
+#if !EARLY_PORTING
+	eem_buck_set_mode(0);
+#if IS_ENABLED(CONFIG_MTK_GPU_SUPPORT)
+	mt_gpufreq_enable_by_ptpod();
+#endif
+#if IS_ENABLED(CONFIG_MEDIATEK_CPU_DVFS)
+	mt_cpufreq_ctrl_cci_volt(VBOOT_PMIC_CLR);
+#if IS_ENABLED(CONFIG_MTK_PPM_V3)
+	mt_ppm_ptpod_policy_deactivate();
+#endif
+#else
+	eem_init01_cpu_unlock(&qos);
+#endif
+#if IS_ENABLED(CONFIG_MEDIATEK_MCDI)
+	mcdi_pause(MCDI_PAUSE_BY_EEM, false);
+#endif
+#endif
+
+	if (out != final_init01_flag) {
+		eem_error("init01 timeout: done=0x%x expected=0x%x\n",
+			  out, final_init01_flag);
+		for_each_det(det) {
+			if (HAS_FEATURE(det, FEA_INIT01) &&
+			    !(out & BIT(det->ctrl_id))) {
+				eem_error("disable uncalibrated bank %s\n",
+					  det->name);
+				det->features &= ~(FEA_INIT02 | FEA_MON);
+#if ENABLE_LOO_B
+				if (det_to_id(det) == EEM_DET_B)
+					eem_detectors[EEM_DET_B_HI].features &=
+						~(FEA_INIT02 | FEA_MON);
+#endif
+#if ENABLE_LOO_G
+				if (det_to_id(det) == EEM_DET_GPU)
+					eem_detectors[EEM_DET_GPU_HI].features &=
+						~(FEA_INIT02 | FEA_MON);
+#endif
+			}
+		}
+	}
+
+	for_each_det(det) {
+		if (HAS_FEATURE(det, FEA_INIT01) && (out & BIT(det->ctrl_id)))
+			eem_error("init01 %s: vboot=0x%x dcv=0x%x age=0x%x\n",
+				  det->name, det->real_vboot,
+				  det->DCVOFFSETIN, det->AGEVOFFSETIN);
+	}
 
 #if ENABLE_LOO_G
 	/* save CPU L/B init01 info to HIGHL/HIGHB */
@@ -3712,26 +3908,10 @@ static int eem_probe(struct platform_device *pdev)
 		eem_init_ctrl(ctrl);
 
 	eem_debug("finish eem_init_ctrl\n");
-#if !EARLY_PORTING && ENABLE_INIT1_STRESS
-	/* CPU/GPU pre-process(need to fix) */
-	mt_cpufreq_ctrl_cci_volt(VBOOT_PMIC_VAL);
-
-#if IS_ENABLED(CONFIG_MEDIATEK_MCDI)
-	mcdi_pause(MCDI_PAUSE_BY_EEM, true);
-#endif
-
-#if IS_ENABLED(CONFIG_MTK_PPM_V3)
-	mt_ppm_ptpod_policy_activate();
-#endif
-
-#if IS_ENABLED(CONFIG_MTK_GPU_SUPPORT)
-	mt_gpufreq_disable_by_ptpod();
-#endif
+#if !EARLY_PORTING
 	ret = eem_buck_get(pdev);
 	if (ret != 0)
-		eem_error("eem_buck_get failed\n");
-
-	eem_buck_set_mode(1);
+		eem_error("eem_buck_get partial/failed (%d)\n", ret);
 #endif
 
 	/* for slow idle */

@@ -753,6 +753,79 @@ static void _gpufreq_volt_switch_without_vsram_gpu(
 			vsram_gpu_new);
 }
 
+static bool g_ptpod_disabled;
+
+/*
+ * API : enable DVFS for PTPOD initializing
+ */
+void mt_gpufreq_enable_by_ptpod(void)
+{
+	mutex_lock(&ptpod_lock);
+	if (!g_ptpod_disabled) {
+		mutex_unlock(&ptpod_lock);
+		return;
+	}
+
+	__mt_gpufreq_vgpu_set_mode(REGULATOR_MODE_NORMAL);
+	__gpufreq_set_dvfs_state(false, DVFS_FIX_OPP);
+	__gpufreq_power_control(GPU_PWR_OFF);
+	g_ptpod_disabled = false;
+
+	GPUFREQ_LOGD("DVFS is enabled by ptpod\n");
+	mutex_unlock(&ptpod_lock);
+}
+EXPORT_SYMBOL(mt_gpufreq_enable_by_ptpod);
+
+/*
+ * API : disable DVFS for PTPOD initializing
+ */
+void mt_gpufreq_disable_by_ptpod(void)
+{
+	int i;
+	int target_idx = g_gpu.max_oppidx;
+	int ret;
+
+	mutex_lock(&ptpod_lock);
+	if (!g_gpu.working_table || !g_pmic || !g_pmic->reg_vgpu ||
+	    g_ptpod_disabled) {
+		mutex_unlock(&ptpod_lock);
+		return;
+	}
+
+	ret = __gpufreq_power_control(GPU_PWR_ON);
+	if (unlikely(ret < 0)) {
+		GPUFREQ_LOGE("fail to power on GPU for ptpod (%d)", ret);
+		mutex_unlock(&ptpod_lock);
+		return;
+	}
+
+	/* Fix GPU @ 0.8V (VBOOT = 80000 in 10uV units) */
+	for (i = 0; i < g_gpu.opp_num; i++) {
+		if (g_gpu.working_table[i].volt <= 80000) {
+			target_idx = i;
+			break;
+		}
+	}
+
+	__gpufreq_set_dvfs_state(true, DVFS_FIX_OPP);
+	ret = __gpufreq_generic_commit_gpu(target_idx, DVFS_FIX_OPP);
+	if (unlikely(ret)) {
+		GPUFREQ_LOGE("fail to commit GPU ptpod OPP %d (%d)",
+			     target_idx, ret);
+		__gpufreq_set_dvfs_state(false, DVFS_FIX_OPP);
+		__gpufreq_power_control(GPU_PWR_OFF);
+		mutex_unlock(&ptpod_lock);
+		return;
+	}
+
+	__mt_gpufreq_vgpu_set_mode(REGULATOR_MODE_FAST);
+	g_ptpod_disabled = true;
+
+	GPUFREQ_LOGD("DVFS is disabled by ptpod, target_idx: %d\n", target_idx);
+	mutex_unlock(&ptpod_lock);
+}
+EXPORT_SYMBOL(mt_gpufreq_disable_by_ptpod);
+
 /*
  * API : update OPP and switch back to default voltage setting
  */

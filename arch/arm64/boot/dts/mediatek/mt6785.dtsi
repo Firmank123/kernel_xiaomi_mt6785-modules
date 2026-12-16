@@ -883,6 +883,8 @@
 		interrupts = <GIC_SPI 150 IRQ_TYPE_LEVEL_LOW>;
 		nvmem = <&efuse>;
 		nvmem-names = "mtk_efuse";
+		vproc1-supply = <&mt6359p_vproc1_reg>;
+		vproc2-supply = <&mt6359p_vproc2_reg>;
 		eem-status = <1>;
 		eem-initmon-little = <0xf>;
 		eem-initmon-big = <0xf>;
