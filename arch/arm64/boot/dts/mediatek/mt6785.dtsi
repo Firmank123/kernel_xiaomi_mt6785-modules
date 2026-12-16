@@ -2477,6 +2477,77 @@
 				 <&iommu M4U_PORT_FDVT_WRB>;
 		};
 
+		dpe: dpe@15028000 {
+			compatible = "mediatek,dpe";
+			reg = <0 0x15028000 0 0x1000>;
+			interrupts = <GIC_SPI 294 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_DPE>;
+			clock-names = "DPE_CG_IMG_DPE";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 13 0 CMDQ_THR_PRIO_1>;
+			gce-subsys = <&gce 0x15020000 SUBSYS_1502XXXX>;
+			gce-event-names = "dve_frame_done";
+			gce-events = <&gce CMDQ_EVENT_DVE_EOF>;
+		};
+
+		rsc: rsc@15029000 {
+			compatible = "mediatek,rsc";
+			reg = <0 0x15029000 0 0x1000>;
+			interrupts = <GIC_SPI 295 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_RSC>;
+			clock-names = "RSC_CLK_IMG_RSC";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 14 0 CMDQ_THR_PRIO_1>;
+			gce-subsys = <&gce 0x15020000 SUBSYS_1502XXXX>;
+			gce-event-names = "rsc_eof";
+			gce-events = <&gce CMDQ_EVENT_RSC_EOF>;
+		};
+
+		fdvt: fdvt@1502b000 {
+			compatible = "mediatek,fdvt";
+			reg = <0 0x1502b000 0 0x1000>;
+			interrupts = <GIC_SPI 293 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_FDVT>;
+			clock-names = "FD_CLK_IMG_FDVT";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+		};
+
+		owe: owe@1502c000 {
+			compatible = "mediatek,owe";
+			reg = <0 0x1502c000 0 0x1000>;
+			interrupts = <GIC_SPI 301 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_OWE>;
+			clock-names = "OWE_CLK_IMG_OWE";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 18 0 CMDQ_THR_PRIO_1>;
+			gce-subsys = <&gce 0x15020000 SUBSYS_1502XXXX>;
+			gce-event-names = "occ_done", "wmf_eof";
+			gce-events = <&gce CMDQ_EVENT_OCC_DONE>,
+				     <&gce CMDQ_EVENT_WMF_EOF>;
+		};
+
+		mfb: mfb@1502e000 {
+			compatible = "mediatek,mfb";
+			reg = <0 0x1502e000 0 0x1000>;
+			interrupts = <GIC_SPI 300 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_MFB>;
+			clock-names = "MFB_CLK_IMG_MFB";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 11 0 CMDQ_THR_PRIO_1>;
+			gce-subsys = <&gce 0x15020000 SUBSYS_1502XXXX>;
+			gce-event-names = "mfb_done";
+			gce-events = <&gce CMDQ_EVENT_MFB_DONE>;
+		};
+
 		camsys: syscon@1a000000 {
 			compatible = "mediatek,mt6785-camsys", "syscon";
 			reg = <0 0x1a000000 0 0x1000>;
