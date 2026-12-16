@@ -10,6 +10,7 @@
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/pm_qos.h>
+#include <linux/suspend.h>
 #include <linux/smp.h>
 #include <linux/spinlock.h>
 #include <linux/string.h>
@@ -815,6 +816,28 @@ static int mcdi_sysram_init(void)
 
 
 
+#if !IS_ENABLED(CONFIG_MTK_SPM) && !IS_ENABLED(CONFIG_MTK_SPM_V0)
+static int mcdi_pm_notify(struct notifier_block *nb,
+			  unsigned long mode, void *_unused)
+{
+	switch (mode) {
+	case PM_SUSPEND_PREPARE:
+		mcdi_task_pause(true);
+		break;
+	case PM_POST_SUSPEND:
+		mcdi_task_pause(false);
+		break;
+	default:
+		break;
+	}
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block mcdi_pm_nb = {
+	.notifier_call = mcdi_pm_notify,
+};
+#endif
+
 static int mcdi_init(void)
 {
 	/* Activate MCDI after SMP */
@@ -838,7 +861,11 @@ static int mcdi_init(void)
 
 	mcdi_prof_init();
 	mtk_cpuidle_register_driver();
+#if IS_ENABLED(CONFIG_MTK_SPM) || IS_ENABLED(CONFIG_MTK_SPM_V0)
 	mcdi_task_pause_fun_register(mcdi_task_pause);
+#else
+	register_pm_notifier(&mcdi_pm_nb);
+#endif
 	return 0;
 }
 static void mcdi_exit(void)

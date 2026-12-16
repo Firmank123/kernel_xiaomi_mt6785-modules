@@ -95,6 +95,8 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
 		};
 
 		cpu1: cpu@100 {
@@ -111,6 +113,8 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
 		};
 
 		cpu2: cpu@200 {
@@ -127,6 +131,8 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
 		};
 
 		cpu3: cpu@300 {
@@ -143,6 +149,8 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
 		};
 
 		cpu4: cpu@400 {
@@ -159,6 +167,8 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
 		};
 
 		cpu5: cpu@500 {
@@ -175,6 +185,8 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc2_reg>;
 			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
 		};
 
 		cpu6: cpu@600 {
@@ -191,6 +203,8 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc1_reg>;
 			sram-supply = <&mt6359p_vsram_proc1_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
 		};
 
 		cpu7: cpu@700 {
@@ -207,6 +221,78 @@
 			mediatek,cci = <&cci>;
 			proc-supply = <&mt6359p_vproc1_reg>;
 			sram-supply = <&mt6359p_vsram_proc1_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		idle-states {
+			entry-method = "arm,psci";
+
+			STANDBY: standby {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x00000001>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <600>;
+				min-residency-us = <1200>;
+				local-timer-stop;
+			};
+
+			MCDI_CPU: mcdi-cpu {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x00010001>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <600>;
+				min-residency-us = <1200>;
+				local-timer-stop;
+			};
+
+			MCDI_CLUSTER: mcdi-cluster {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010001>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <600>;
+				min-residency-us = <1200>;
+				local-timer-stop;
+			};
+
+			idledram: idledram {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010002>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+				local-timer-stop;
+				status = "okay";
+			};
+
+			idlesyspll: idlesyspll {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010003>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+				local-timer-stop;
+				status = "okay";
+			};
+
+			idlebus26m: idlebus26m {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010004>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+				local-timer-stop;
+				status = "okay";
+			};
+
+			SUSPEND: suspend {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010005>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+				local-timer-stop;
+			};
 		};
 	};
 
@@ -782,6 +868,13 @@
 		interrupts = <GIC_SPI 182 IRQ_TYPE_LEVEL_LOW>,
 			     <GIC_SPI 183 IRQ_TYPE_LEVEL_LOW>;
 		status = "okay";
+	};
+
+	mcdi: mcdi@11b000 {
+		compatible = "mediatek,mt6785-mcdi";
+		mediatek,enabled = <1>;
+		reg = <0 0x0011b000 0 0x800>,
+		      <0 0x0c53a000 0 0x1000>;
 	};
 
 	eem_fsm: eem-fsm@1100b000 {
