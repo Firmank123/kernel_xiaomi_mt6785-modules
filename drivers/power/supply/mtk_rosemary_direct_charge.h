@@ -34,6 +34,19 @@ int bq25968_direct_sample(struct i2c_client *client, struct bq25968_sample *samp
 int bq25968_direct_start(struct i2c_client *client);
 int bq25968_direct_stop(struct i2c_client *client);
 
+#if IS_ENABLED(CONFIG_CHARGER_LN8000)
+int ln8000_direct_prepare(struct i2c_client *client);
+int ln8000_direct_sample(struct i2c_client *client, struct bq25968_sample *sample);
+int ln8000_direct_start(struct i2c_client *client);
+int ln8000_direct_stop(struct i2c_client *client);
+#else
+static inline int ln8000_direct_prepare(struct i2c_client *client) { return -ENODEV; }
+static inline int ln8000_direct_sample(struct i2c_client *client,
+				       struct bq25968_sample *sample) { return -ENODEV; }
+static inline int ln8000_direct_start(struct i2c_client *client) { return -ENODEV; }
+static inline int ln8000_direct_stop(struct i2c_client *client) { return -ENODEV; }
+#endif
+
 u32 xiaomi_pd_direct_session(struct platform_device *pdev);
 int xiaomi_pd_direct_request(struct platform_device *pdev, u32 session, int mv, int ma);
 int xiaomi_pd_direct_exit(struct platform_device *pdev, bool recover);

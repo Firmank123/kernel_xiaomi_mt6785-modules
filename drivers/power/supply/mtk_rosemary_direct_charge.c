@@ -32,10 +32,36 @@ enum rosemary_bq_state {
 	ROSEMARY_BQ_STOPPING,
 };
 
+struct rosemary_pump_ops {
+	const char *name;
+	int (*prepare)(struct i2c_client *client);
+	int (*sample)(struct i2c_client *client, struct bq25968_sample *sample);
+	int (*start)(struct i2c_client *client);
+	int (*stop)(struct i2c_client *client);
+};
+
+static const struct rosemary_pump_ops bq25968_pump_ops = {
+	.name = "BQ25968",
+	.prepare = bq25968_direct_prepare,
+	.sample = bq25968_direct_sample,
+	.start = bq25968_direct_start,
+	.stop = bq25968_direct_stop,
+};
+
+static const struct rosemary_pump_ops ln8000_pump_ops = {
+	.name = "LN8000",
+	.prepare = ln8000_direct_prepare,
+	.sample = ln8000_direct_sample,
+	.start = ln8000_direct_start,
+	.stop = ln8000_direct_stop,
+};
+
 struct rosemary_bq_direct {
 	struct device_node *pump_node;
+	struct device_node *ln_node;
 	struct device_node *auth_node;
 	struct i2c_client *pump;
+	const struct rosemary_pump_ops *ops;
 	struct platform_device *auth;
 	enum rosemary_bq_state state;
 	u32 session;
@@ -167,7 +193,7 @@ static int rosemary_bq_stop(struct mtk_charger *info)
 
 	WRITE_ONCE(dc->state, ROSEMARY_BQ_STOPPING);
 	if (dc->prepared) {
-		ret = bq25968_direct_stop(dc->pump);
+		ret = dc->ops->stop(dc->pump);
 		if (ret)
 			return ret;
 		dc->prepared = false;
@@ -187,7 +213,7 @@ static int rosemary_bq_stop(struct mtk_charger *info)
 		dc->requested_pps = false;
 	}
 	WRITE_ONCE(dc->state, ROSEMARY_BQ_IDLE);
-	dev_info(&info->pdev->dev, "BQ25968 in standby; released PD contract\n");
+	dev_info(&info->pdev->dev, "%s in standby; released PD contract\n", dc->ops->name);
 	return 0;
 }
 
@@ -199,7 +225,7 @@ static int rosemary_bq_prepare(struct mtk_charger *info, u32 session, int ma)
 	int ret, i;
 
 	dc->session = session;
-	ret = bq25968_direct_prepare(dc->pump);
+	ret = dc->ops->prepare(dc->pump);
 	if (ret)
 		return ret;
 	dc->prepared = true;
@@ -234,9 +260,9 @@ static int rosemary_bq_update(struct mtk_charger *info)
 			 ret, enabled);
 		return ret ?: -EIO;
 	}
-	ret = bq25968_direct_sample(dc->pump, &sample);
+	ret = dc->ops->sample(dc->pump, &sample);
 	if (ret) {
-		dev_dbg(&info->pdev->dev, "BQ25968 sample unavailable: %d\n", ret);
+		dev_dbg(&info->pdev->dev, "%s sample unavailable: %d\n", dc->ops->name, ret);
 		return ret;
 	}
 
@@ -249,8 +275,8 @@ static int rosemary_bq_update(struct mtk_charger *info)
 		if (!sample.switching)
 			return time_after_eq(jiffies, dc->switch_deadline) ? -ETIMEDOUT : 0;
 		dc->state = ROSEMARY_BQ_SWITCHING;
-		dev_info(&info->pdev->dev, "BQ25968 switching on PPS at %d mV, limit %d mA\n",
-			 dc->mv, dc->ma);
+		dev_info(&info->pdev->dev, "%s switching on PPS at %d mV, limit %d mA\n",
+			 dc->ops->name, dc->mv, dc->ma);
 	}
 
 	mv = rosemary_bq_voltage(&sample, dc->mv, dc->ma, dc->state == ROSEMARY_BQ_SWITCHING);
@@ -261,7 +287,7 @@ static int rosemary_bq_update(struct mtk_charger *info)
 	if (dc->state == ROSEMARY_BQ_RAMP && mv == dc->mv) {
 		if (xiaomi_pd_direct_session(dc->auth) != dc->session)
 			return -ESTALE;
-		ret = bq25968_direct_start(dc->pump);
+		ret = dc->ops->start(dc->pump);
 		if (!ret) {
 			dc->switch_deadline = jiffies + msecs_to_jiffies(1200);
 			dc->state = ROSEMARY_BQ_WAIT_SWITCHING;
@@ -309,6 +335,36 @@ bool rosemary_bq_owns_port(const struct mtk_charger *info)
 	return dc && READ_ONCE(dc->state) != ROSEMARY_BQ_IDLE;
 }
 
+static void rosemary_bq_resolve_pump(struct rosemary_bq_direct *dc)
+{
+	struct i2c_client *client;
+
+	if (dc->pump)
+		return;
+	if (dc->pump_node) {
+		client = of_find_i2c_device_by_node(dc->pump_node);
+		if (client) {
+			if (i2c_get_clientdata(client)) {
+				dc->pump = client;
+				dc->ops = &bq25968_pump_ops;
+				return;
+			}
+			put_device(&client->dev);
+		}
+	}
+	if (dc->ln_node) {
+		client = of_find_i2c_device_by_node(dc->ln_node);
+		if (client) {
+			if (i2c_get_clientdata(client)) {
+				dc->pump = client;
+				dc->ops = &ln8000_pump_ops;
+				return;
+			}
+			put_device(&client->dev);
+		}
+	}
+}
+
 unsigned int rosemary_bq_run(struct mtk_charger *info, bool allowed)
 {
 	struct rosemary_bq_direct *dc = info->rosemary_bq;
@@ -328,11 +384,10 @@ unsigned int rosemary_bq_run(struct mtk_charger *info, bool allowed)
 	if (dc->state == ROSEMARY_BQ_IDLE) {
 		if (ma < 0)
 			return 0;
-		if (!dc->pump)
-			dc->pump = of_find_i2c_device_by_node(dc->pump_node);
+		rosemary_bq_resolve_pump(dc);
 		if (!dc->auth)
 			dc->auth = of_find_device_by_node(dc->auth_node);
-		if (!dc->pump || !dc->auth)
+		if (!dc->pump || !dc->ops || !dc->auth)
 			return 0;
 		session = xiaomi_pd_direct_session(dc->auth);
 		if (!session || session == dc->session)
@@ -370,24 +425,28 @@ static void rosemary_bq_put(void *data)
 	if (dc->auth)
 		put_device(&dc->auth->dev);
 	of_node_put(dc->pump_node);
+	of_node_put(dc->ln_node);
 	of_node_put(dc->auth_node);
 }
 
 void rosemary_bq_init(struct mtk_charger *info)
 {
 	struct device *dev = &info->pdev->dev;
-	struct device_node *pump_node;
+	struct device_node *pump_node, *ln_node;
 	struct rosemary_bq_direct *dc;
 
 	pump_node = of_parse_phandle(dev->of_node, "mediatek,rosemary-bq25968", 0);
-	if (!pump_node)
+	ln_node = of_parse_phandle(dev->of_node, "mediatek,rosemary-ln8000", 0);
+	if (!pump_node && !ln_node)
 		return;
 	dc = devm_kzalloc(dev, sizeof(*dc), GFP_KERNEL);
 	if (!dc) {
 		of_node_put(pump_node);
+		of_node_put(ln_node);
 		return;
 	}
 	dc->pump_node = pump_node;
+	dc->ln_node = ln_node;
 	dc->auth_node = of_parse_phandle(dev->of_node, "mediatek,rosemary-pd-auth", 0);
 	if (!dc->auth_node) {
 		rosemary_bq_put(dc);

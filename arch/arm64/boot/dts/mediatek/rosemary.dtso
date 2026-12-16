@@ -38,6 +38,10 @@
 	#address-cells = <1>;
 	#size-cells = <0>;
 
+	ln8000: charger@51 {
+		reg = <0x51>;
+	};
+
 	/* Keep the pump phandle local to the overlay for older base DTBs. */
 	bq2597x: charger@65 {
 		reg = <0x65>;
@@ -46,6 +50,7 @@
 
 &charger {
 	mediatek,rosemary-bq25968 = <&bq2597x>;
+	mediatek,rosemary-ln8000 = <&ln8000>;
 	mediatek,rosemary-pd-auth = <&rosemary_pd_auth>;
 };
 
