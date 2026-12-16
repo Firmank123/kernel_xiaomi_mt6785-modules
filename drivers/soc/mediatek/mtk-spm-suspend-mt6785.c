@@ -83,6 +83,13 @@
 static DEFINE_SPINLOCK(spm_lock);
 static void __iomem *mt6785_spm_base;
 static unsigned int spm_irq_0;
+static bool (*mt6785_mcdi_task_pause_fn)(bool paused);
+
+void mt6785_spm_register_mcdi_pause(bool (*fn)(bool paused))
+{
+	WRITE_ONCE(mt6785_mcdi_task_pause_fn, fn);
+}
+EXPORT_SYMBOL_GPL(mt6785_spm_register_mcdi_pause);
 
 static long mt6785_spm_smc(u32 fn, unsigned long a1, unsigned long a2,
 			   unsigned long a3, unsigned long a4)
@@ -144,6 +151,8 @@ EXPORT_SYMBOL(spm_adsp_mem_unprotect);
 
 static int mt6785_spm_suspend_enter(suspend_state_t state)
 {
+	bool (*mcdi_pause_fn)(bool) = READ_ONCE(mt6785_mcdi_task_pause_fn);
+	bool mcdi_paused = false;
 	u32 r12, raw_sta, wake_misc, timer_out, r13;
 	int ret;
 
@@ -158,6 +167,9 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 		return -EPERM;
 	}
 
+	if (mcdi_pause_fn)
+		mcdi_paused = mcdi_pause_fn(true);
+
 	/* Arm 30s PCM watchdog during AP->ATF sleep transition. */
 	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS, SPM_ARGS_PCM_WDT, 1, 30, 0);
 
@@ -169,6 +181,9 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 	ret = psci_cpu_suspend_enter(MTK_SUSPEND_PSCI_PARAM);
 
 	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS, SPM_ARGS_PCM_WDT, 0, 0, 0);
+
+	if (mcdi_paused)
+		mcdi_pause_fn(false);
 
 	r12 = readl(mt6785_spm_base + SPM_SW_RSV_0);
 	raw_sta = readl(mt6785_spm_base + SPM_WAKEUP_STA);

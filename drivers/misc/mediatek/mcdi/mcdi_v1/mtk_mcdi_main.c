@@ -11,6 +11,7 @@
 #include <linux/of_address.h>
 #include <linux/pm_qos.h>
 #include <linux/suspend.h>
+#include <linux/syscore_ops.h>
 #include <linux/smp.h>
 #include <linux/spinlock.h>
 #include <linux/string.h>
@@ -36,6 +37,8 @@
 #if IS_ENABLED(CONFIG_MTK_SPM) || IS_ENABLED(CONFIG_MTK_SPM_V0)
 #include "mtk_idle_internal.h"
 #include "mtk_idle_profile.h"
+#elif IS_ENABLED(CONFIG_MTK_SPM_SUSPEND_MT6785)
+#include <spm/mtk_spm_sleep.h>
 #endif
 
 #include "mtk_mcdi_api.h"
@@ -696,6 +699,7 @@ int mcdi_enter(int cpu)
 		break;
 #endif
 	default:
+		__go_to_wfi(cpu);
 		break;
 	}
 
@@ -736,26 +740,28 @@ bool __mcdi_pause(unsigned int id, bool paused)
 
 bool _mcdi_task_pause(bool paused)
 {
-	if (!is_mcdi_working())
+	int retry = 5000;
+	unsigned int expected = paused ? 1 : 0;
+
+	if (!mcdi_fw_is_ready())
 		return false;
 
-	if (paused) {
+	if (paused && (!is_mcdi_working() || !mcdi_get_boot_time_check()))
+		return false;
 
+	/* Notify SSPM to pause or resume MCDI */
+	mcdi_mbox_write(MCDI_MBOX_PAUSE_ACTION, expected);
 
-		/* Notify SSPM to disable MCDI */
-		mcdi_mbox_write(MCDI_MBOX_PAUSE_ACTION, 1);
-
-		/* Polling until MCDI Task stopped */
-		while (!(mcdi_mbox_read(MCDI_MBOX_PAUSE_ACK) == 1))
-			;
-	} else {
-		/* Notify SSPM to enable MCDI */
-		mcdi_mbox_write(MCDI_MBOX_PAUSE_ACTION, 0);
-
-		/* Polling until MCDI Task resume */
-		while (!(mcdi_mbox_read(MCDI_MBOX_PAUSE_ACK) == 0))
-			;
-
+	/* Bounded wait (50 ms) for SSPM MCDI task ACK */
+	while (mcdi_mbox_read(MCDI_MBOX_PAUSE_ACK) != expected) {
+		if (--retry <= 0) {
+			if (paused)
+				mcdi_mbox_write(MCDI_MBOX_PAUSE_ACTION, 0);
+			pr_warn("[mcdi] %s(%d) timeout waiting for SSPM ack\n",
+				__func__, paused);
+			return false;
+		}
+		udelay(10);
 	}
 
 	return true;
@@ -816,25 +822,27 @@ static int mcdi_sysram_init(void)
 
 
 
-#if !IS_ENABLED(CONFIG_MTK_SPM) && !IS_ENABLED(CONFIG_MTK_SPM_V0)
-static int mcdi_pm_notify(struct notifier_block *nb,
-			  unsigned long mode, void *_unused)
+#if !IS_ENABLED(CONFIG_MTK_SPM) && !IS_ENABLED(CONFIG_MTK_SPM_V0) && \
+	!IS_ENABLED(CONFIG_MTK_SPM_SUSPEND_MT6785)
+static bool mcdi_syscore_paused;
+
+static int mcdi_syscore_suspend(void)
 {
-	switch (mode) {
-	case PM_SUSPEND_PREPARE:
-		mcdi_task_pause(true);
-		break;
-	case PM_POST_SUSPEND:
-		mcdi_task_pause(false);
-		break;
-	default:
-		break;
-	}
-	return NOTIFY_DONE;
+	mcdi_syscore_paused = mcdi_task_pause(true);
+	return 0;
 }
 
-static struct notifier_block mcdi_pm_nb = {
-	.notifier_call = mcdi_pm_notify,
+static void mcdi_syscore_resume(void)
+{
+	if (mcdi_syscore_paused) {
+		mcdi_syscore_paused = false;
+		mcdi_task_pause(false);
+	}
+}
+
+static struct syscore_ops mcdi_syscore_ops = {
+	.suspend = mcdi_syscore_suspend,
+	.resume = mcdi_syscore_resume,
 };
 #endif
 
@@ -863,13 +871,20 @@ static int mcdi_init(void)
 	mtk_cpuidle_register_driver();
 #if IS_ENABLED(CONFIG_MTK_SPM) || IS_ENABLED(CONFIG_MTK_SPM_V0)
 	mcdi_task_pause_fun_register(mcdi_task_pause);
+#elif IS_ENABLED(CONFIG_MTK_SPM_SUSPEND_MT6785)
+	mt6785_spm_register_mcdi_pause(mcdi_task_pause);
 #else
-	register_pm_notifier(&mcdi_pm_nb);
+	register_syscore_ops(&mcdi_syscore_ops);
 #endif
 	return 0;
 }
 static void mcdi_exit(void)
 {
+#if IS_ENABLED(CONFIG_MTK_SPM_SUSPEND_MT6785)
+	mt6785_spm_register_mcdi_pause(NULL);
+#elif !IS_ENABLED(CONFIG_MTK_SPM) && !IS_ENABLED(CONFIG_MTK_SPM_V0)
+	unregister_syscore_ops(&mcdi_syscore_ops);
+#endif
 }
 #if IS_BUILTIN(CONFIG_MEDIATEK_MCDI)
 late_initcall(mcdi_init);

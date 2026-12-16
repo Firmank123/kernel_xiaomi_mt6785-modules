@@ -254,6 +254,7 @@ static long mcdi_do_work(void *pData)
 	int cpu;
 	int idx;
 	struct cpuidle_driver *drv;
+	struct cpuidle_device *dev;
 	struct cpuidle_driver *tbl;
 
 	cpu = smp_processor_id();
@@ -263,23 +264,42 @@ static long mcdi_do_work(void *pData)
 		return 0;
 	}
 
+	dev = cpuidle_get_device();
 	tbl = mcdi_state_tbl_get(cpu);
 	drv->states[0].enter = mtk_rgidle_enter;
 	drv->states[0].exit_latency = tbl->states[0].exit_latency;
 	drv->states[0].exit_latency_ns =
 			tbl->states[0].exit_latency * NSEC_PER_USEC;
+	drv->states[0].target_residency = tbl->states[0].target_residency;
+	drv->states[0].target_residency_ns =
+			tbl->states[0].target_residency * NSEC_PER_USEC;
 
-	for (idx = 1; idx < drv->state_count; ++idx) {
-		int tbl_idx = min_t(int, idx, tbl->state_count - 1);
+	if (drv->state_count > 1) {
+		drv->states[1].enter = mtk_mcidle_enter;
+		drv->states[1].exit_latency =
+			tbl->states[MCDI_STATE_CPU_OFF].exit_latency;
+		drv->states[1].exit_latency_ns =
+			tbl->states[MCDI_STATE_CPU_OFF].exit_latency *
+			NSEC_PER_USEC;
+		drv->states[1].target_residency =
+			tbl->states[MCDI_STATE_CPU_OFF].target_residency;
+		drv->states[1].target_residency_ns =
+			tbl->states[MCDI_STATE_CPU_OFF].target_residency *
+			NSEC_PER_USEC;
+	}
 
+	/*
+	 * Deeper PSCI indices (2..7) stay registered in psci_cpuidle_data for
+	 * mtk_enter_idle_state(), but MCDI selects CPU_OFF/CLUSTER_OFF through
+	 * state 1 internally; disable direct selection of states 2..N by the
+	 * Linux cpuidle governor.
+	 */
+	for (idx = 2; idx < drv->state_count; ++idx) {
 		drv->states[idx].enter = mtk_mcidle_enter;
-		drv->states[idx].exit_latency = tbl->states[tbl_idx].exit_latency;
-		drv->states[idx].exit_latency_ns =
-			tbl->states[tbl_idx].exit_latency * NSEC_PER_USEC;
-		drv->states[idx].target_residency =
-			tbl->states[tbl_idx].target_residency;
-		drv->states[idx].target_residency_ns =
-			tbl->states[tbl_idx].target_residency * NSEC_PER_USEC;
+		drv->states[idx].flags |= CPUIDLE_FLAG_UNUSABLE;
+		if (dev)
+			dev->states_usage[idx].disable |=
+				CPUIDLE_STATE_DISABLED_BY_DRIVER;
 	}
 
 	pr_info("%s, register idle for cpu %d (states=%d)\n",
