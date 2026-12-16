@@ -478,7 +478,7 @@ void scp_vcore_request(unsigned int clk_opp)
 	    !IS_ERR_OR_NULL(dvfsrc_vscp_power)) {
 		regulator_set_voltage(dvfsrc_vscp_power,
 			dvfs->opp[idx].vcore,
-			dvfs->opp[idx].vcore);
+			INT_MAX);
 	}
 
 	/* SCP to SPM voltage level 0x100066C4 (scp reg 0xC0094)
