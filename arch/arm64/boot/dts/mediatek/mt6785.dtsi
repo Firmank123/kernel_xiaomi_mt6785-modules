@@ -1550,6 +1550,8 @@
 						regulator-name = "vproc1";
 						regulator-min-microvolt = <400000>;
 						regulator-max-microvolt = <1193750>;
+						regulator-ramp-delay = <7500>;
+						regulator-enable-ramp-delay = <200>;
 						regulator-always-on;
 					};
 
@@ -1557,6 +1559,8 @@
 						regulator-name = "vproc2";
 						regulator-min-microvolt = <400000>;
 						regulator-max-microvolt = <1193750>;
+						regulator-ramp-delay = <7500>;
+						regulator-enable-ramp-delay = <200>;
 						regulator-always-on;
 					};
 
@@ -1580,6 +1584,8 @@
 						regulator-name = "vcore";
 						regulator-min-microvolt = <400000>;
 						regulator-max-microvolt = <1193750>;
+						regulator-ramp-delay = <5000>;
+						regulator-enable-ramp-delay = <200>;
 						regulator-always-on;
 					};
 
