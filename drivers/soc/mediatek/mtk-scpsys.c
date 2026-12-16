@@ -1962,6 +1962,36 @@ struct scp *init_scp(struct platform_device *pdev,
 }
 EXPORT_SYMBOL_GPL(init_scp);
 
+#ifdef CONFIG_PM_SLEEP
+static int (*scpsys_orig_genpd_suspend_noirq)(struct device *dev);
+static int (*scpsys_orig_genpd_resume_noirq)(struct device *dev);
+
+static int scpsys_l2tcm_suspend_noirq(struct device *dev)
+{
+	struct generic_pm_domain *genpd = pd_to_genpd(dev->pm_domain);
+
+	if (pm_runtime_status_suspended(dev) &&
+	    genpd->status == GENPD_STATE_OFF)
+		return 0;
+
+	return scpsys_orig_genpd_suspend_noirq ?
+		scpsys_orig_genpd_suspend_noirq(dev) : 0;
+}
+
+static int scpsys_l2tcm_resume_noirq(struct device *dev)
+{
+	struct generic_pm_domain *genpd = pd_to_genpd(dev->pm_domain);
+
+	if (pm_runtime_status_suspended(dev) &&
+	    genpd->status == GENPD_STATE_OFF &&
+	    genpd->suspended_count == 0)
+		return 0;
+
+	return scpsys_orig_genpd_resume_noirq ?
+		scpsys_orig_genpd_resume_noirq(dev) : 0;
+}
+#endif
+
 int mtk_register_power_domains(struct platform_device *pdev,
 				struct scp *scp, int num)
 {
@@ -1992,6 +2022,20 @@ int mtk_register_power_domains(struct platform_device *pdev,
 		}
 
 		pm_genpd_init(genpd, NULL, !on);
+#ifdef CONFIG_PM_SLEEP
+		if (MTK_SCPD_CAPS(scpd, MTK_SCPD_L2TCM_SRAM)) {
+			if (!scpsys_orig_genpd_suspend_noirq)
+				scpsys_orig_genpd_suspend_noirq =
+					genpd->domain.ops.suspend_noirq;
+			if (!scpsys_orig_genpd_resume_noirq)
+				scpsys_orig_genpd_resume_noirq =
+					genpd->domain.ops.resume_noirq;
+			genpd->domain.ops.suspend_noirq =
+				scpsys_l2tcm_suspend_noirq;
+			genpd->domain.ops.resume_noirq =
+				scpsys_l2tcm_resume_noirq;
+		}
+#endif
 		bypass_first_cg_off = false;
 	}
 
