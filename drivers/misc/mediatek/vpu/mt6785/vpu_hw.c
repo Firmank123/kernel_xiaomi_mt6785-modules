@@ -15,6 +15,8 @@
 #include <linux/dma-buf.h>
 #include <linux/dma-mapping.h>
 #include <linux/iommu.h>
+#include <linux/of.h>
+#include <linux/of_platform.h>
 #include <linux/pm_domain.h>
 #include <linux/pm_runtime.h>
 #include <linux/vmalloc.h>
@@ -191,11 +193,14 @@ static const char * const vpu_pd_names[] = {
 	"pd_vpu_core1",
 };
 static struct device *vpu_pd_devs[ARRAY_SIZE(vpu_pd_names)];
+static struct device *vpu_iommu_dev;
 static int vpu_pd_refcnt;
 static DEFINE_MUTEX(vpu_pd_lock);
 
 static int vpu_pd_prepare(struct device *dev)
 {
+	struct device_node *iommu_node;
+	struct platform_device *iommu_pdev;
 	int i;
 
 	for (i = 0; i < ARRAY_SIZE(vpu_pd_names); i++) {
@@ -209,12 +214,26 @@ static int vpu_pd_prepare(struct device *dev)
 		}
 		vpu_pd_devs[i] = pd;
 	}
+
+	iommu_node = of_parse_phandle(dev->of_node, "iommus", 0);
+	if (iommu_node) {
+		iommu_pdev = of_find_device_by_node(iommu_node);
+		of_node_put(iommu_node);
+		if (iommu_pdev)
+			vpu_iommu_dev = &iommu_pdev->dev;
+	}
+
 	return 0;
 }
 
 static void vpu_pd_unprepare(void)
 {
 	int i;
+
+	if (vpu_iommu_dev) {
+		put_device(vpu_iommu_dev);
+		vpu_iommu_dev = NULL;
+	}
 
 	for (i = 0; i < ARRAY_SIZE(vpu_pd_devs); i++) {
 		if (!IS_ERR_OR_NULL(vpu_pd_devs[i])) {
@@ -238,8 +257,15 @@ static void vpu_pd_enable(bool on)
 				LOG_ERR("fail to enable pd %s: %d\n",
 					vpu_pd_names[i], ret);
 		}
+		if (vpu_iommu_dev) {
+			ret = pm_runtime_resume_and_get(vpu_iommu_dev);
+			if (ret < 0)
+				LOG_ERR("fail to resume vpu_iommu: %d\n", ret);
+		}
 		vpu_pd_refcnt++;
 	} else {
+		if (vpu_iommu_dev)
+			pm_runtime_put_sync(vpu_iommu_dev);
 		for (i = ARRAY_SIZE(vpu_pd_devs) - 1; i >= 0; i--) {
 			if (!vpu_pd_devs[i])
 				continue;
@@ -1762,63 +1788,6 @@ clk_on:
 	ENABLE_VPU_CLK(clk_top_dsp2_sel);
 	vpu_trace_end();
 
-	vpu_trace_begin("mtcmos:enable");
-	vpu_pd_enable(true);
-
-	vpu_trace_end();
-	udelay(500);
-
-	vpu_trace_begin("clock:enable");
-	ENABLE_VPU_CLK(clk_mmsys_gals_ipu2mm);
-	ENABLE_VPU_CLK(clk_mmsys_gals_ipu12mm);
-	ENABLE_VPU_CLK(clk_mmsys_gals_comm0);
-	ENABLE_VPU_CLK(clk_mmsys_gals_comm1);
-	ENABLE_VPU_CLK(clk_mmsys_smi_common);
-	#if 0
-	/*ENABLE_VPU_CLK(clk_ipu_adl_cabgen);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_dap_rx_cg);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_apb2axi_cg);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_apb2ahb_cg);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_ipu_cab1to2);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_ipu1_cab1to2);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_ipu2_cab1to2);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_cab3to3);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_cab2to1);*/
-	/*ENABLE_VPU_CLK(clk_ipu_conn_cab3to1_slice);*/
-	#endif
-
-
-	ENABLE_VPU_CLK(clk_apu_vcore_ahb_cg);
-	ENABLE_VPU_CLK(clk_apu_vcore_axi_cg);
-	ENABLE_VPU_CLK(clk_apu_vcore_adl_cg);
-	ENABLE_VPU_CLK(clk_apu_vcore_qos_cg);
-	/*move vcore cg ctl to atf*/
-	vcore_cg_ctl(1);
-	ENABLE_VPU_CLK(clk_apu_conn_apu_cg);
-	ENABLE_VPU_CLK(clk_apu_conn_ahb_cg);
-	ENABLE_VPU_CLK(clk_apu_conn_axi_cg);
-	ENABLE_VPU_CLK(clk_apu_conn_isp_cg);
-	ENABLE_VPU_CLK(clk_apu_conn_cam_adl_cg);
-	ENABLE_VPU_CLK(clk_apu_conn_img_adl_cg);
-	ENABLE_VPU_CLK(clk_apu_conn_emi_26m_cg);
-	ENABLE_VPU_CLK(clk_apu_conn_vpu_udi_cg);
-	switch (core) {
-	case 0:
-	default:
-		ENABLE_VPU_CLK(clk_apu_core0_jtag_cg);
-		ENABLE_VPU_CLK(clk_apu_core0_axi_m_cg);
-		ENABLE_VPU_CLK(clk_apu_core0_apu_cg);
-		break;
-	case 1:
-		ENABLE_VPU_CLK(clk_apu_core1_jtag_cg);
-		ENABLE_VPU_CLK(clk_apu_core1_axi_m_cg);
-		ENABLE_VPU_CLK(clk_apu_core1_apu_cg);
-		break;
-	}
-	vpu_trace_end();
-
-#undef ENABLE_VPU_CLK
-
 	LOG_INF("[vpu_%d] en_rc setclksrc(%d/%d/%d/%d)\n",
 			core,
 			opps.dsp.index,
@@ -1853,6 +1822,67 @@ clk_on:
 				core, opps.ipu_if.index, ret);
 		goto out;
 	}
+
+	vpu_trace_begin("mtcmos:enable");
+	vpu_pd_enable(true);
+
+	vpu_trace_end();
+	udelay(500);
+
+	vpu_trace_begin("clock:enable");
+	ENABLE_VPU_CLK(clk_mmsys_gals_ipu2mm);
+	ENABLE_VPU_CLK(clk_mmsys_gals_ipu12mm);
+	ENABLE_VPU_CLK(clk_mmsys_gals_comm0);
+	ENABLE_VPU_CLK(clk_mmsys_gals_comm1);
+	ENABLE_VPU_CLK(clk_mmsys_smi_common);
+	#if 0
+	/*ENABLE_VPU_CLK(clk_ipu_adl_cabgen);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_dap_rx_cg);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_apb2axi_cg);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_apb2ahb_cg);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_ipu_cab1to2);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_ipu1_cab1to2);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_ipu2_cab1to2);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_cab3to3);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_cab2to1);*/
+	/*ENABLE_VPU_CLK(clk_ipu_conn_cab3to1_slice);*/
+	#endif
+
+	/*
+	 * Legacy 4.14 spm_mtcmos_ctrl_vpu_conn_shut_down() ungated APU_CONN CGs
+	 * before vcore_cg_ctl(1). Keep APU_CONN un-gated prior to the ATF SMC.
+	 */
+	ENABLE_VPU_CLK(clk_apu_conn_apu_cg);
+	ENABLE_VPU_CLK(clk_apu_conn_ahb_cg);
+	ENABLE_VPU_CLK(clk_apu_conn_axi_cg);
+	ENABLE_VPU_CLK(clk_apu_conn_isp_cg);
+	ENABLE_VPU_CLK(clk_apu_conn_cam_adl_cg);
+	ENABLE_VPU_CLK(clk_apu_conn_img_adl_cg);
+	ENABLE_VPU_CLK(clk_apu_conn_emi_26m_cg);
+	ENABLE_VPU_CLK(clk_apu_conn_vpu_udi_cg);
+
+	ENABLE_VPU_CLK(clk_apu_vcore_ahb_cg);
+	ENABLE_VPU_CLK(clk_apu_vcore_axi_cg);
+	ENABLE_VPU_CLK(clk_apu_vcore_adl_cg);
+	ENABLE_VPU_CLK(clk_apu_vcore_qos_cg);
+	/*move vcore cg ctl to atf*/
+	vcore_cg_ctl(1);
+	switch (core) {
+	case 0:
+	default:
+		ENABLE_VPU_CLK(clk_apu_core0_jtag_cg);
+		ENABLE_VPU_CLK(clk_apu_core0_axi_m_cg);
+		ENABLE_VPU_CLK(clk_apu_core0_apu_cg);
+		break;
+	case 1:
+		ENABLE_VPU_CLK(clk_apu_core1_jtag_cg);
+		ENABLE_VPU_CLK(clk_apu_core1_axi_m_cg);
+		ENABLE_VPU_CLK(clk_apu_core1_apu_cg);
+		break;
+	}
+	vpu_trace_end();
+
+#undef ENABLE_VPU_CLK
 
 out:
 	vpu_trace_end();
