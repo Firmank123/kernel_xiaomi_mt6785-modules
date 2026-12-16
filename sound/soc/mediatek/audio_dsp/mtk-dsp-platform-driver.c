@@ -861,14 +861,20 @@ static snd_pcm_uframes_t mtk_dsphw_pcm_pointer_dl
 			pcm_ptr_bytes);
 	pcm_remap_ptr_bytes = dsp_word_size_align(pcm_remap_ptr_bytes);
 	if (pcm_remap_ptr_bytes >=
-	    dsp_mem->adsp_buf.aud_buffer.buf_bridge.bufLen)
-		pr_info("%s pcm_remap_ptr_bytes = %d",
-			__func__,
-			pcm_remap_ptr_bytes);
-	else
+	    dsp_mem->adsp_buf.aud_buffer.buf_bridge.bufLen) {
+		pr_debug("%s pcm_remap_ptr_bytes = %d\n",
+			 __func__,
+			 pcm_remap_ptr_bytes);
+		spin_lock_irqsave(ringbuf_lock, flags);
+		pcm_remap_ptr_bytes = (int)(dsp_mem->ring_buf.pRead -
+					    dsp_mem->ring_buf.pBufBase);
+		spin_unlock_irqrestore(ringbuf_lock, flags);
+		goto POINTER_RETURN_FRAMES;
+	} else {
 		dsp_mem->adsp_buf.aud_buffer.buf_bridge.pRead =
 			(dsp_mem->adsp_buf.aud_buffer.buf_bridge.pBufBase +
 			 pcm_remap_ptr_bytes);
+	}
 
 	spin_lock_irqsave(ringbuf_lock, flags);
 
