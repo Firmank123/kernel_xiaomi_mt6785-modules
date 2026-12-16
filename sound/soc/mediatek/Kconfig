@@ -18,6 +18,36 @@ config SND_SOC_MTK_SRAM
 	  Select Y if you use this SRAM management.
 	  If unsure select "N".
 
+config SND_SOC_MT6785
+	tristate "ASoC support for Mediatek MT6785 chip"
+	depends on ARCH_MEDIATEK
+	select DEVICE_MODULES_SND_SOC_MEDIATEK
+	select SND_SOC_MTK_SRAM
+	select SND_SOC_MTK_SMART_PHONE
+	select DMA_SHARED_BUFFER
+	help
+	  This adds ASoC driver for Mediatek MT6785 boards
+	  that can be used with other codecs.
+	  Select Y if you have such device.
+	  If unsure select "N".
+
+config SND_SOC_MT6785_MT6359
+	tristate "ASoC Audio driver for MT6785 with MT6359 codec"
+	depends on SND_SOC_MT6785
+	select DEVICE_MODULES_SND_SOC_MT6359P
+	help
+	  This adds ASoC driver for Mediatek MT6785 boards
+	  with the MT6359/MT6359P codecs.
+	  Select Y if you have such device.
+	  If unsure select "N".
+
+config SND_SOC_DSPK_LOL_HP
+	bool "Dual speaker LOL and HP routing support"
+	default n
+	help
+	  Enable dual speaker routing using Line-Out Left (LOL) and
+	  Headphone (HP) paths with external smart PA amplifiers.
+
 config SND_SOC_MT6833
 	tristate "ASoC support for Mediatek MT6833 chip"
 	depends on ARCH_MEDIATEK
