@@ -1,0 +1,16 @@
+config MTK_VPU_MT6785
+	bool "MediaTek MT6785 VPU Driver (3.0)"
+	depends on ARCH_MEDIATEK || COMPILE_TEST
+	help
+	  Support image and vision processing on MediaTek MT6785 using the
+	  standalone VPU 3.0 co-processor driver (/dev/vpu).
+	  Say Y here on MT6785/rosemary platforms that use cam_vpu1..3 and
+	  v3avpud.
+
+config MTK_VPU_MT6785_DEBUG
+	bool "MediaTek MT6785 VPU Debugging Features"
+	depends on MTK_VPU_MT6785
+	help
+	  Enable debug facilities of MT6785 VPU 3.0, including kernel debug
+	  logs, register dumps, device logs, VPU JTAG, and trace helpers.
+	  Disable, if you don't need them.
