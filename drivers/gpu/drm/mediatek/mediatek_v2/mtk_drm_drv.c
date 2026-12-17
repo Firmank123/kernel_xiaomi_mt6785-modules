@@ -75,8 +75,8 @@
 #include <soc/mediatek/mmdvfs_v3.h>
 #endif
 
-#ifdef CONFIG_MTK_FB_MMDVFS_SUPPORT
 #include <linux/interconnect.h>
+#ifdef CONFIG_MTK_FB_MMDVFS_SUPPORT
 #include "dvfsrc-exp.h"
 #endif
 #include "mtk_dsi.h"
@@ -11901,6 +11901,17 @@ SKIP_OVLSYS_CONFIG:
 				of_mtk_icc_get(dev, "disp_hrt_by_larb");
 			private->dp_hrt_by_larb  =
 				of_mtk_icc_get(dev, "disp_dp_hrt_by_larb");
+		}
+	} else if (private->data->mmsys_id == MMSYS_MT6785) {
+		private->hrt_bw_request =
+			of_icc_get(dev, "disp_hrt_qos");
+		if (IS_ERR(private->hrt_bw_request)) {
+			ret = PTR_ERR(private->hrt_bw_request);
+			private->hrt_bw_request = NULL;
+			if (ret == -EPROBE_DEFER)
+				goto err_node;
+			DDPPR_ERR("%s get disp_hrt_qos icc failed: %d\n",
+				  __func__, ret);
 		}
 	}
 #endif

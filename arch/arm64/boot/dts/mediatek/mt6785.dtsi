@@ -2955,6 +2955,9 @@
 				       <0>, /* MTK_DRM_OPT_RES_SWITCH */
 				       <1>; /* MTK_DRM_OPT_VIRTUAL_DISP */
 
+			interconnects = <&dvfsrc MT6873_MASTER_HRT_MM_DISP &dvfsrc MT6873_SLAVE_HRT_DDR_EMI>;
+			interconnect-names = "disp_hrt_qos";
+
 			status = "okay";
 		};
 
@@ -3454,6 +3457,10 @@
 				      "CAMSYS_CAMTG_CGPDN",
 				      "CAMSYS_CAMSV0_CGPDN",
 				      "CAMSYS_CAMSV1_CGPDN";
+			interconnects = <&dvfsrc MT6873_MASTER_HRT_MM_CAM &dvfsrc MT6873_SLAVE_HRT_DDR_EMI>,
+					<&dvfsrc MT6873_MASTER_MM_CAM &dvfsrc MT6873_SLAVE_DDR_EMI>;
+			interconnect-names = "cam-hrt-bw", "cam-srt-bw";
+			dvfsrc-vcore-supply = <&dvfsrc_vcore>;
 		};
 
 		cam1: cam1@1a003000 {

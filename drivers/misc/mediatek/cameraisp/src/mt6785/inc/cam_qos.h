@@ -5,6 +5,7 @@
 
 #ifndef _CAM_QOS_H
 #define _CAM_QOS_H
+#include <linux/device.h>
 #include "inc/camera_isp.h"
 
 enum E_QOS_OP {
@@ -22,7 +23,7 @@ enum E_QOS_OP {
 	E_MAX,
 };
 
-
+void cam_qos_init(struct device *dev);
 int SV_SetPMQOS(enum E_QOS_OP cmd,
 	enum ISP_IRQ_TYPE_ENUM module,
 	unsigned int *pvalue);

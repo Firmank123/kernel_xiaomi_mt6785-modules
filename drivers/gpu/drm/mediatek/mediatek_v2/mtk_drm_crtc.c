@@ -5883,7 +5883,7 @@ static void mtk_crtc_update_hrt_state(struct drm_crtc *crtc,
 
 	if (mtk_crtc->path_data->is_discrete_path &&
 		priv->data->mmsys_id != MMSYS_MT6991) {
-		if (opt_mmqos)
+		if (opt_mmqos || priv->data->mmsys_id == MMSYS_MT6785)
 			mtk_disp_set_hrt_bw(mtk_crtc, bw);
 		return;
 	}
@@ -5950,7 +5950,7 @@ static void mtk_crtc_update_hrt_state(struct drm_crtc *crtc,
 
 	/* Only update HRT information on path with HRT comp */
 	if (bw > mtk_crtc->qos_ctx->last_hrt_req) {
-		if (opt_mmqos)
+		if (opt_mmqos || priv->data->mmsys_id == MMSYS_MT6785)
 			mtk_disp_set_hrt_bw(mtk_crtc, bw);
 
 		cmdq_pkt_write(cmdq_handle, mtk_crtc->gce_obj.base,
@@ -8258,7 +8258,8 @@ static void mtk_crtc_update_hrt_qos(struct drm_crtc *crtc,
 			crtc_idx, cur_hrt_bw, mtk_crtc->qos_ctx->last_hrt_req,
 			mtk_crtc->qos_ctx->last_hrt_req);
 		if (mtk_drm_helper_get_opt(priv->helper_opt,
-				MTK_DRM_OPT_MMQOS_SUPPORT))
+				MTK_DRM_OPT_MMQOS_SUPPORT) ||
+			priv->data->mmsys_id == MMSYS_MT6785)
 			mtk_disp_set_hrt_bw(mtk_crtc,
 					mtk_crtc->qos_ctx->last_hrt_req);
 
@@ -12923,7 +12924,8 @@ skip:
 
 	/* 5. Set HRT BW to 0 */
 	if (mtk_drm_helper_get_opt(priv->helper_opt,
-			MTK_DRM_OPT_MMQOS_SUPPORT))
+			MTK_DRM_OPT_MMQOS_SUPPORT) ||
+		priv->data->mmsys_id == MMSYS_MT6785)
 		mtk_disp_set_hrt_bw(mtk_crtc, 0);
 
 	if (mtk_drm_helper_get_opt(priv->helper_opt, MTK_DRM_OPT_MAX_CHANNEL_HRT)) {

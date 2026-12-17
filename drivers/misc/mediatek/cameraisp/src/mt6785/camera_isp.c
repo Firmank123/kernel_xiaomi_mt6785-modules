@@ -5293,6 +5293,9 @@ static int ISP_probe(struct platform_device *pDev)
 	isp_dev = &(isp_devs[nr_isp_devs - 1]);
 	isp_dev->dev = &pDev->dev;
 
+	if (of_device_is_compatible(pDev->dev.of_node, "mediatek,camsys"))
+		cam_qos_init(&pDev->dev);
+
 	/* iomap registers */
 	isp_dev->regs = of_iomap(pDev->dev.of_node, 0);
 	if (!isp_dev->regs) {
