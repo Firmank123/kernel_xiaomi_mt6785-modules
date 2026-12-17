@@ -418,12 +418,15 @@ static unsigned int scp_crash_dump(struct MemoryDump *pMemoryDump,
 		pr_debug("scp:scp_l1c_start_virt %p\n",
 			scp_l1c_start_virt);
 		/* copy dram data*/
-		memcpy((void *)&(pMemoryDump->scp_reg_dump),
-			scp_l1c_start_virt, dram_size);
+		unsafe_memcpy((u8 *)pMemoryDump +
+			offsetof(struct MemoryDump, scp_reg_dump),
+			scp_l1c_start_virt, dram_size,
+			"vmalloc dump buffer reserves roundup(dram_size, 4)");
 		/* dump scp reg */
 #endif
-		scp_reg_copy((void *)(&pMemoryDump->scp_reg_dump) +
-			roundup(dram_size, 4));
+		scp_reg_copy((void *)((u8 *)pMemoryDump +
+			offsetof(struct MemoryDump, scp_reg_dump) +
+			roundup(dram_size, 4)));
 	} else {
 		/* dump scp reg */
 		scp_reg_copy(&(pMemoryDump->scp_reg_dump));
