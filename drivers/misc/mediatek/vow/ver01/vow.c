@@ -145,6 +145,8 @@ static struct
 	short                *voicedata_kernel_ptr;
 	char                 *voicddata_scp_ptr;
 	dma_addr_t           voicedata_scp_addr;
+	char                 *extradata_ptr;
+	dma_addr_t           extradata_addr;
 	unsigned int         voicedata_idx;
 	bool                 scp_command_flag;
 	bool                 recording_flag;
@@ -489,7 +491,7 @@ static void vow_service_Init(void)
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_SUPPORT)
 	int I;
 	bool ret;
-	unsigned int vow_ipi_buf[1];
+	unsigned int vow_ipi_buf[3];
 
 	VOWDRV_DEBUG("%s():%x\n", __func__, init_flag);
 	if (init_flag != 1) {
@@ -535,6 +537,12 @@ static void vow_service_Init(void)
 		vowserv.voicedata_scp_addr =
 		    scp_get_reserve_mem_phys(VOW_MEM_ID)
 		    + VOW_VOICEDATA_OFFSET;
+		vowserv.extradata_ptr =
+		    (char *)(scp_get_reserve_mem_virt(VOW_MEM_ID))
+		    + VOW_EXTRA_DATA_OFFSET;
+		vowserv.extradata_addr =
+		    scp_get_reserve_mem_phys(VOW_MEM_ID)
+		    + VOW_EXTRA_DATA_OFFSET;
 #else
 		VOWDRV_DEBUG("%s(), vow: SCP no support\n\r", __func__);
 #endif
@@ -561,11 +569,18 @@ static void vow_service_Init(void)
 		    + VOW_VOICEDATA_OFFSET;
 		vowserv.voicedata_scp_addr =
 		    scp_get_reserve_mem_phys(VOW_MEM_ID) + VOW_VOICEDATA_OFFSET;
+		vowserv.extradata_ptr =
+		    (char *)(scp_get_reserve_mem_virt(VOW_MEM_ID))
+		    + VOW_EXTRA_DATA_OFFSET;
+		vowserv.extradata_addr =
+		    scp_get_reserve_mem_phys(VOW_MEM_ID) + VOW_EXTRA_DATA_OFFSET;
 		vow_ipi_buf[0] = vowserv.voicedata_scp_addr;
+		vow_ipi_buf[1] = vowserv.extradata_addr;
+		vow_ipi_buf[2] = VOW_EXTRA_DATA_SIZE;
 		ret = vow_IPICmd_Send(AUDIO_IPI_PAYLOAD,
 				      AUDIO_IPI_MSG_BYPASS_ACK,
 				      IPIMSG_VOW_APREGDATA_ADDR,
-				      sizeof(unsigned int) * 1, 0,
+				      sizeof(unsigned int) * 3, 0,
 				      (char *)&vow_ipi_buf[0]);
 		if (ret == 0) {
 			VOWDRV_DEBUG(
