@@ -3473,8 +3473,7 @@ static int dpmaif_resume_noirq(struct device *dev)
 	if ((!dpmaif_ctl) || (atomic_read(&dpmaif_ctl->suspend_flag) < 0))
 		return 0;
 
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL,
-			MD_CLOCK_REQUEST, MD_WAKEUP_AP_SRC,
+	ccci_smc_control(MD_CLOCK_REQUEST, MD_WAKEUP_AP_SRC,
 			WAKE_SRC_HIF_DPMAIF, 0, 0, 0, 0, &res);
 
 	CCCI_NORMAL_LOG(-1, TAG,

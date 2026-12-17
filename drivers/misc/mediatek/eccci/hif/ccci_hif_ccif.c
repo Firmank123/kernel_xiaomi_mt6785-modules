@@ -1879,7 +1879,7 @@ static int ccif_resume_noirq(struct device *dev)
 	if (ccif_ctrl && ccif_ctrl->plat_val.md_gen == 6293)
 		ccif_write32(ccif_ctrl->ccif_ap_base, APCCIF_CON, 0x01);
 
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_CLOCK_REQUEST,
+	ccci_smc_control(MD_CLOCK_REQUEST,
 		MD_WAKEUP_AP_SRC, WAKE_SRC_HIF_CCIF0, 0, 0, 0, 0, &res);
 	CCCI_NORMAL_LOG(-1, TAG,
 		"[%s] flag_1=0x%lx, flag_2=0x%lx, flag_3=0x%lx, flag_4=0x%lx\n",

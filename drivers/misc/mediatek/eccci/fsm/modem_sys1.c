@@ -69,7 +69,7 @@ bool spm_is_md1_sleep_ccci(void)
 				__func__, md_cd_plat_val_ptr.md_gen);
 		return s_spm_md_sleep_callback();
 	}
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_CLOCK_REQUEST,
+	ccci_smc_control(MD_CLOCK_REQUEST,
 		MD_GET_SLEEP_MODE, 0, 0, 0, 0, 0, &res);
 
 	CCCI_NORMAL_LOG(-1, TAG,

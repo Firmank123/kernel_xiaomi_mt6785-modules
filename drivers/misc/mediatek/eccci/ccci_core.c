@@ -17,6 +17,7 @@
 #include "ccci_modem.h"
 #include "ccci_port.h"
 #include "ccci_hif.h"
+#include "modem_secure_base.h"
 #if IS_ENABLED(CONFIG_OF)
 #include <linux/of.h>
 #include <linux/of_fdt.h>
@@ -32,6 +33,23 @@ struct ccci_tag_bootmode {
 };
 
 static void *dev_class;
+static bool ccci_smc_disabled;
+
+void ccci_smc_control(unsigned long a1, unsigned long a2,
+		      unsigned long a3, unsigned long a4,
+		      unsigned long a5, unsigned long a6,
+		      unsigned long a7, struct arm_smccc_res *res)
+{
+	if (ccci_smc_disabled) {
+		memset(res, 0, sizeof(*res));
+		res->a0 = SMCCC_RET_NOT_SUPPORTED;
+		return;
+	}
+
+	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL,
+		      a1, a2, a3, a4, a5, a6, a7, res);
+}
+EXPORT_SYMBOL(ccci_smc_control);
 /*
  * for debug log:
  * 0 to disable; 1 for print to ram; 2 for print to uart
@@ -111,6 +129,9 @@ int ccci_register_dev_node(const char *name, int major_id, int minor)
 static int __init ccci_init(void)
 {
 	CCCI_INIT_LOG(-1, CORE, "ccci core init\n");
+#if IS_ENABLED(CONFIG_OF)
+	ccci_smc_disabled = of_machine_is_compatible("mediatek,mt6785");
+#endif
 	dev_class = class_create("ccci_node");
 	ccci_subsys_bm_init();
 	return 0;
@@ -126,6 +147,9 @@ MODULE_LICENSE("GPL");
 int ccci_init(void)
 {
 	CCCI_INIT_LOG(-1, CORE, "ccci core init\n");
+#if IS_ENABLED(CONFIG_OF)
+	ccci_smc_disabled = of_machine_is_compatible("mediatek,mt6785");
+#endif
 	dev_class = class_create("ccci_node");
 	ccci_subsys_bm_init();
 	return 0;

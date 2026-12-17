@@ -47,4 +47,9 @@ enum MD_POWER_CONFIG_ID {
 	MD_LK_SET_DPSW = 9,
 };
 
+void ccci_smc_control(unsigned long a1, unsigned long a2,
+		      unsigned long a3, unsigned long a4,
+		      unsigned long a5, unsigned long a6,
+		      unsigned long a7, struct arm_smccc_res *res);
+
 #endif				/* __MODEM_SECURE_BASE_H__ */

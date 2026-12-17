@@ -11,7 +11,7 @@ size_t mdreg_write32(size_t reg_id, size_t value)
 {
 	struct arm_smccc_res res;
 
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_DBGSYS_REG_DUMP, reg_id,
+	ccci_smc_control(MD_DBGSYS_REG_DUMP, reg_id,
 		value, 0, 0, 0, 0, &res);
 
 	return res.a0;
@@ -80,7 +80,7 @@ void md_dump_reg(struct ccci_modem *md)
 	int loop_max_cnt = 0, ret;
 
 	/* 1. start to dump, send start command */
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_DEBUG_DUMP,
+	ccci_smc_control(MD_DEBUG_DUMP,
 		MD_REG_DUMP_START, MD_REG_DUMP_MAGIC, 0, 0, 0, 0, &res);
 	buf_addr = res.a1;
 	buf_size = res.a2;
@@ -123,7 +123,7 @@ void md_dump_reg(struct ccci_modem *md)
 	/* 2. get dump data, send dump_stage command to get */
 	do {
 		loop_max_cnt++;
-		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_DEBUG_DUMP,
+		ccci_smc_control(MD_DEBUG_DUMP,
 			MD_REG_DUMP_STAGE, 0, 0, 0, 0, 0, &res);
 		CCCI_DEBUG_LOG(-1, TAG,
 			"[%s][MD_REG_DUMP_STAGE] flag_0=0x%lx, flag_1=0x%lx, flag_2=0x%lx, flag_3=0x%lx\n",
