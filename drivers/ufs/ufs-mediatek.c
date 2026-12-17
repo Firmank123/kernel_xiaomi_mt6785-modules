@@ -3171,6 +3171,13 @@ static void ufs_mtk_config_scsi_dev(struct scsi_device *sdev)
 	struct ufs_hba *hba = shost_priv(sdev->host);
 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
 
+	/*
+	 * UFS 2.x devices suffer severe direct-IO/sync write regressions when
+	 * FUA forces media flushes bypassing the volatile write cache.
+	 */
+	if (hba->dev_info.wspecversion < 0x300)
+		sdev->broken_fua = 1;
+
 	dev_dbg(hba->dev, "lu %llu slave configured", sdev->lun);
 
 	blk_queue_flag_set(QUEUE_FLAG_SAME_FORCE, sdev->request_queue);
