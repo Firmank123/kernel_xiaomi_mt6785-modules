@@ -403,7 +403,7 @@ struct ged_eb_dvfs_last_record {
 static struct ged_eb_dvfs_last_record g_ged_eb_uncomplete_info;
 
 u64 fb_timeout = 100000000;/*100 ms*/
-u64 lb_timeout = 100000000;
+u64 lb_timeout = 20000000;/*20 ms*/
 u64 t_gpu_target_now;
 
 bool g_force_disable_dcs;
@@ -3263,6 +3263,12 @@ GED_ERROR ged_kpi_hint_frame_info(
 		return GED_ERROR_FAIL;
 
 	out->eError = GED_OK;
+	if (main_head == NULL) {
+		out->mainHead_fps_v = 0;
+		out->mainHead_fps_gpu = 0;
+		out->mainHead_BQ_ID = 0;
+		return GED_OK;
+	}
 	out->mainHead_fps_v = main_head->target_fps_v;
 	out->mainHead_fps_gpu = main_head->t_gpu_fps;
 	out->mainHead_BQ_ID = main_head->ullWnd;
