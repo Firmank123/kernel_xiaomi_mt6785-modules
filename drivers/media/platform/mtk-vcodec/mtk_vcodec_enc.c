@@ -3280,7 +3280,7 @@ static int mtk_venc_param_change(struct mtk_vcodec_ctx *ctx)
 			ctx->id, mtk_buf->vb.vb2_buf.index, mtk_buf->enc_params.operationrate,
 			mtk_buf->enc_params.operationrate_adaptive);
 		ret |= venc_if_set_param(ctx, VENC_SET_PARAM_OPERATION_RATE, &enc_prm);
-		if (ctx->dev->venc_reg == 0 && ctx->dev->venc_mmdvfs_clk == 0)
+		if (ctx->dev->venc_dvfs_params.mmdvfs_in_vcp)
 			mtk_venc_dvfs_sync_vsi_data(ctx);
 	}
 
@@ -3780,7 +3780,8 @@ void mtk_vcodec_enc_set_default_params(struct mtk_vcodec_ctx *ctx)
 
 	get_supported_format(ctx);
 	get_supported_framesizes(ctx);
-	get_supported_cap_common(ctx);
+	if (mtk_vcodec_is_vcp(MTK_INST_ENCODER))
+		get_supported_cap_common(ctx);
 
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_VCP_SUPPORT)
 	if (mtk_vcodec_is_vcp(MTK_INST_ENCODER)) {

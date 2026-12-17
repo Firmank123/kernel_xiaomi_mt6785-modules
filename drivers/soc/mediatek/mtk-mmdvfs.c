@@ -780,8 +780,16 @@ static int mmdvfs_probe(struct platform_device *pdev)
 
 	drv_data->nb.notifier_call = regulator_event_notify;
 	ret = devm_regulator_register_notifier(reg, &drv_data->nb);
-	if (ret)
+	if (ret) {
 		pr_notice("Failed to register notifier: %d\n", ret);
+	} else {
+		int cur_uV = regulator_get_voltage(reg);
+
+		if (cur_uV > 0) {
+			set_all_clk(drv_data, cur_uV, false);
+			drv_data->request_voltage = cur_uV;
+		}
+	}
 
 	return ret;
 }
