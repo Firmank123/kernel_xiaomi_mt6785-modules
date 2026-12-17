@@ -64,10 +64,10 @@ int qos_ipi_to_sspm_command(void *buffer, int slot)
 
 	int ret = qos_get_ipi_cmd(qos_ipi_d->cmd);
 
-	if (qos_ipi_d->cmd < 0) {
-		pr_info("qos ipi cmd get error (in= %d, out = %d)\n",
+	if (ret < 0) {
+		pr_debug("qos ipi cmd get error (in=%d, out=%d)\n",
 			qos_ipi_d->cmd, ret);
-		return -1;
+		return ret;
 	}
 
 	qos_ipi_d->cmd = ret;
