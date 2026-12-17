@@ -354,6 +354,8 @@ static unsigned int ged_dvfs_high_step_size_query(void)
 		gx_dvfs_loading_mode == LOADING_MAX_ITERMCU &&
 		early_force_fallback_enable)
 		return ULTRA_LOW_STEP_SIZE ;
+	else if (ged_get_opp_num_real() > 24)
+		return 2;
 	else
 		return 1;
 }
