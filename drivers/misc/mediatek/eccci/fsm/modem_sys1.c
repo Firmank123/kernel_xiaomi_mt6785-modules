@@ -31,7 +31,9 @@
 #endif
 #if IS_ENABLED(CONFIG_MTK_PBM)
 #include "mtk_pbm.h"
+#if IS_ENABLED(CONFIG_MTK_MDPM) || IS_ENABLED(CONFIG_MTK_MDPM_LEGACY)
 #include "mtk_mdpm.h"
+#endif
 #endif
 #include "ccci_config.h"
 #include "ccci_common_config.h"
@@ -67,7 +69,7 @@ bool spm_is_md1_sleep_ccci(void)
 				__func__, md_cd_plat_val_ptr.md_gen);
 		return s_spm_md_sleep_callback();
 	}
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_CLOCK_REQUEST,
+	ccci_smc_control(MD_CLOCK_REQUEST,
 		MD_GET_SLEEP_MODE, 0, 0, 0, 0, 0, &res);
 
 	CCCI_NORMAL_LOG(-1, TAG,
@@ -476,7 +478,8 @@ static void md_cd_smem_sub_region_init_old(struct ccci_modem *md)
 	addr[i++] = 0x44444444; /* Guard pattern 1 tail */
 	addr[i++] = 0x44444444; /* Guard pattern 2 tail */
 
-#if IS_ENABLED(CONFIG_MTK_PBM)
+#if IS_ENABLED(CONFIG_MTK_PBM) && \
+	(IS_ENABLED(CONFIG_MTK_MDPM) || IS_ENABLED(CONFIG_MTK_MDPM_LEGACY))
 	addr += CCCI_SMEM_SIZE_DBM_GUARD;
 	init_md_section_level(KR_MD1, addr);
 #endif
@@ -484,7 +487,8 @@ static void md_cd_smem_sub_region_init_old(struct ccci_modem *md)
 
 static void md_cd_smem_sub_region_init_new(struct ccci_modem *md)
 {
-#if IS_ENABLED(CONFIG_MTK_PBM)
+#if IS_ENABLED(CONFIG_MTK_PBM) && \
+	(IS_ENABLED(CONFIG_MTK_MDPM) || IS_ENABLED(CONFIG_MTK_MDPM_LEGACY))
 	int __iomem *addr;
 	struct ccci_smem_region *dbm =
 		ccci_md_get_smem_by_user_id(SMEM_USER_RAW_DBM);

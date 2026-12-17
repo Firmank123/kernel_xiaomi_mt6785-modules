@@ -121,7 +121,7 @@ static int md_cd_io_remap_md_side_register(struct ccci_modem *md)
 	struct md_pll_reg *md_reg;
 	struct md_sys1_info *md_info = (struct md_sys1_info *)md->private_data;
 
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_DEBUG_DUMP,
+	ccci_smc_control(MD_DEBUG_DUMP,
 		MD_REG_GET_DUMP_ADDRESS, MD_REG_DUMP_MAGIC, 0, 0, 0, 0, &res);
 
 	buf_addr = res.a1;
@@ -190,7 +190,7 @@ void md_cd_lock_modem_clock_src(int locked)
 	int settle;
 	struct arm_smccc_res res = {0};
 
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_CLOCK_REQUEST,
+	ccci_smc_control(MD_CLOCK_REQUEST,
 		MD_REG_AP_MDSRC_REQ, locked, 0, 0, 0, 0, &res);
 	if (res.a0) {
 		if (locked)
@@ -209,7 +209,7 @@ void md_cd_lock_modem_clock_src(int locked)
 	}
 
 	if (locked) {
-		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_CLOCK_REQUEST,
+		ccci_smc_control(MD_CLOCK_REQUEST,
 			MD_REG_AP_MDSRC_SETTLE, 0, 0, 0, 0, 0, &res);
 
 		CCCI_MEM_LOG_TAG(-1, TAG,
@@ -227,7 +227,7 @@ void md_cd_lock_modem_clock_src(int locked)
 		}
 		mdelay(settle);
 
-		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_CLOCK_REQUEST,
+		ccci_smc_control(MD_CLOCK_REQUEST,
 			MD_REG_AP_MDSRC_ACK, 0, 0, 0, 0, 0, &res);
 		if (res.a0)
 			CCCI_ERROR_LOG(-1, TAG,
@@ -249,7 +249,7 @@ static void md_cd_get_md_bootup_status(unsigned int *buff, int length)
 	void __iomem *md_boot_status_select;
 
 	if (md_cd_plat_val_ptr.md_gen > 6295) {
-		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_POWER_CONFIG,
+		ccci_smc_control(MD_POWER_CONFIG,
 			MD_BOOT_STATUS, 0, 0, 0, 0, 0, &res);
 		if (buff && (length >= 2)) {
 			buff[0] = (unsigned int)res.a1;
@@ -692,7 +692,7 @@ static void flight_mode_set_by_atf(struct ccci_modem *md,
 {
 	struct arm_smccc_res res;
 
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_FLIGHT_MODE_SET,
+	ccci_smc_control(MD_FLIGHT_MODE_SET,
 		flightMode, 0, 0, 0, 0, 0, &res);
 
 	CCCI_BOOTUP_LOG(0, TAG,
@@ -950,7 +950,7 @@ static int md_cd_power_off(struct ccci_modem *md, unsigned int timeout)
 	md1_dpsw_pmic_setting_off();
 	if (ap_plat_info == 6991) {
 		CCCI_NORMAL_LOG(0, TAG, "[POWER OFF] MD emi bus protect set\n");
-		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_EMI_BUS_SET,
+		ccci_smc_control(MD_EMI_BUS_SET,
 			0, 0, 0, 0, 0, 0, &res);
 		if (res.a0)
 			CCCI_ERROR_LOG(-1, TAG,
@@ -1072,7 +1072,7 @@ static int md_start_platform(struct ccci_modem *md)
 
 	if (md_cd_plat_val_ptr.md_gen > 6295) {
 		while (timeout > 0) {
-			arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_POWER_CONFIG, MD_CHECK_DONE,
+			ccci_smc_control(MD_POWER_CONFIG, MD_CHECK_DONE,
 				0, 0, 0, 0, 0, &res);
 			ret = res.a0;
 			if (!ret) {
@@ -1082,7 +1082,7 @@ static int md_start_platform(struct ccci_modem *md)
 			timeout--;
 			msleep(20);
 		}
-		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_POWER_CONFIG,
+		ccci_smc_control(MD_POWER_CONFIG,
 			MD_CHECK_FLAG, 0, 0, 0, 0, 0, &res);
 		CCCI_ERROR_LOG(0, TAG,
 			"flag_1=%lu, flag_2=%lu, flag_3=%lu, flag_4=%lu\n",
@@ -1294,7 +1294,7 @@ static int ccci_md_pll_sec(unsigned long stage)
 
 	CCCI_NORMAL_LOG(-1, TAG, "Trigger MD pll setting, %d\n", (int)stage);
 
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_POWER_CONFIG,
+	ccci_smc_control(MD_POWER_CONFIG,
 		MD_LK_BOOT_PLAT, stage, 0, 0, 0, 0, &res);
 	if (res.a0)
 		return -1;
@@ -1850,7 +1850,7 @@ static int md_cd_power_on(struct ccci_modem *md)
 
 	if (ap_plat_info == 6991) {
 		CCCI_NORMAL_LOG(0, TAG, "[POWER ON] md emi bus protect clear\n");
-		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_EMI_BUS_CLEAR,
+		ccci_smc_control(MD_EMI_BUS_CLEAR,
 			0, 0, 0, 0, 0, 0, &res);
 		if (res.a0)
 			CCCI_ERROR_LOG(-1, TAG,
@@ -1906,7 +1906,7 @@ static int md_cd_let_md_go(struct ccci_modem *md)
 
 	if(md_cd_plat_val_ptr.md_gen > 6295) {
 		/* make boot vector take effect */
-		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_POWER_CONFIG,
+		ccci_smc_control(MD_POWER_CONFIG,
 			MD_KERNEL_BOOT_UP, 0, 0, 0, 0, 0, &res);
 		CCCI_BOOTUP_LOG(0, TAG,
 			"[POWER ON]set MD boot slave done: ret=%lu, boot_status_0=%lu, boot_status_1=%lu, boot_slave = %lu\n",

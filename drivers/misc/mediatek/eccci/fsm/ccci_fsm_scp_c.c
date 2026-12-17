@@ -188,7 +188,7 @@ void ccci_notify_atf_set_scpmem(void)
 {
 	struct arm_smccc_res res = {0};
 
-	arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, SCP_CLK_SET_DONE,
+	ccci_smc_control(SCP_CLK_SET_DONE,
 		0, 0, 0, 0, 0, 0, &res);
 	CCCI_NORMAL_LOG(MD_SYS1, FSM, "%s [done] res = 0x%lX\n", __func__, res.a0);
 }
@@ -393,7 +393,7 @@ int fsm_ccism_init_ack_handler(int data)
 }
 
 /*when reciver md init done, then transmit md state to scp */
-static int fsm_ccism_init_done_handler(int data)
+static int __maybe_unused fsm_ccism_init_done_handler(int data)
 {
 #ifdef FEATURE_SCP_CCCI_SUPPORT
 	data = ccci_fsm_get_md_state_for_user();
