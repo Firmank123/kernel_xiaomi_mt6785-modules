@@ -368,6 +368,7 @@ void mtk_register_reset_controller_set_clr(struct device_node *np,
 	unsigned int num_regs, int regofs);
 
 extern int register_fh_set_rate(bool (*fh_set_rate)(const char *name, unsigned long dds, int postdiv));
+extern bool mtk_fhctl_set_rate(const char *name, unsigned long dds, int postdiv);
 
 struct mtk_clk_desc {
 	const struct mtk_gate *clks;

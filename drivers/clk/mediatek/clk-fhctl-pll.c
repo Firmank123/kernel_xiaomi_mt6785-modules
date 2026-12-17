@@ -409,6 +409,90 @@ static struct match mt6781_match = {
 	.domain_list = (struct fh_pll_domain **)mt6781_domain,
 };
 /* 6781 end */
+/* 6785 begin */
+#define SIZE_6785_TOP (sizeof(mt6785_top_data)\
+	/sizeof(struct fh_pll_data))
+#define DATA_6785_TOP(_name) {				\
+		.name = _name,						\
+		.dds_mask = GENMASK(21, 0),			\
+		.postdiv_mask = GENMASK(26, 24),	\
+		.postdiv_offset = 24,				\
+		.slope0_value = 0x6003c97,			\
+		.slope1_value = 0x6003c97,			\
+		.sfstrx_en = BIT(2),				\
+		.frddsx_en = BIT(1),				\
+		.fhctlx_en = BIT(0),				\
+		.tgl_org = BIT(31),					\
+		.dvfs_tri = BIT(31),				\
+		.pcwchg = BIT(31),					\
+		.dt_val = 0x0,						\
+		.df_val = 0x9,						\
+		.updnlmt_shft = 16,					\
+		.msk_frddsx_dys = GENMASK(23, 20),	\
+		.msk_frddsx_dts = GENMASK(19, 16),	\
+	}
+#define OFFSET_6785_TOP(_fhctl, _con_pcw) {	\
+		.offset_fhctl = _fhctl,				\
+		.offset_con_pcw = _con_pcw,			\
+		.offset_con_postdiv = _con_pcw,		\
+		.offset_hp_en = 0x0,				\
+		.offset_clk_con = 0x8,				\
+		.offset_rst_con = 0xc,				\
+		.offset_slope0 = 0x10,				\
+		.offset_slope1 = 0x14,				\
+		.offset_cfg = 0x0,					\
+		.offset_updnlmt = 0x4,				\
+		.offset_dds = 0x8,					\
+		.offset_dvfs = 0xc,					\
+		.offset_mon = 0x10,					\
+	}
+static struct fh_pll_data mt6785_top_data[] = {
+	DATA_6785_TOP("armpll_ll"),
+	DATA_6785_TOP("armpll_bl"),
+	DATA_6785_TOP("apupll"),
+	DATA_6785_TOP("ccipll"),
+	DATA_6785_TOP("mfgpll"),
+	DATA_6785_TOP("mpll"),
+	DATA_6785_TOP("mempll"),
+	DATA_6785_TOP("mainpll"),
+	DATA_6785_TOP("msdcpll"),
+	DATA_6785_TOP("mmpll"),
+	DATA_6785_TOP("adsppll"),
+	DATA_6785_TOP("tvdpll"),
+	{}
+};
+static struct fh_pll_offset mt6785_top_offset[SIZE_6785_TOP] = {
+	OFFSET_6785_TOP(0x0038, 0x0204), /* ARMPLL_LL */
+	OFFSET_6785_TOP(0x004C, 0x0214), /* ARMPLL_BL */
+	OFFSET_6785_TOP(0x0060, 0x02F0), /* APUPLL */
+	OFFSET_6785_TOP(0x0074, 0x02A4), /* CCIPLL */
+	OFFSET_6785_TOP(0x0088, 0x0254), /* MFGPLL */
+	OFFSET_6785_TOP(0x009C, 0x0294), /* MPLL */
+	OFFSET_6785_TOP(0x00B0, 0xffff), /* MEMPLL */
+	OFFSET_6785_TOP(0x00C4, 0x0234), /* MAINPLL */
+	OFFSET_6785_TOP(0x00D8, 0x0264), /* MSDCPLL */
+	OFFSET_6785_TOP(0x00EC, 0x0284), /* MMPLL */
+	OFFSET_6785_TOP(0x0100, 0x02B4), /* ADSPPLL */
+	OFFSET_6785_TOP(0x0114, 0x0274), /* TVDPLL */
+	{}
+};
+static struct fh_pll_regs mt6785_top_regs[SIZE_6785_TOP];
+static struct fh_pll_domain mt6785_top = {
+	.name = "top",
+	.data = (struct fh_pll_data *)&mt6785_top_data,
+	.offset = (struct fh_pll_offset *)&mt6785_top_offset,
+	.regs = (struct fh_pll_regs *)&mt6785_top_regs,
+	.init = &init_v1,
+};
+static struct fh_pll_domain *mt6785_domain[] = {
+	&mt6785_top,
+	NULL
+};
+static struct match mt6785_match = {
+	.compatible = "mediatek,mt6785-fhctl",
+	.domain_list = (struct fh_pll_domain **)mt6785_domain,
+};
+/* 6785 end */
 /* 6853 begin */
 #define SIZE_6853_TOP (sizeof(mt6853_top_data)\
 	/sizeof(struct fh_pll_data))
@@ -2024,6 +2108,7 @@ static const struct match *matches[] = {
 	&mt6765_match,
 	&mt6768_match,
 	&mt6781_match,
+	&mt6785_match,
 	&mt6853_match,
 	&mt6877_match,
 	&mt6885_match,

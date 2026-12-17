@@ -99,6 +99,15 @@ int register_fh_set_rate(bool (*fh_set_rate)(const char *name, unsigned long dds
 }
 EXPORT_SYMBOL_GPL(register_fh_set_rate);
 
+bool mtk_fhctl_set_rate(const char *name, unsigned long dds, int postdiv)
+{
+	if (!mtk_fh_set_rate)
+		return false;
+
+	return mtk_fh_set_rate(name, dds, postdiv);
+}
+EXPORT_SYMBOL_GPL(mtk_fhctl_set_rate);
+
 static inline struct mtk_clk_pll *to_mtk_clk_pll(struct clk_hw *hw)
 {
 	return container_of(hw, struct mtk_clk_pll, hw);

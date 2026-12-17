@@ -224,6 +224,7 @@ static const struct of_device_id fh_of_match[] = {
 	{ .compatible = "mediatek,mt6765-fhctl"},
 	{ .compatible = "mediatek,mt6768-fhctl"},
 	{ .compatible = "mediatek,mt6781-fhctl"},
+	{ .compatible = "mediatek,mt6785-fhctl"},
 	{ .compatible = "mediatek,mt6853-fhctl"},
 	{ .compatible = "mediatek,mt6877-fhctl"},
 	{ .compatible = "mediatek,mt6885-fhctl"},

@@ -2695,7 +2695,7 @@ static const struct mtk_gate_regs img_cg_regs = {
 	}
 
 static const struct mtk_gate img_clks[] = {
-#if 1//MT_CCF_BRINGUP
+#if MT_CCF_BRINGUP
 	GATE_IMG_DUMMY(IMG_LARB5, "imgsys_larb5", "img_sel", 0),
 	GATE_IMG_DUMMY(IMG_LARB4, "imgsys_larb4", "img_sel", 1),
 	GATE_IMG_DUMMY(IMG_DIP, "imgsys_dip", "img_sel", 2),
@@ -2955,7 +2955,7 @@ static const struct mtk_gate_regs vdec1_cg_regs = {
 	}
 
 static const struct mtk_gate vdec_clks[] = {
-#if 1//MT_CCF_BRINGUP
+#if MT_CCF_BRINGUP
 	/* VDEC0 */
 	GATE_VDEC0_I_DUMMY(VDEC_VDEC, "vdec_cken", "vdec_sel", 0),
 	/* VDEC1 */
@@ -2993,7 +2993,7 @@ static const struct mtk_gate_regs venc_global_con_cg_regs = {
 	}
 
 static const struct mtk_gate venc_global_con_clks[] = {
-#if 1//MT_CCF_BRINGUP
+#if MT_CCF_BRINGUP
 	GATE_VENC_GLOBAL_CON_DUMMY(VENC_GCON_LARB, "venc_larb",
 		"venc_sel", 0),
 	GATE_VENC_GLOBAL_CON_DUMMY(VENC_GCON_VENC, "venc_venc",
@@ -3003,13 +3003,13 @@ static const struct mtk_gate venc_global_con_clks[] = {
 	GATE_VENC_GLOBAL_CON_DUMMY(VENC_GCON_GALS, "venc_gals",
 		"venc_sel", 28),
 #else
-	GATE_VENC_GLOBAL_CON_DUMMY(VENC_GCON_LARB, "venc_larb",
+	GATE_VENC_GLOBAL_CON(VENC_GCON_LARB, "venc_larb",
 		"venc_sel", 0),
-	GATE_VENC_GLOBAL_CON_DUMMY(VENC_GCON_VENC, "venc_venc",
+	GATE_VENC_GLOBAL_CON(VENC_GCON_VENC, "venc_venc",
 		"venc_sel", 4),
-	GATE_VENC_GLOBAL_CON_DUMMY(VENC_GCON_JPGENC, "venc_jpgenc",
+	GATE_VENC_GLOBAL_CON(VENC_GCON_JPGENC, "venc_jpgenc",
 		"venc_sel", 8),
-	GATE_VENC_GLOBAL_CON_DUMMY(VENC_GCON_GALS, "venc_gals",
+	GATE_VENC_GLOBAL_CON(VENC_GCON_GALS, "venc_gals",
 		"venc_sel", 28),
 #endif
 };
@@ -3150,7 +3150,7 @@ static const struct mtk_gate_regs apu_vcore_cg_regs = {
 	}
 
 static const struct mtk_gate apu_vcore_clks[] = {
-#if 1/*MT_CCF_BRINGUP*/
+#if MT_CCF_BRINGUP
 	GATE_APU_VCORE_DUMMY(APU_VCORE_AHB_CG, "apu_vcore_ahb",
 		"ipu_if_sel", 0),
 	GATE_APU_VCORE_DUMMY(APU_VCORE_AXI_CG, "apu_vcore_axi",

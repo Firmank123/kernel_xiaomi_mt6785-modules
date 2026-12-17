@@ -1673,7 +1673,6 @@ config COMMON_CLK_MT8188_MFGCFG
 
 config COMMON_CLK_MTK_FREQ_HOPPING
 	tristate "Mediatek Frequency Hopping driver"
-	depends on MTK_IPI
 	depends on MTK_GPU_SUPPORT
 	help
 	  FREQHOPPING driver support for MediaTek SOC

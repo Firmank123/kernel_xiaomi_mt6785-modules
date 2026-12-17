@@ -210,7 +210,7 @@ static int ap_hopping_v1(void *priv_data, char *domain_name, unsigned int fh_id,
 	unsigned long flags = 0;
 	unsigned int cur_postdiv;
 
-	FHDBG("fh_id:%d, new_dds:0x%x, postdiv:%d\n", fh_id, new_dds, postdiv);
+	pr_debug("[FHCTL] fh_id:%d, new_dds:0x%x, postdiv:%d\n", fh_id, new_dds, postdiv);
 
 	//data preparation
 	domain = d->domain;
@@ -393,6 +393,11 @@ static struct match mt6781_match = {
 	.hdlr = &ap_hdlr_v1,
 	.init = &ap_init_v1,
 };
+static struct match mt6785_match = {
+	.name = "mediatek,mt6785-fhctl",
+	.hdlr = &ap_hdlr_v1,
+	.init = &ap_init_v1,
+};
 static struct match mt6853_match = {
 	.name = "mediatek,mt6853-fhctl",
 	.hdlr = &ap_hdlr_v1,
@@ -433,6 +438,7 @@ static struct match *matches[] = {
 	&mt6761_match,
 	&mt6768_match,
 	&mt6781_match,
+	&mt6785_match,
 	&mt6877_match,
 	&mt6853_match,
 	&mt6885_match,
