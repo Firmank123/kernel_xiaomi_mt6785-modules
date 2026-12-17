@@ -369,7 +369,7 @@ static int mtk_cooler_bcct_register_ltf(void)
 	chrlmt_register(&cl_bcct_chrlmt_handle);
 
 /*TN add begin by libei.guo/860712 20240821/EKLAMU-3328*/
-#if (MAX_NUM_INSTANCE_MTK_COOLER_BCCT == 3)
+#if (MAX_NUM_INSTANCE_MTK_COOLER_BCCT == 3) && !IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
 	if (oem_pcba_charge_power() == CHARGE_POWER_33W) {
 		MTK_CL_BCCT_SET_LIMIT(4500, cl_bcct_state[0]);
 		MTK_CL_BCCT_SET_LIMIT(3500, cl_bcct_state[1]);

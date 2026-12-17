@@ -42,6 +42,7 @@
 #include <linux/timer.h>
 #include <linux/sched.h>
 #include <linux/kthread.h>
+#include <linux/cpufreq.h>
 #endif
 #include "clatm_initcfg.h"
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)
@@ -85,7 +86,8 @@
  *Local variable definition
  *=============================================================
  */
-#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853)
+#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853) || \
+	IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
 static int print_cunt;
 static int adaptive_limit[5][2];
 static unsigned int prv_adp_cpu_pwr_lim;
@@ -444,7 +446,10 @@ static int is_EARA_handled;
  *Local function prototype
  *=============================================================
  */
+#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853) || \
+	IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
 static void set_adaptive_gpu_power_limit(unsigned int limit);
+#endif
 
 /*=============================================================
  *Weak functions
@@ -747,7 +752,8 @@ static void atm_profile_gpu_power_limit(s64 latest_latency)
 		, latest_latency);
 }
 #endif
-#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853)
+#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853) || \
+	IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
 static void set_adaptive_cpu_power_limit(unsigned int limit)
 {
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)
@@ -832,7 +838,7 @@ static void set_adaptive_cpu_power_limit(unsigned int limit)
 #endif
 #endif
 }
-#endif
+
 static void set_adaptive_gpu_power_limit(unsigned int limit)
 {
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)
@@ -884,6 +890,7 @@ static void set_adaptive_gpu_power_limit(unsigned int limit)
 #endif
 #endif
 }
+#endif
 
 #if defined(THERMAL_VPU_SUPPORT)
 static void set_adaptive_vpu_power_limit(unsigned int limit)
@@ -1093,7 +1100,8 @@ static int _get_current_gpu_power(void)
  *Pass ATM total power budget to EARA for C/G/... allocation
  *ATM follow up if ERAR bypass
  */
-#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853)
+#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853) || \
+	IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
 static int EARA_handled(int total_power)
 {
 #if defined(EARA_THERMAL_SUPPORT)
@@ -1141,7 +1149,8 @@ static int P_adaptive(int total_power, unsigned int gpu_loading)
 	 * But the ground rule is real gpu power should always
 	 * under gpu_power for the same time interval
 	 */
-#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853)
+#if IS_ENABLED(CONFIG_MTK_PPM_V3) || IS_ENABLED(CONFIG_MTK_PLAT_POWER_6853) || \
+	IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
 	static int cpu_power = 0, gpu_power;
 	static int last_cpu_power = 0, last_gpu_power;
 #if defined(THERMAL_VPU_SUPPORT)
@@ -1474,6 +1483,19 @@ static int phpb_calc_delta(int curr_temp, int prev_temp)
 	return delta;
 }
 
+#if defined(ATM_USES_PPM) && !IS_ENABLED(CONFIG_MTK_PPM_V3) && \
+	IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
+static int mt6785_est_curr_cpu_power(void)
+{
+	unsigned int f0 = cpufreq_quick_get(0);
+	unsigned int f1 = cpufreq_quick_get(6);
+	int p0 = f0 ? (int)((u64)1200 * f0 / 2000000) : 300;
+	int p1 = f1 ? (int)((u64)2760 * f1 / 2050000) : 500;
+
+	return p0 + p1;
+}
+#endif
+
 /* get current power from current opp, real value, does not set minimum */
 int clatm_get_curr_opp_power(void)
 {
@@ -1482,6 +1504,8 @@ int clatm_get_curr_opp_power(void)
 #if defined(ATM_USES_PPM)
 #if IS_ENABLED(CONFIG_MTK_PPM_V3)
 	cpu_power = (int) mt_ppm_thermal_get_cur_power();
+#elif IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
+	cpu_power = mt6785_est_curr_cpu_power();
 #else
 	cpu_power = 0;
 #endif
@@ -1505,6 +1529,8 @@ static int get_total_curr_power(void)
 #if IS_ENABLED(CONFIG_MTK_PPM_V3)
 	/* choose OPP with power "<=" limit */
 	cpu_power = (int) mt_ppm_thermal_get_cur_power() + 1;
+#elif IS_ENABLED(CONFIG_MTK_PLAT_POWER_6785)
+	cpu_power = mt6785_est_curr_cpu_power() + 1;
 #else
 	cpu_power = 0;
 #endif

@@ -27,12 +27,11 @@
  *Weak functions
  *=============================================================
  */
-//int __attribute__ ((weak))
-//mtk_wcn_cmb_stub_query_ctrl(void)
-//{
-	//pr_notice("E_WF: %s doesn't exist\n", __func__);
-	//return 0;
-//}
+int __attribute__ ((weak))
+mtk_wcn_cmb_stub_query_ctrl(void)
+{
+	return 0;
+}
 /*=============================================================*/
 static kuid_t uid = KUIDT_INIT(0);
 static kgid_t gid = KGIDT_INIT(1000);
