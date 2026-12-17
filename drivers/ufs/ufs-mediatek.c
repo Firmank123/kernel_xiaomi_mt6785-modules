@@ -400,6 +400,16 @@ static int ufs_mtk_setup_ref_clk(struct ufs_hba *hba, bool on)
 
 	ufs_mtk_ref_clk_notify(on, PRE_CHANGE, res);
 
+	if (host->refclk_ctrl == REF_CLK_SW_MODE)
+		goto out;
+
+	if (host->refclk_ctrl == REF_CLK_HALF_HW_MODE) {
+		if (!on)
+			ufshcd_delay_us(host->ref_clk_gating_wait_us, 10);
+		ufshcd_writel(hba, REFCLK_RELEASE, REG_UFS_REFCLK_CTRL);
+		goto out;
+	}
+
 	if (on) {
 		ufshcd_writel(hba, REFCLK_REQUEST, REG_UFS_REFCLK_CTRL);
 	} else {
@@ -797,6 +807,9 @@ static void ufs_mtk_init_host_caps(struct ufs_hba *hba)
 
 	if (of_property_read_bool(np, "mediatek,ufs-clkscale-only-by-user"))
 		host->caps |= UFS_MTK_CAP_CLK_SCALE_ONLY_BY_USER;
+
+	if (of_property_read_u32(np, "mediatek,refclk_ctrl", &host->refclk_ctrl))
+		host->refclk_ctrl = REF_CLK_HW_MODE;
 
 #if IS_ENABLED(CONFIG_MTK_UFS_DEBUG_BUILD)
 	if (of_property_read_bool(np, "mediatek,ufs-mphy-debug"))
@@ -3158,13 +3171,23 @@ static void ufs_mtk_config_scsi_dev(struct scsi_device *sdev)
 	struct ufs_hba *hba = shost_priv(sdev->host);
 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
 
+	/*
+	 * UFS 2.x devices suffer severe direct-IO/sync write regressions when
+	 * FUA forces media flushes bypassing the volatile write cache.
+	 */
+	if (hba->dev_info.wspecversion < 0x300)
+		sdev->broken_fua = 1;
+
 	dev_dbg(hba->dev, "lu %llu slave configured", sdev->lun);
 
 	blk_queue_flag_set(QUEUE_FLAG_SAME_FORCE, sdev->request_queue);
-	if (hba->luns_avail == 1) {
-		/* The last LUs */
-		dev_info(hba->dev, "%s: LUNs ready", __func__);
-		complete(&host->luns_added);
+	if (sdev->lun == ufshcd_upiu_wlun_to_scsi_wlun(UFS_UPIU_RPMB_WLUN) ||
+	    hba->luns_avail <= 1) {
+		if (!completion_done(&host->luns_added)) {
+			dev_info(hba->dev, "%s: LUNs ready (lun=%llu, avail=%u)",
+				 __func__, sdev->lun, hba->luns_avail);
+			complete_all(&host->luns_added);
+		}
 	}
 }
 

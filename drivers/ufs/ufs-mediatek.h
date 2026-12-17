@@ -193,6 +193,15 @@ enum {
 };
 
 /*
+ * Ref-clk control mode
+ */
+enum {
+	REF_CLK_SW_MODE         = 0,
+	REF_CLK_HALF_HW_MODE    = 1,
+	REF_CLK_HW_MODE         = 2
+};
+
+/*
  * Host capability
  */
 enum ufs_mtk_host_caps {
@@ -284,6 +293,7 @@ struct ufs_mtk_host {
 	bool mphy_powered_on;
 	bool unipro_lpm;
 	bool ref_clk_enabled;
+	u32 refclk_ctrl;
 	bool clk_scale_up;
 	bool clk_scale_forbid;
 	atomic_t clkscale_control;

@@ -9,10 +9,13 @@
 #include <asm-generic/errno-base.h>
 #include <asm/unaligned.h>
 #include <linux/async.h>
+#include <linux/completion.h>
 #include <linux/container_of.h>
 #include <linux/delay.h>
 #include <linux/dev_printk.h>
+#include <linux/dma-mapping.h>
 #include <linux/kern_levels.h>
+#include <linux/preempt.h>
 #include <linux/rpmb.h>
 #include <linux/soc/mediatek/mtk_ise_lpm.h>
 #include <linux/soc/mediatek/mtk-ise-mbox.h>
@@ -26,6 +29,8 @@
 #include "ufshcd-priv.h"
 
 static struct rpmb_dev *rawdev_ufs_rpmb;
+static DECLARE_COMPLETION(ufs_rpmb_ready);
+static bool ufs_rpmb_init_scheduled;
 static int ufs_mtk_rpmb_cmd_seq(struct device *dev,
 				struct rpmb_cmd *cmds,
 				u32 ncmds, u8 region);
@@ -233,7 +238,11 @@ void ufs_rpmb_vh_compl_command(struct ufs_hba *hba, struct ufshcd_lrb *lrbp)
 		if (!rq->bio)
 			return;
 
-		scsi_dma_unmap(cmd);
+		if (scsi_sg_count(cmd))
+			dma_sync_sg_for_cpu(cmd->device->host->dma_dev,
+					    scsi_sglist(cmd),
+					    scsi_sg_count(cmd),
+					    cmd->sc_data_direction);
 
 		bio_for_each_segment(bvec, rq->bio, iter) {
 
@@ -322,13 +331,9 @@ static void ufs_mtk_rpmb_add(void *data, async_cookie_t cookie)
 	host = ufshcd_get_variant(hba);
 	g_hba = hba;
 
-	sema_init(&host->rpmb_sem, 0);
-
 	err = wait_for_completion_timeout(&host->luns_added, 10 * HZ);
-	if (err == 0) {
-		dev_info(hba->dev, "%s: LUNs not ready before timeout. RPMB init failed", __func__);
-		goto out;
-	}
+	if (err == 0)
+		dev_warn(hba->dev, "%s: LUNs wait timed out; scanning for RPMB WLUN\n", __func__);
 
 	/* add sdev_rpmb */
 	shost_for_each_device(sdev, hba->host) {
@@ -341,7 +346,7 @@ static void ufs_mtk_rpmb_add(void *data, async_cookie_t cookie)
 	}
 
 	dev_info(hba->dev, "%s: scsi rpmb device cannot found\n", __func__);
-		goto out;
+	goto out;
 
 find_exit:
 
@@ -358,6 +363,8 @@ find_exit:
 		rw_size = 1;
 	} else {
 		rw_size = desc_buf[GEOMETRY_DESC_PARAM_RPMB_RW_SIZE];
+		if (!rw_size)
+			rw_size = 1;
 	}
 
 	kfree(desc_buf);
@@ -379,25 +386,36 @@ find_exit:
 	 * Preserve rpmb_dev to globals for connection of legacy
 	 * rpmb ioctl solution.
 	 */
-	rawdev_ufs_rpmb = rdev;
+	WRITE_ONCE(rawdev_ufs_rpmb, rdev);
 
 out_put_dev:
 	scsi_device_put(host->sdev_rpmb);
 
 out:
 	up(&host->rpmb_sem);
+	complete_all(&ufs_rpmb_ready);
 }
 
 
 struct rpmb_dev *ufs_mtk_rpmb_get_raw_dev(void)
 {
-	return rawdev_ufs_rpmb;
+	struct rpmb_dev *rdev = READ_ONCE(rawdev_ufs_rpmb);
+
+	if (!rdev && READ_ONCE(ufs_rpmb_init_scheduled) && !in_atomic()) {
+		wait_for_completion_timeout(&ufs_rpmb_ready, msecs_to_jiffies(5000));
+		rdev = READ_ONCE(rawdev_ufs_rpmb);
+	}
+	return rdev;
 }
 EXPORT_SYMBOL_GPL(ufs_mtk_rpmb_get_raw_dev);
 
 void ufs_mtk_rpmb_init(struct ufs_hba *hba)
 {
 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
+
+	sema_init(&host->rpmb_sem, 0);
+	reinit_completion(&ufs_rpmb_ready);
+	WRITE_ONCE(ufs_rpmb_init_scheduled, true);
 	ufs_mtk_ise_rpmb_probe(hba);
 	async_schedule(ufs_mtk_rpmb_add, hba);
 
