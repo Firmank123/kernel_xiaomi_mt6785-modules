@@ -13,6 +13,8 @@
 #include <linux/seq_file.h>
 #include <linux/time.h>
 #include <linux/jiffies.h>
+#include <linux/cpufreq.h>
+#include <linux/pm_qos.h>
 #include <mach/mtk_thermal.h> /* needed by tscpu_settings.h */
 #include <tscpu_settings.h> /* needed by tscpu_warn */
 #include <ap_thermal_limit.h>
@@ -97,6 +99,76 @@ static unsigned int gp_prev_gpu_pwr_limit;
 static unsigned int gp_curr_gpu_pwr_limit;
 
 static DEFINE_MUTEX(apthermolmt_cpu_mutex);
+
+#if defined(ATM_USES_PPM) && !IS_ENABLED(CONFIG_MTK_PPM_V3) && IS_ENABLED(CONFIG_CPU_FREQ)
+static struct freq_qos_request apthermolmt_c0_qos;
+static struct freq_qos_request apthermolmt_c1_qos;
+static bool apthermolmt_c0_qos_ready;
+static bool apthermolmt_c1_qos_ready;
+
+static void apthermolmt_init_cpufreq_qos(void)
+{
+	struct cpufreq_policy *pol;
+
+	if (!apthermolmt_c0_qos_ready) {
+		pol = cpufreq_cpu_get(0);
+		if (pol) {
+			if (freq_qos_add_request(&pol->constraints,
+						 &apthermolmt_c0_qos,
+						 FREQ_QOS_MAX,
+						 FREQ_QOS_MAX_DEFAULT_VALUE) >= 0)
+				apthermolmt_c0_qos_ready = true;
+			cpufreq_cpu_put(pol);
+		}
+	}
+
+	if (!apthermolmt_c1_qos_ready) {
+		pol = cpufreq_cpu_get(6);
+		if (pol) {
+			if (freq_qos_add_request(&pol->constraints,
+						 &apthermolmt_c1_qos,
+						 FREQ_QOS_MAX,
+						 FREQ_QOS_MAX_DEFAULT_VALUE) >= 0)
+				apthermolmt_c1_qos_ready = true;
+			cpufreq_cpu_put(pol);
+		}
+	}
+}
+
+static void apthermolmt_cpufreq_thermal_protect(unsigned int limited_power)
+{
+	s32 c0_max = FREQ_QOS_MAX_DEFAULT_VALUE;
+	s32 c1_max = FREQ_QOS_MAX_DEFAULT_VALUE;
+
+	apthermolmt_init_cpufreq_qos();
+
+	if (limited_power > 0 && limited_power < 3600) {
+		if (limited_power >= 3000) {
+			c1_max = 1750000;
+		} else if (limited_power >= 2400) {
+			c1_max = 1530000;
+			c0_max = 1800000;
+		} else if (limited_power >= 1800) {
+			c1_max = 1308000;
+			c0_max = 1625000;
+		} else if (limited_power >= 1300) {
+			c1_max = 1085000;
+			c0_max = 1375000;
+		} else if (limited_power >= 900) {
+			c1_max = 919000;
+			c0_max = 1175000;
+		} else {
+			c1_max = 774000;
+			c0_max = 875000;
+		}
+	}
+
+	if (apthermolmt_c0_qos_ready)
+		freq_qos_update_request(&apthermolmt_c0_qos, c0_max);
+	if (apthermolmt_c1_qos_ready)
+		freq_qos_update_request(&apthermolmt_c1_qos, c1_max);
+}
+#endif
 
 /*=============================================================
  * Weak functions
@@ -199,6 +271,9 @@ struct apthermolmt_user *handle, unsigned int limit)
 #if defined(ATM_USES_PPM)
 #if IS_ENABLED(CONFIG_MTK_PPM_V3)
 		mt_ppm_cpu_thermal_protect((final_limit != 0x7FFFFFFF) ?
+							final_limit : 0);
+#elif IS_ENABLED(CONFIG_CPU_FREQ)
+		apthermolmt_cpufreq_thermal_protect((final_limit != 0x7FFFFFFF) ?
 							final_limit : 0);
 #endif
 #else
@@ -345,7 +420,7 @@ struct apthermolmt_user *handle, unsigned int limit)
 //		aee_rr_rec_thermal_ATM_status(ATM_GPULIMIT);
 //#endif
 		final_limit = (final_limit != 0x7FFFFFFF) ? final_limit : 0;
-#if IS_ENABLED(CONFIG_MTK_GPU_MT6768_SUPPORT)
+#if IS_ENABLED(CONFIG_MTK_GPU_MT6768_SUPPORT) || IS_ENABLED(CONFIG_MTK_GPUFREQ_V2)
 		gpufreq_set_limit_by_power(TARGET_DEFAULT, LIMIT_THERMAL_AP,
 				final_limit, GPUPPM_KEEP_IDX);
 #endif
