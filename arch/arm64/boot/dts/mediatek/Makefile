@@ -13,5 +13,5 @@ DTC_INCLUDE += $(dir $(src))
 # for devicetree overlay
 DTC_FLAGS += -@
 
-dtb-$(CONFIG_ARCH_MEDIATEK) += mt6768.dtb
-dtb-$(CONFIG_ARCH_MEDIATEK) += lamu.dtbo lamulite.dtbo
+dtb-$(CONFIG_ARCH_MEDIATEK) += mt6768.dtb mt6785.dtb
+dtb-$(CONFIG_ARCH_MEDIATEK) += lamu.dtbo lamulite.dtbo rosemary.dtbo

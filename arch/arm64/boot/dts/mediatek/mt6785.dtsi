@@ -1,0 +1,5247 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * Copyright (c) 2026 MediaTek MT6785 Linux 6.6 Port
+ */
+
+#include <dt-bindings/clock/mt6785-clk.h>
+#include <dt-bindings/gce/mt6785-gce.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/iio/mt635x-auxadc.h>
+#include <dt-bindings/interconnect/mtk,emi.h>
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/memory/mt6785-larb-port.h>
+#include <dt-bindings/phy/phy.h>
+#include <dt-bindings/pinctrl/mt6785-pinfunc.h>
+#include <dt-bindings/power/mt6785-power.h>
+#include <dt-bindings/power/mtk-charger.h>
+#include <dt-bindings/reset/ti-syscon.h>
+#include <dt-bindings/soc/mediatek,boot-mode.h>
+
+/ {
+	#address-cells = <2>;
+	#size-cells = <2>;
+	interrupt-parent = <&sysirq>;
+
+	chosen: chosen {
+		bootargs = "";
+		kaslr-seed = <0 0>;
+	};
+
+	memory {
+		device_type = "memory";
+		reg = <0 0x40000000 0 0x3e605000>;
+	};
+
+	aliases {
+		serial0 = &apuart0;
+		serial1 = &apuart1;
+		spi0 = &spi0;
+		spi3 = &spi3;
+		i2c7 = &i2c7;
+		ovl0 = &disp_ovl0;
+		ovl3 = &disp_ovl0_2l;
+		rdma0 = &disp_rdma0;
+		dsi0 = &dsi0;
+	};
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu-map {
+			cluster0 {
+				core0 {
+					cpu = <&cpu0>;
+				};
+				core1 {
+					cpu = <&cpu1>;
+				};
+				core2 {
+					cpu = <&cpu2>;
+				};
+				core3 {
+					cpu = <&cpu3>;
+				};
+				core4 {
+					cpu = <&cpu4>;
+				};
+				core5 {
+					cpu = <&cpu5>;
+				};
+			};
+
+			cluster1 {
+				core0 {
+					cpu = <&cpu6>;
+				};
+				core1 {
+					cpu = <&cpu7>;
+				};
+			};
+		};
+
+		cpu0: cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x000>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <284>;
+			dynamic-power-coefficient = <84>;
+			clocks = <&mcusys MCU_ARMPLL_LL>,
+				 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+			clock-names = "cpu", "intermediate";
+			operating-points-v2 = <&cluster0_opp>;
+			mediatek,cci = <&cci>;
+			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		cpu1: cpu@100 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x100>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <284>;
+			dynamic-power-coefficient = <84>;
+			clocks = <&mcusys MCU_ARMPLL_LL>,
+				 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+			clock-names = "cpu", "intermediate";
+			operating-points-v2 = <&cluster0_opp>;
+			mediatek,cci = <&cci>;
+			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		cpu2: cpu@200 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x200>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <284>;
+			dynamic-power-coefficient = <84>;
+			clocks = <&mcusys MCU_ARMPLL_LL>,
+				 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+			clock-names = "cpu", "intermediate";
+			operating-points-v2 = <&cluster0_opp>;
+			mediatek,cci = <&cci>;
+			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		cpu3: cpu@300 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x300>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <284>;
+			dynamic-power-coefficient = <84>;
+			clocks = <&mcusys MCU_ARMPLL_LL>,
+				 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+			clock-names = "cpu", "intermediate";
+			operating-points-v2 = <&cluster0_opp>;
+			mediatek,cci = <&cci>;
+			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		cpu4: cpu@400 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x400>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <284>;
+			dynamic-power-coefficient = <84>;
+			clocks = <&mcusys MCU_ARMPLL_LL>,
+				 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+			clock-names = "cpu", "intermediate";
+			operating-points-v2 = <&cluster0_opp>;
+			mediatek,cci = <&cci>;
+			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		cpu5: cpu@500 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a55";
+			reg = <0x500>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <284>;
+			dynamic-power-coefficient = <84>;
+			clocks = <&mcusys MCU_ARMPLL_LL>,
+				 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+			clock-names = "cpu", "intermediate";
+			operating-points-v2 = <&cluster0_opp>;
+			mediatek,cci = <&cci>;
+			proc-supply = <&mt6359p_vproc2_reg>;
+			sram-supply = <&mt6359p_vsram_proc2_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		cpu6: cpu@600 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a76";
+			reg = <0x600>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <1024>;
+			dynamic-power-coefficient = <275>;
+			clocks = <&mcusys MCU_ARMPLL_BL>,
+				 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+			clock-names = "cpu", "intermediate";
+			operating-points-v2 = <&cluster1_opp>;
+			mediatek,cci = <&cci>;
+			proc-supply = <&mt6359p_vproc1_reg>;
+			sram-supply = <&mt6359p_vsram_proc1_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		cpu7: cpu@700 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a76";
+			reg = <0x700>;
+			enable-method = "psci";
+			capacity-dmips-mhz = <1024>;
+			dynamic-power-coefficient = <275>;
+			clocks = <&mcusys MCU_ARMPLL_BL>,
+				 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+			clock-names = "cpu", "intermediate";
+			operating-points-v2 = <&cluster1_opp>;
+			mediatek,cci = <&cci>;
+			proc-supply = <&mt6359p_vproc1_reg>;
+			sram-supply = <&mt6359p_vsram_proc1_reg>;
+			cpu-idle-states = <&STANDBY &MCDI_CPU &MCDI_CLUSTER>,
+					  <&idledram &idlesyspll &idlebus26m &SUSPEND>;
+		};
+
+		idle-states {
+			entry-method = "arm,psci";
+
+			STANDBY: standby {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x00000001>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <600>;
+				min-residency-us = <1200>;
+				local-timer-stop;
+			};
+
+			MCDI_CPU: mcdi-cpu {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x00010001>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <600>;
+				min-residency-us = <1200>;
+				local-timer-stop;
+			};
+
+			MCDI_CLUSTER: mcdi-cluster {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010001>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <600>;
+				min-residency-us = <1200>;
+				local-timer-stop;
+			};
+
+			idledram: idledram {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010002>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+				local-timer-stop;
+				status = "okay";
+			};
+
+			idlesyspll: idlesyspll {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010003>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+				local-timer-stop;
+				status = "okay";
+			};
+
+			idlebus26m: idlebus26m {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010004>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+				local-timer-stop;
+				status = "okay";
+			};
+
+			SUSPEND: suspend {
+				compatible = "arm,idle-state";
+				arm,psci-suspend-param = <0x01010005>;
+				entry-latency-us = <3000000000>;
+				exit-latency-us = <1000>;
+				min-residency-us = <2000>;
+				local-timer-stop;
+			};
+		};
+	};
+
+	cci: cci {
+		compatible = "mediatek,mt6785-cci", "mediatek,mt8186-cci";
+		clocks = <&mcusys MCU_ARMPLL_BUS>,
+			 <&topckgen TOP_ARMPLL_DIV_PLL1>;
+		clock-names = "cci", "intermediate";
+		operating-points-v2 = <&cci_opp>;
+		proc-supply = <&mt6359p_vproc2_reg>;
+		sram-supply = <&mt6359p_vsram_proc2_reg>;
+	};
+
+	cci_opp: opp-table-cci {
+		compatible = "operating-points-v2";
+		opp-shared;
+
+		cci_opp_0: opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+			opp-microvolt = <625000>;
+		};
+		cci_opp_1: opp-560000000 {
+			opp-hz = /bits/ 64 <560000000>;
+			opp-microvolt = <675000>;
+		};
+		cci_opp_2: opp-612000000 {
+			opp-hz = /bits/ 64 <612000000>;
+			opp-microvolt = <693750>;
+		};
+		cci_opp_3: opp-682000000 {
+			opp-hz = /bits/ 64 <682000000>;
+			opp-microvolt = <718750>;
+		};
+		cci_opp_4: opp-752000000 {
+			opp-hz = /bits/ 64 <752000000>;
+			opp-microvolt = <743750>;
+		};
+		cci_opp_5: opp-822000000 {
+			opp-hz = /bits/ 64 <822000000>;
+			opp-microvolt = <768750>;
+		};
+		cci_opp_6: opp-875000000 {
+			opp-hz = /bits/ 64 <875000000>;
+			opp-microvolt = <781250>;
+		};
+		cci_opp_7: opp-927000000 {
+			opp-hz = /bits/ 64 <927000000>;
+			opp-microvolt = <800000>;
+		};
+		cci_opp_8: opp-980000000 {
+			opp-hz = /bits/ 64 <980000000>;
+			opp-microvolt = <818750>;
+		};
+		cci_opp_9: opp-1050000000 {
+			opp-hz = /bits/ 64 <1050000000>;
+			opp-microvolt = <843750>;
+		};
+		cci_opp_10: opp-1120000000 {
+			opp-hz = /bits/ 64 <1120000000>;
+			opp-microvolt = <862500>;
+		};
+		cci_opp_11: opp-1155000000 {
+			opp-hz = /bits/ 64 <1155000000>;
+			opp-microvolt = <887500>;
+		};
+		cci_opp_12: opp-1190000000 {
+			opp-hz = /bits/ 64 <1190000000>;
+			opp-microvolt = <906250>;
+		};
+		cci_opp_13: opp-1260000000 {
+			opp-hz = /bits/ 64 <1260000000>;
+			opp-microvolt = <950000>;
+		};
+		cci_opp_14: opp-1330000000 {
+			opp-hz = /bits/ 64 <1330000000>;
+			opp-microvolt = <993750>;
+		};
+		cci_opp_15: opp-1400000000 {
+			opp-hz = /bits/ 64 <1400000000>;
+			opp-microvolt = <1031250>;
+		};
+	};
+
+	cluster0_opp: opp-table-cluster0 {
+		compatible = "operating-points-v2";
+		opp-shared;
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+			opp-microvolt = <625000>;
+			required-opps = <&cci_opp_0>;
+		};
+		opp-774000000 {
+			opp-hz = /bits/ 64 <774000000>;
+			opp-microvolt = <675000>;
+			required-opps = <&cci_opp_1>;
+		};
+		opp-875000000 {
+			opp-hz = /bits/ 64 <875000000>;
+			opp-microvolt = <700000>;
+			required-opps = <&cci_opp_2>;
+		};
+		opp-975000000 {
+			opp-hz = /bits/ 64 <975000000>;
+			opp-microvolt = <725000>;
+			required-opps = <&cci_opp_3>;
+		};
+		opp-1075000000 {
+			opp-hz = /bits/ 64 <1075000000>;
+			opp-microvolt = <750000>;
+			required-opps = <&cci_opp_4>;
+		};
+		opp-1175000000 {
+			opp-hz = /bits/ 64 <1175000000>;
+			opp-microvolt = <775000>;
+			required-opps = <&cci_opp_5>;
+		};
+		opp-1275000000 {
+			opp-hz = /bits/ 64 <1275000000>;
+			opp-microvolt = <800000>;
+			required-opps = <&cci_opp_6>;
+		};
+		opp-1375000000 {
+			opp-hz = /bits/ 64 <1375000000>;
+			opp-microvolt = <825000>;
+			required-opps = <&cci_opp_7>;
+		};
+		opp-1500000000 {
+			opp-hz = /bits/ 64 <1500000000>;
+			opp-microvolt = <856250>;
+			required-opps = <&cci_opp_8>;
+		};
+		opp-1618000000 {
+			opp-hz = /bits/ 64 <1618000000>;
+			opp-microvolt = <875000>;
+			required-opps = <&cci_opp_9>;
+		};
+		opp-1666000000 {
+			opp-hz = /bits/ 64 <1666000000>;
+			opp-microvolt = <900000>;
+			required-opps = <&cci_opp_10>;
+		};
+		opp-1733000000 {
+			opp-hz = /bits/ 64 <1733000000>;
+			opp-microvolt = <925000>;
+			required-opps = <&cci_opp_11>;
+		};
+		opp-1800000000 {
+			opp-hz = /bits/ 64 <1800000000>;
+			opp-microvolt = <950000>;
+			required-opps = <&cci_opp_12>;
+		};
+		opp-1866000000 {
+			opp-hz = /bits/ 64 <1866000000>;
+			opp-microvolt = <981250>;
+			required-opps = <&cci_opp_13>;
+		};
+		opp-1933000000 {
+			opp-hz = /bits/ 64 <1933000000>;
+			opp-microvolt = <1006250>;
+			required-opps = <&cci_opp_14>;
+		};
+		opp-2000000000 {
+			opp-hz = /bits/ 64 <2000000000>;
+			opp-microvolt = <1031250>;
+			required-opps = <&cci_opp_15>;
+		};
+	};
+
+	cluster1_opp: opp-table-cluster1 {
+		compatible = "operating-points-v2";
+		opp-shared;
+
+		opp-774000000 {
+			opp-hz = /bits/ 64 <774000000>;
+			opp-microvolt = <675000>;
+			required-opps = <&cci_opp_0>;
+		};
+		opp-835000000 {
+			opp-hz = /bits/ 64 <835000000>;
+			opp-microvolt = <693750>;
+			required-opps = <&cci_opp_1>;
+		};
+		opp-919000000 {
+			opp-hz = /bits/ 64 <919000000>;
+			opp-microvolt = <718750>;
+			required-opps = <&cci_opp_2>;
+		};
+		opp-1002000000 {
+			opp-hz = /bits/ 64 <1002000000>;
+			opp-microvolt = <743750>;
+			required-opps = <&cci_opp_3>;
+		};
+		opp-1085000000 {
+			opp-hz = /bits/ 64 <1085000000>;
+			opp-microvolt = <775000>;
+			required-opps = <&cci_opp_4>;
+		};
+		opp-1169000000 {
+			opp-hz = /bits/ 64 <1169000000>;
+			opp-microvolt = <800000>;
+			required-opps = <&cci_opp_5>;
+		};
+		opp-1308000000 {
+			opp-hz = /bits/ 64 <1308000000>;
+			opp-microvolt = <843750>;
+			required-opps = <&cci_opp_6>;
+		};
+		opp-1419000000 {
+			opp-hz = /bits/ 64 <1419000000>;
+			opp-microvolt = <875000>;
+			required-opps = <&cci_opp_7>;
+		};
+		opp-1530000000 {
+			opp-hz = /bits/ 64 <1530000000>;
+			opp-microvolt = <912500>;
+			required-opps = <&cci_opp_8>;
+		};
+		opp-1670000000 {
+			opp-hz = /bits/ 64 <1670000000>;
+			opp-microvolt = <956250>;
+			required-opps = <&cci_opp_9>;
+		};
+		opp-1733000000 {
+			opp-hz = /bits/ 64 <1733000000>;
+			opp-microvolt = <981250>;
+			required-opps = <&cci_opp_10>;
+		};
+		opp-1796000000 {
+			opp-hz = /bits/ 64 <1796000000>;
+			opp-microvolt = <1012500>;
+			required-opps = <&cci_opp_11>;
+		};
+		opp-1860000000 {
+			opp-hz = /bits/ 64 <1860000000>;
+			opp-microvolt = <1037500>;
+			required-opps = <&cci_opp_12>;
+		};
+		opp-1923000000 {
+			opp-hz = /bits/ 64 <1923000000>;
+			opp-microvolt = <1062500>;
+			required-opps = <&cci_opp_13>;
+		};
+		opp-1986000000 {
+			opp-hz = /bits/ 64 <1986000000>;
+			opp-microvolt = <1093750>;
+			required-opps = <&cci_opp_14>;
+		};
+		opp-2050000000 {
+			opp-hz = /bits/ 64 <2050000000>;
+			opp-microvolt = <1118750>;
+			required-opps = <&cci_opp_15>;
+		};
+	};
+
+	opp_table_mm: opp-table-mm {
+		compatible = "operating-points-v2";
+		opp-0 {
+			opp-hz = /bits/ 64 <315000000>;
+			opp-microvolt = <650000>;
+		};
+		opp-1 {
+			opp-hz = /bits/ 64 <450000000>;
+			opp-microvolt = <725000>;
+		};
+		opp-2 {
+			opp-hz = /bits/ 64 <560000000>;
+			opp-microvolt = <825000>;
+		};
+	};
+
+	opp_table_vdec: opp-table-vdec {
+		compatible = "operating-points-v2";
+		opp-0 {
+			opp-hz = /bits/ 64 <312000000>;
+			opp-microvolt = <650000>;
+		};
+		opp-1 {
+			opp-hz = /bits/ 64 <416000000>;
+			opp-microvolt = <725000>;
+		};
+		opp-2 {
+			opp-hz = /bits/ 64 <624000000>;
+			opp-microvolt = <825000>;
+		};
+	};
+
+	opp_table_venc: opp-table-venc {
+		compatible = "operating-points-v2";
+		opp-0 {
+			opp-hz = /bits/ 64 <312000000>;
+			opp-microvolt = <650000>;
+		};
+		opp-1 {
+			opp-hz = /bits/ 64 <450000000>;
+			opp-microvolt = <725000>;
+		};
+		opp-2 {
+			opp-hz = /bits/ 64 <630000000>;
+			opp-microvolt = <825000>;
+		};
+	};
+
+	mmdvfs {
+		compatible = "mediatek,mmdvfs";
+		operating-points-v2 = <&opp_table_mm>;
+		dvfsrc-vcore-supply = <&dvfsrc_vcore>;
+		_vcore-supply = <&mt6359p_vcore_reg>;
+		mediatek,support-mux = "mm", "img", "cam", "venc", "vdec";
+		mediatek,mux-mm = "TOP_MMPLL_D5_D2", "TOP_MMPLL_D7",
+				  "TOP_TVDPLL_MAINPLL_D2_CK";
+		mediatek,mux-img = "TOP_MMPLL_D5_D2", "TOP_MAINPLL_D3",
+				   "TOP_TVDPLL_MAINPLL_D2_CK";
+		mediatek,mux-cam = "TOP_MMPLL_D5_D2", "TOP_MMPLL_D7",
+				   "TOP_TVDPLL_MAINPLL_D2_CK";
+		mediatek,mux-venc = "TOP_UNIVPLL_D2_D2", "TOP_MMPLL_D7",
+				    "TOP_MMPLL_D5";
+		mediatek,mux-vdec = "TOP_UNIVPLL_D2_D2", "TOP_UNIVPLL_D3",
+				    "TOP_UNIVPLL_D2";
+		clocks = <&topckgen TOP_MUX_MM>,
+			 <&topckgen TOP_MUX_IMG>,
+			 <&topckgen TOP_MUX_CAM>,
+			 <&topckgen TOP_MUX_VENC>,
+			 <&topckgen TOP_MUX_VDEC>,
+			 <&topckgen TOP_MMPLL_D5_D2>,
+			 <&topckgen TOP_MMPLL_D7>,
+			 <&topckgen TOP_MMPLL_D5>,
+			 <&topckgen TOP_MAINPLL_D3>,
+			 <&topckgen TOP_UNIVPLL_D2_D2>,
+			 <&topckgen TOP_UNIVPLL_D3>,
+			 <&topckgen TOP_UNIVPLL_D2>,
+			 <&topckgen TOP_TVDPLL_MAINPLL_D2_CK>;
+		clock-names = "mm", "img", "cam", "venc", "vdec",
+			      "TOP_MMPLL_D5_D2", "TOP_MMPLL_D7",
+			      "TOP_MMPLL_D5", "TOP_MAINPLL_D3",
+			      "TOP_UNIVPLL_D2_D2", "TOP_UNIVPLL_D3",
+			      "TOP_UNIVPLL_D2", "TOP_TVDPLL_MAINPLL_D2_CK";
+	};
+
+	psci {
+		compatible = "arm,psci-1.0";
+		method = "smc";
+	};
+
+	eas_info: eas-info {
+		compatible = "mediatek,eas-info";
+		version = <600>;
+		legacy-api-support = <1>;
+	};
+
+	timer {
+		compatible = "arm,armv8-timer";
+		interrupt-parent = <&gic>;
+		interrupts = <GIC_PPI 13 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 14 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 11 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>,
+			     <GIC_PPI 10 (GIC_CPU_MASK_SIMPLE(8) | IRQ_TYPE_LEVEL_LOW)>;
+		clock-frequency = <13000000>;
+	};
+
+	reserved_memory: reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		ssmr_cma_mem: ssmr-reserved-cma_memory {
+			compatible = "shared-dma-pool";
+			reusable;
+			size = <0 0x10000000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0 0 0xffffffff>;
+		};
+
+		reserve-memory-sspm_share {
+			compatible = "mediatek,reserve-memory-sspm_share";
+			no-map;
+			status = "okay";
+			size = <0 0x510000>;
+			alignment = <0 0x10000>;
+			alloc-ranges = <0 0x40000000 0 0x60000000>;
+		};
+
+		reserve-memory-scp_share {
+			compatible = "mediatek,reserve-memory-scp_share";
+			no-map;
+			size = <0 0x00400000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0x40000000 0 0x50000000>;
+		};
+
+		reserve-memory-adsp_share {
+			compatible = "mediatek,reserve-memory-adsp_share";
+			no-map;
+			size = <0 0x1000000>;
+			alignment = <0 0x1000>;
+			alloc-ranges = <0 0x40000000 0 0x40000000>;
+		};
+
+		soter-shared-mem {
+			compatible = "microtrust,shared_mem";
+			no-map;
+			size = <0 0x800000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0x40000000 0 0x50000000>;
+		};
+
+		consys_mem: consys-reserve-memory {
+			compatible = "mediatek,consys-reserve-memory";
+			no-map;
+			size = <0 0x400000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0x40000000 0 0x80000000>;
+		};
+
+		wifi_mem: wifi-reserve-memory {
+			compatible = "shared-dma-pool";
+			no-map;
+			size = <0 0x300000>;
+			alignment = <0 0x1000000>;
+			alloc-ranges = <0 0x40000000 0 0x80000000>;
+		};
+	};
+
+	odm: odm {
+		compatible = "simple-bus";
+	};
+
+	gpio: gpio@10005000 {
+		compatible = "mediatek,gpio", "syscon";
+		reg = <0 0x10005000 0 0x1000>;
+	};
+
+	sleep: sleep@10006000 {
+		compatible = "mediatek,sleep";
+		reg = <0 0x10006000 0 0x1000>;
+		interrupts = <GIC_SPI 213 IRQ_TYPE_LEVEL_LOW>;
+	};
+
+	keypad: kp@10010000 {
+		compatible = "mediatek,kp";
+		reg = <0 0x10010000 0 0x1000>;
+		interrupts = <GIC_SPI 75 IRQ_TYPE_EDGE_FALLING>;
+		clocks = <&clk26m>;
+		clock-names = "kpd";
+		mediatek,boot_mode = <1>;
+		status = "disabled";
+	};
+
+	mddriver: mddriver {
+		compatible = "mediatek,mddriver";
+		mediatek,mdhif-type = <6>;
+		mediatek,md-id = <0>;
+		mediatek,ap-plat-info = <6785>;
+		mediatek,md-generation = <6295>;
+		mediatek,cldma-capability = <6>;
+		mediatek,offset-epon-md1 = <0x1C24>;
+		mediatek,boot-status-value = <0x5443000c>;
+		mediatek,power-flow-config = <0x21>;
+		interrupts = <GIC_SPI 77 IRQ_TYPE_EDGE_FALLING>;
+		power-domains = <&scpsys MT6785_POWER_DOMAIN_MD>;
+		ccci-infracfg = <&infracfg_ao>;
+	};
+
+	md_auxadc: md-auxadc {
+		compatible = "mediatek,md_auxadc";
+		io-channels = <&auxadc 2>;
+		io-channel-names = "md-channel";
+	};
+
+	md1_sim1_hot_plug_eint: md1_sim1_hot_plug_eint {
+		compatible = "mediatek,md1_sim1_hot_plug_eint-eint";
+		interrupts = <0 8>;
+		debounce = <0 50000>;
+		dedicated = <0 0>;
+		src_pin = <0 1>;
+		sockettype = <0 0>;
+		status = "okay";
+	};
+
+	hwrng: hwrng {
+		compatible = "arm,sec-rng";
+		methods = "smc";
+		method-fid = /bits/ 16 <0x26a>;
+		quality = /bits/ 16 <900>;
+	};
+
+	emi: emi@10219000 {
+		compatible = "mediatek,emi";
+		reg = <0 0x10219000 0 0x1000>,
+		      <0 0x10226000 0 0x1000>,
+		      <0 0x10235000 0 0x1000>,
+		      <0 0x10245000 0 0x1000>,
+		      <0 0x1020e000 0 0x1000>;
+		interrupts = <GIC_SPI 170 IRQ_TYPE_LEVEL_LOW>;
+		emi_dcm = <0>;
+	};
+
+	scp_infra: scp_infra@10001000 {
+		compatible = "mediatek,scpinfra";
+		reg = <0 0x10001000 0 0x1000>;
+	};
+
+	scp: scp@10500000 {
+		compatible = "mediatek,scp";
+		status = "okay";
+		reg = <0 0x10500000 0 0xc0000>,
+		      <0 0x105c0000 0 0x3000>,
+		      <0 0x105c4000 0 0x1000>,
+		      <0 0x105d4000 0 0x6000>;
+		interrupts = <GIC_SPI 201 IRQ_TYPE_LEVEL_HIGH>;
+		core_1 = "enable";
+		scp_sramSize = <0x000c0000>;
+		scp_mpuRegionId = <7>;
+		scp_feature_tbl = <0 5>,   /* vow */
+				  <1 356>, /* dsp */
+				  <2 62>,  /* sensor */
+				  <3 47>,  /* mp3 */
+				  <4 26>,  /* flp */
+				  <5 0>,   /* rtos */
+				  <6 200>, /* speaker */
+				  <7 0>,   /* vcore */
+				  <8 120>, /* barge in */
+				  <9 10>,  /* vow dump */
+				  <10 43>, /* vow vendor_m */
+				  <11 43>, /* vow vendor_a */
+				  <12 22>; /* vow vendor_g */
+		scp_mem_key = "mediatek,reserve-memory-scp_share";
+		scp_mem_tbl = <0 0x49200>,  /* vow */
+			      <1 0x100000>, /* sensor */
+			      <3 0x001000>, /* flp */
+			      <4 0x180000>, /* logger */
+			      <5 0x19000>,  /* audio ipi */
+			      <8 0x5A00>,   /* bargin */
+			      <10 0x19000>, /* ultra */
+			      <11 0x8000>;  /* elliptic */
+	};
+
+	scp_dvfs: scp_dvfs {
+		compatible = "mediatek,scp_dvfs";
+		clocks = <&topckgen TOP_MUX_SCP>,
+			 <&clk26m>,
+			 <&topckgen TOP_MAINPLL_D2_D2>,
+			 <&topckgen TOP_MAINPLL_D2_D4>,
+			 <&topckgen TOP_MAINPLL_D3>,
+			 <&topckgen TOP_UNIVPLL_D3>,
+			 <&topckgen TOP_MAINPLL_D5>,
+			 <&topckgen TOP_MAINPLL_D3_D2>,
+			 <&topckgen TOP_OSC2_D3>;
+		clock-names = "clk_mux",
+			      "clk_pll_0",
+			      "clk_pll_1",
+			      "clk_pll_2",
+			      "clk_pll_3",
+			      "clk_pll_4",
+			      "clk_pll_5",
+			      "clk_pll_6",
+			      "clk_pll_7";
+		dvfsrc-opp-num = <6>;
+		dvfs-opp =
+			/* vcore   vsram   uv   rc  spm   freq mux */
+			< 575000  800000  0xff 0x0 0x0   110  1>,
+			< 600000  800000  0xff 0x0 0x0   130  1>,
+			< 650000  850000  0xff 0x0 0x1   165  2>,
+			< 650000  850000  0xff 0x0 0x1   218  5>,
+			< 700000  850000  0xff 0x1 0x12  330  2>,
+			< 800000  900000  0xff 0x2 0x28  416  4>;
+		gpio = <&gpio 1>;
+		gpio-feature = "gpio-mode";
+		gpio-feature-cfg = <1>;
+		gpio-mode-reg = <0x410 0x7 24 1>;
+	};
+
+	qos: qos@11bb80 {
+		compatible = "mediatek,mt6785-qos", "mediatek,qos-2.0";
+		reg = <0 0x0011bb80 0 0x80>;
+	};
+
+	sspm@10400000 {
+		compatible = "mediatek,sspm";
+		reg = <0 0x10400000 0 0x28000>,
+			<0 0x10440000 0 0x10000>,
+			<0 0x10450000 0 0x100>,
+			<0 0x10451000 0 0x8>,
+			<0 0x10460000 0 0x100>,
+			<0 0x10461000 0 0x8>,
+			<0 0x10470000 0 0x100>,
+			<0 0x10471000 0 0x8>,
+			<0 0x10480000 0 0x100>,
+			<0 0x10481000 0 0x8>,
+			<0 0x10490000 0 0x100>,
+			<0 0x10491000 0 0x8>;
+
+		reg-names = "sspm_base",
+			"cfgreg",
+			"mbox0_base",
+			"mbox0_ctrl",
+			"mbox1_base",
+			"mbox1_ctrl",
+			"mbox2_base",
+			"mbox2_ctrl",
+			"mbox3_base",
+			"mbox3_ctrl",
+			"mbox4_base",
+			"mbox4_ctrl";
+
+		interrupts = <GIC_SPI 232 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 235 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 236 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 237 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 238 IRQ_TYPE_LEVEL_HIGH>,
+			<GIC_SPI 239 IRQ_TYPE_LEVEL_HIGH>;
+
+		interrupt-names = "ipc",
+			"mbox0",
+			"mbox1",
+			"mbox2",
+			"mbox3",
+			"mbox4";
+		sspm_mem_key = "mediatek,reserve-memory-sspm_share";
+		sspm_mem_tbl = <0 0x100100>, /* logger header + log buffer */
+			<1 0x300>,	/* PWRAP 768bytes*/
+			<2 0xc00>,	/* PMIC 3K */
+			<3 0x1800>,	/* UPD 6K */
+			<4 0x1000>,	/* QOS 4K*/
+			<5 0x1800>,	/* SWPM 6K*/
+			<6 0x400000>,	/* MET 4M */
+			<7 0x9000>,	/* SMI 36K */
+			<8 0x1000>;	/* GPU 4K */
+		sspm_share_buffer_supported; /* share_buffer supported */
+	};
+
+	adsp_common: adsp_common@10600000 {
+		compatible = "mediatek,adsp_common";
+		reg = <0 0x10001000 0 0x1000>,  /* infracfg_ao */
+		      <0 0x10003000 0 0x1000>;  /* pericfg */
+		clocks = <&infracfg_ao INFRACFG_AO_FADSP_CG>,
+			 <&topckgen TOP_MUX_ADSP>,
+			 <&clk26m>,
+			 <&topckgen TOP_MMPLL_D4>,
+			 <&topckgen TOP_ADSPPLL_D4>,
+			 <&topckgen TOP_ADSPPLL_D6>;
+		clock-names = "clk_adsp_infra",
+			      "clk_top_adsp_sel",
+			      "clk_adsp_clk26m",
+			      "clk_top_mmpll_d4",
+			      "clk_top_adsppll_d4",
+			      "clk_top_adsppll_d6";
+		adsp-rsv-ipidma-a = <0x200000>;
+		adsp-rsv-logger-a = <0x80000>;
+		adsp-rsv-dbg-dump-a = <0x80000>;
+		adsp-rsv-core-dump-a = <0x400>;
+		adsp-rsv-audio = <0x5c0000>;
+		status = "okay";
+	};
+
+	adsp_core0: adsp_core0@10610000 {
+		compatible = "mediatek,adsp_core_0";
+		reg = <0 0x10600000 0 0x10000>, /* CFG */
+		      <0 0x10630000 0 0x9000>,  /* ITCM */
+		      <0 0x10610000 0 0x8000>;  /* DTCM */
+		system = <0 0x56000000 0 0x700000>;
+		interrupts = <GIC_SPI 182 IRQ_TYPE_LEVEL_LOW>,
+			     <GIC_SPI 183 IRQ_TYPE_LEVEL_LOW>;
+		status = "okay";
+	};
+
+	mcdi: mcdi@11b000 {
+		compatible = "mediatek,mt6785-mcdi";
+		mediatek,enabled = <1>;
+		reg = <0 0x0011b000 0 0x800>,
+		      <0 0x0c53a000 0 0x1000>;
+	};
+
+	eem_fsm: eem-fsm@1100b000 {
+		compatible = "mediatek,eem_fsm";
+		reg = <0 0x1100b000 0 0x1000>;
+		interrupts = <GIC_SPI 150 IRQ_TYPE_LEVEL_LOW>;
+		nvmem = <&efuse>;
+		nvmem-names = "mtk_efuse";
+		vproc1-supply = <&mt6359p_vproc1_reg>;
+		vproc2-supply = <&mt6359p_vproc2_reg>;
+		eem-status = <1>;
+		eem-initmon-little = <0xf>;
+		eem-initmon-big = <0xf>;
+		eem-initmon-cci = <0xf>;
+		eem-initmon-gpu = <0xf>;
+		eem-clamp-little = <0>;
+		eem-clamp-big = <0>;
+		eem-clamp-cci = <0>;
+		eem-clamp-gpu = <0>;
+		eem-offset-little = <0xff>;
+		eem-offset-big = <0xff>;
+		eem-offset-cci = <0xff>;
+		eem-offset-gpu = <0xff>;
+		status = "okay";
+	};
+
+	memory_ssmr_features: memory-ssmr-features {
+		compatible = "mediatek,memory-ssmr-features";
+		svp-region-based-size = <0 0x10000000>;
+		iris-recognition-size = <0 0x10000000>;
+		2d_fr-size = <0 0x8000000>;
+		tui-size = <0 0x4000000>;
+		wfd-size = <0 0x4000000>;
+		prot-region-based-size = <0 0x8000000>;
+		ta-elf-size = <0 0x1000000>;
+		ta-stack-heap-size = <0 0x6000000>;
+		sdsp-tee-sharedmem-size = <0 0x1000000>;
+		sdsp-firmware-size = <0 0x1000000>;
+	};
+
+	ssmr {
+		compatible = "mediatek,trusted_mem";
+		memory-region = <&ssmr_cma_mem>;
+	};
+
+	mtkfb: mtkfb {
+		compatible = "mediatek,mtkfb";
+	};
+
+	panel_vddi_1v8: regulator-panel-vddi {
+		compatible = "regulator-fixed";
+		regulator-name = "panel_vddi_1v8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&pio 14 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+	};
+
+	panel_avdd_3v0: regulator-panel-avdd {
+		compatible = "regulator-fixed";
+		regulator-name = "panel_avdd_3v0";
+		regulator-min-microvolt = <3000000>;
+		regulator-max-microvolt = <3000000>;
+		gpio = <&pio 127 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		vin-supply = <&panel_vddi_1v8>;
+	};
+
+	mtk_leds: mtk-leds {
+		compatible = "mediatek,disp-leds";
+		status = "okay";
+
+		backlight {
+			led-mode = <4>;
+			label = "lcd-backlight";
+			max-brightness = <2047>;
+			max-hw-brightness = <2047>;
+			min-hw-brightness = <1>;
+			default-state = "on";
+		};
+	};
+
+	lk_charger: lk_charger {
+		compatible = "mediatek,lk_charger";
+		enable_anime;
+		max_charger_voltage = <6500000>;
+		min_charger_voltage = <4000000>;
+		fast_charge_voltage = <3000000>;
+		usb_charger_current = <500000>;
+		ac_charger_current = <1500000>;
+		ac_charger_input_current = <1500000>;
+		non_std_ac_charger_current = <1000000>;
+		charging_host_charger_current = <1500000>;
+		ta_ac_charger_current = <1500000>;
+		pd_charger_current = <1500000>;
+		temp_t3_threshold = <58>;
+		temp_t2_threshold = <48>;
+		temp_t1_threshold = <15>;
+		temp_t0_threshold = <(-10)>;
+	};
+
+	mtk_ctd: mtk_ctd {
+		compatible = "mediatek,mtk_ctd";
+		nr-port = <1>;
+		chg-name-port0 = "primary_chg";
+		bc12-sel-port0 = <MTK_CTD_BY_SUBPMIC>;
+		bc12-psy-port0 = <&mt6360_chg>;
+	};
+
+	battery_manager: battery-manager {
+		compatible = "mediatek,battery manager";
+		gauge1 = <&mtk_gauge>;
+		charger = <&mt6360_chg>;
+		bootmode = <&chosen>;
+	};
+
+	onewire_gpio: onewire_gpio {
+		compatible = "xiaomi,onewire_gpio";
+		label = "xm_onewire";
+		xiaomi,version = <1>;
+		ow-gpios = <&pio 67 GPIO_ACTIVE_HIGH>;
+		xiaomi,gpio_number = <67>;
+		mi,onewire-gpio-dir-addr = <0x10005020>;
+		mi,onewire-gpio-dir-set-addr = <0x10005024>;
+		mi,onewire-gpio-dir-clr-addr = <0x10005028>;
+		mi,onewire-gpio-dout-addr = <0x10005120>;
+		mi,onewire-gpio-dout-set-addr = <0x10005124>;
+		mi,onewire-gpio-dout-clr-addr = <0x10005128>;
+		mi,onewire-gpio-din-addr = <0x10005220>;
+		pinctrl-names = "onewire_active", "onewire_sleep";
+		pinctrl-0 = <&onewire_gpio_active>;
+		pinctrl-1 = <&onewire_gpio_sleep>;
+		status = "okay";
+	};
+
+	maxim_ds28e16: maxim_ds28e16 {
+		compatible = "maxim,ds28e16";
+		label = "max_ds28e16";
+		maxim,version = <1>;
+		status = "okay";
+	};
+
+	pbm: pbm {
+		compatible = "mediatek,pbm";
+	};
+
+	fpsgo: fpsgo {
+		compatible = "mediatek,fpsgo";
+		interconnects = <&dvfsrc MT6873_MASTER_MCUSYS &dvfsrc MT6873_SLAVE_DDR_EMI>;
+		interconnect-names = "fpsgo-perf-bw";
+		required-opps = <&dvfsrc_freq_opp0>;
+
+		fbt-cpu-mask = <255 192 63 63 192 63>;
+		sbe-resceue-enable = <1>;
+		boost-dram = <2>;
+	};
+
+	charger: charger {
+		compatible = "mediatek,charger";
+		gauge = <&mtk_gauge>;
+		charger = <&mt6360_chg>;
+		bootmode = <&chosen>;
+		pmic = <&pmic>;
+
+		algorithm_name = "Basic";
+		charger_configuration = <0>;
+
+		/* common */
+		battery_cv = <4450000>;
+		max_charger_voltage = <12000000>;
+		min_charger_voltage = <4600000>;
+
+		/* sw jeita */
+		jeita_temp_above_t4_cv = <4240000>;
+		jeita_temp_t3_to_t4_cv = <4240000>;
+		jeita_temp_t2_to_t3_cv = <4450000>;
+		jeita_temp_t1_to_t2_cv = <4450000>;
+		jeita_temp_t0_to_t1_cv = <4040000>;
+		jeita_temp_below_t0_cv = <4040000>;
+		temp_t4_thres = <50>;
+		temp_t4_thres_minus_x_degree = <47>;
+		temp_t3_thres = <45>;
+		temp_t3_thres_minus_x_degree = <39>;
+		temp_t2_thres = <10>;
+		temp_t2_thres_plus_x_degree = <16>;
+		temp_t1_thres = <0>;
+		temp_t1_thres_plus_x_degree = <6>;
+		temp_t0_thres = <0>;
+		temp_t0_thres_plus_x_degree = <0>;
+		temp_neg_10_thres = <0>;
+
+		/* battery temperature protection */
+		enable_min_charge_temp;
+		min_charge_temp = <0>;
+		min_charge_temp_plus_x_degree = <6>;
+		max_charge_temp = <50>;
+		max_charge_temp_minus_x_degree = <47>;
+
+		/* charging current */
+		usb_charger_current = <500000>;
+		ac_charger_current = <2000000>;
+		ac_charger_input_current = <2000000>;
+		mediatek,pd-fallback-input-microamp = <1500000>;
+		charging_host_charger_current = <1500000>;
+
+		/* dynamic mivr */
+		enable_dynamic_mivr;
+		min_charger_voltage_1 = <4400000>;
+		min_charger_voltage_2 = <4200000>;
+		max_dmivr_charger_current = <1800000>;
+	};
+
+	pd_adapter: pd_adapter {
+		compatible = "mediatek,pd_adapter";
+		nr-port = <1>;
+		adapter-name = "pd_adapter";
+	};
+
+	rt-pd-manager {
+		compatible = "mediatek,rt-pd-manager";
+	};
+
+	pdc: pdc {
+		compatible = "mediatek,charger,pd";
+		mediatek,allow-fixed-pd;
+		min_charger_voltage = <4600000>;
+		pd_vbus_low_bound = <5000000>;
+		pd_vbus_upper_bound = <9000000>;
+		pd_stop_battery_soc = <80>;
+		vsys_watt = <5000000>;
+		ibus_err = <14>;
+		sc_input_current = <1500000>;
+		sc_charger_current = <2500000>;
+	};
+
+	extcon_usb: extcon_usb {
+		compatible = "mediatek,extcon-usb";
+		charger = <&mt6360_chg>;
+		vbus-supply = <&otg_vbus>;
+		vbus-voltage = <5000000>;
+		vbus-current = <1800000>;
+		tcpc = "type_c_port0";
+		mediatek,bypss-typec-sink = <1>;
+		mediatek,u2;
+		port {
+			usb_role: endpoint@0 {
+				remote-endpoint = <&mtu3_drd_switch>;
+			};
+		};
+	};
+
+	mrdump_ext_rst: mrdump_ext_rst {
+		compatible = "mediatek, mrdump_ext_rst-eint";
+		mode = "IRQ";
+		status = "okay";
+	};
+
+	utos: utos {
+		compatible = "microtrust,utos";
+		microtrust,real-drv = <1>;
+		interrupts = <GIC_SPI 91 IRQ_TYPE_EDGE_RISING>,
+			     <GIC_SPI 92 IRQ_TYPE_EDGE_RISING>;
+	};
+
+	clk26m: clk26m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <26000000>;
+	};
+
+	clk13m: clk13m {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <13000000>;
+	};
+
+	clk32k: clk32k {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <32000>;
+	};
+
+	tboard_thermistor1: thermal-sensor1 {
+		compatible = "mediatek,mtboard-thermistor1";
+		io-channels = <&auxadc 0>;
+		io-channel-names = "thermistor-ch0";
+	};
+
+	tboard_thermistor2: thermal-sensor2 {
+		compatible = "mediatek,mtboard-thermistor2";
+		io-channels = <&auxadc 1>;
+		io-channel-names = "thermistor-ch1";
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		gic: interrupt-controller@c000000 {
+			compatible = "arm,gic-v3";
+			#interrupt-cells = <3>;
+			#address-cells = <2>;
+			#size-cells = <2>;
+			#redistributor-regions = <1>;
+			interrupt-parent = <&gic>;
+			interrupt-controller;
+			reg = <0 0x0c000000 0 0x40000>,
+			      <0 0x0c040000 0 0x200000>;
+			interrupts = <GIC_PPI 9 IRQ_TYPE_LEVEL_HIGH>;
+		};
+
+		mcusys: clock-controller@c53a000 {
+			compatible = "mediatek,mt6785-mcusys", "syscon";
+			reg = <0 0x0c53a000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		sysirq: intpol-controller@c53a650 {
+			compatible = "mediatek,mt6785-sysirq",
+				     "mediatek,mt6577-sysirq";
+			interrupt-controller;
+			#interrupt-cells = <3>;
+			interrupt-parent = <&gic>;
+			reg = <0 0x0c53a650 0 0x50>;
+		};
+
+		topckgen: topckgen@10000000 {
+			compatible = "mediatek,mt6785-topckgen", "syscon";
+			reg = <0 0x10000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		infracfg_ao: clock-reset-controller@10001000 {
+			compatible = "mediatek,mt6785-infracfg",
+				     "syscon", "simple-mfd";
+			reg = <0 0x10001000 0 0x1000>;
+			#clock-cells = <1>;
+
+			infracfg_rst: reset-controller {
+				compatible = "ti,syscon-reset";
+				#reset-cells = <1>;
+				ti,reset-bits = <
+					/* 0: ufs: hci_rst */
+					0x130 15 0x134 15 0 0
+					(ASSERT_SET | DEASSERT_SET | STATUS_NONE)
+					/* 1: ufs: unipro_rst */
+					0x140  7 0x144  7 0 0
+					(ASSERT_SET | DEASSERT_SET | STATUS_NONE)
+					/* 2: ufs: crypto_rst */
+					0x150 21 0x154 21 0 0
+					(ASSERT_SET | DEASSERT_SET | STATUS_NONE)
+				>;
+			};
+		};
+
+		pericfg: pericfg@10003000 {
+			compatible = "mediatek,mt6785-pericfg", "syscon";
+			reg = <0 0x10003000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		pio: pinctrl@10005000 {
+			compatible = "mediatek,mt6785-pinctrl";
+			reg = <0 0x10005000 0 0x1000>,
+			      <0 0x11c20000 0 0x1000>,
+			      <0 0x11d10000 0 0x1000>,
+			      <0 0x11e20000 0 0x1000>,
+			      <0 0x11e70000 0 0x1000>,
+			      <0 0x11ea0000 0 0x1000>,
+			      <0 0x11f20000 0 0x1000>,
+			      <0 0x11f30000 0 0x1000>;
+			reg-names = "base", "rm", "br", "bl",
+				    "lb", "rt", "lt", "tl";
+			gpio-controller;
+			#gpio-cells = <2>;
+			gpio-ranges = <&pio 0 0 203>;
+			interrupt-controller;
+			#interrupt-cells = <2>;
+			interrupt-parent = <&gic>;
+			mediatek,eint = <&eint>;
+
+			i2c0_pins: i2c0-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO51__FUNC_SCL0>,
+						 <PINMUX_GPIO52__FUNC_SDA0>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			i2c2_pins: i2c2-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO112__FUNC_SCL2>,
+						 <PINMUX_GPIO113__FUNC_SDA2>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			i2c4_pins: i2c4-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO110__FUNC_SCL4>,
+						 <PINMUX_GPIO111__FUNC_SDA4>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			i2c3_pins: i2c3-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO55__FUNC_SCL3>,
+						 <PINMUX_GPIO56__FUNC_SDA3>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			i2c5_pins: i2c5-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO28__FUNC_SCL5>,
+						 <PINMUX_GPIO29__FUNC_SDA5>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			i2c7_pins: i2c7-pins {
+				pins-bus {
+					pinmux = <PINMUX_GPIO198__FUNC_SCL7>,
+						 <PINMUX_GPIO199__FUNC_SDA7>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			mt6360_irq_pins: mt6360-irq-pins {
+				pins-irq {
+					pinmux = <PINMUX_GPIO16__FUNC_GPIO16>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			mmc1_pins_default: mmc1-pins-default {
+				pins-cmd-dat {
+					pinmux = <PINMUX_GPIO135__FUNC_MSDC1_CMD>,
+						 <PINMUX_GPIO137__FUNC_MSDC1_DAT0>,
+						 <PINMUX_GPIO139__FUNC_MSDC1_DAT1>,
+						 <PINMUX_GPIO138__FUNC_MSDC1_DAT2>,
+						 <PINMUX_GPIO136__FUNC_MSDC1_DAT3>;
+					input-enable;
+					drive-strength = <8>;
+				};
+
+				pins-clk {
+					pinmux = <PINMUX_GPIO134__FUNC_MSDC1_CLK>;
+					drive-strength = <8>;
+				};
+			};
+
+			mmc1_pins_uhs: mmc1-pins-uhs {
+				pins-cmd-dat {
+					pinmux = <PINMUX_GPIO135__FUNC_MSDC1_CMD>,
+						 <PINMUX_GPIO137__FUNC_MSDC1_DAT0>,
+						 <PINMUX_GPIO139__FUNC_MSDC1_DAT1>,
+						 <PINMUX_GPIO138__FUNC_MSDC1_DAT2>,
+						 <PINMUX_GPIO136__FUNC_MSDC1_DAT3>;
+					input-enable;
+					drive-strength = <8>;
+				};
+
+				pins-clk {
+					pinmux = <PINMUX_GPIO134__FUNC_MSDC1_CLK>;
+					drive-strength = <8>;
+				};
+			};
+
+			mmc1_pins_detect: mmc1-pins-detect {
+				pins-insert {
+					pinmux = <PINMUX_GPIO8__FUNC_GPIO8>;
+					bias-pull-up;
+					input-enable;
+				};
+			};
+
+			onewire_gpio_active: onewire_gpio_active@gpio67 {
+				pins_cmd_dat {
+					pinmux = <PINMUX_GPIO67__FUNC_GPIO67>;
+					drive-strength = <4>;
+					output-high;
+				};
+			};
+
+			onewire_gpio_sleep: onewire_gpio_sleep@gpio67 {
+				pins_cmd_dat {
+					pinmux = <PINMUX_GPIO67__FUNC_GPIO67>;
+					drive-strength = <4>;
+					output-high;
+				};
+			};
+		};
+
+		eint: apirq@1000b000 {
+			compatible = "mediatek,mt6785-eint";
+			reg = <0 0x1000b000 0 0x1000>;
+			interrupts = <GIC_SPI 204 IRQ_TYPE_LEVEL_HIGH>;
+			reg-name = "eint";
+			mediatek,total-pin-number = <195>;
+			mediatek,instance-num = <1>;
+		};
+
+		scpsys: power-controller@10006000 {
+			compatible = "mediatek,mt6785-scpsys", "syscon";
+			reg = <0 0x10006000 0 0x1000>;
+			#power-domain-cells = <1>;
+			clocks = <&topckgen TOP_MUX_MM>,
+				 <&topckgen TOP_MUX_MFG>,
+				 <&infracfg_ao INFRACFG_AO_AUDIO_26M_BCLK_CK>,
+				 <&topckgen TOP_MUX_CAM>,
+				 <&topckgen TOP_MUX_IMG>,
+				 <&topckgen TOP_MUX_VDEC>,
+				 <&topckgen TOP_MUX_VENC>,
+				 <&venc_gcon VENC_GCON_LARB>,
+				 <&venc_gcon VENC_GCON_GALS>,
+				 <&vdec_gcon VDEC_LARB1>,
+				 <&camsys CAMSYS_LARB6_CGPDN>,
+				 <&camsys CAMSYS_LARB7_CGPDN>,
+				 <&camsys CAMSYS_GALS_CGPDN>,
+				 <&imgsys IMG_LARB5>,
+				 <&imgsys IMG_LARB4>;
+			clock-names = "disp", "mfg", "audio",
+				      "cam", "isp", "vdec", "venc",
+				      "venc-0", "venc-1", "vdec-0",
+				      "cam-0", "cam-1", "cam-2",
+				      "isp-0", "isp-1";
+			infracfg = <&infracfg_ao>;
+			smi_comm = <&smi_common>;
+		};
+
+		toprgu: watchdog@10007000 {
+			compatible = "mediatek,mt6785-wdt",
+				     "mediatek,mt6589-wdt",
+				     "syscon", "simple-mfd";
+			reg = <0 0x10007000 0 0x1000>;
+			interrupts = <GIC_SPI 72 IRQ_TYPE_LEVEL_LOW>;
+			#reset-cells = <1>;
+
+			reboot-mode {
+				compatible = "syscon-reboot-mode";
+				offset = <0x24>;
+				mask = <0xf>;
+				mode-charger = <BOOT_CHARGER>;
+				mode-recovery = <BOOT_RECOVERY>;
+				mode-bootloader = <BOOT_BOOTLOADER>;
+				mode-dm-verity-dev-corrupt = <BOOT_DM_VERITY>;
+				mode-kpoc = <BOOT_KPOC>;
+				mode-ddr-reserve = <BOOT_DDR_RSVD>;
+				mode-meta = <BOOT_META>;
+				mode-rpmbpk = <BOOT_RPMBPK>;
+			};
+		};
+
+		apmixed: apmixed@1000c000 {
+			compatible = "mediatek,mt6785-apmixedsys", "syscon";
+			reg = <0 0x1000c000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		fhctl: fhctl@1000ce00 {
+			compatible = "mediatek,mt6785-fhctl";
+			reg = <0 0x1000ce00 0 0x200>,
+			      <0 0x1000c000 0 0xe00>;
+
+			map0 {
+				domain = "top";
+				method = "fhctl-ap";
+				mfgpll {
+					fh-id = <4>;
+				};
+			};
+		};
+
+		pwrap: pwrap@1000d000 {
+			compatible = "mediatek,mt6785-pwrap";
+			reg = <0 0x1000d000 0 0x1000>;
+			reg-names = "pwrap";
+			interrupts = <GIC_SPI 212 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&clk26m>, <&clk26m>;
+			clock-names = "spi", "wrap";
+
+			pmic: mt6359p {
+				compatible = "mediatek,mt6359p";
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupt-parent = <&pio>;
+				interrupts = <193 IRQ_TYPE_LEVEL_HIGH>;
+
+				mt6359p_keys: keys {
+					compatible = "mediatek,mt6359p-keys";
+					mediatek,long-press-mode = <1>;
+					power-off-time-sec = <0>;
+
+					power {
+						linux,keycodes = <116>;
+						wakeup-source;
+					};
+
+					home {
+						linux,keycodes = <115>;
+					};
+				};
+
+				mt6359p_rtc: rtc {
+					compatible = "mediatek,mt6359p-rtc";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					fg_init: fg-init {
+						reg = <0 0x1>;
+					};
+					fg_soc: fg-soc {
+						reg = <1 0x1>;
+					};
+				};
+
+				mt6359p_auxadc: mt635x-auxadc {
+					compatible = "mediatek,mt6359p-auxadc";
+					#io-channel-cells = <1>;
+
+					batadc {
+						channel = <AUXADC_BATADC>;
+						resistance-ratio = <7 2>;
+						avg-num = <128>;
+					};
+					bat-temp {
+						channel = <AUXADC_BAT_TEMP>;
+						resistance-ratio = <5 2>;
+					};
+					chip-temp {
+						channel = <AUXADC_CHIP_TEMP>;
+					};
+					vcore-temp {
+						channel = <AUXADC_VCORE_TEMP>;
+					};
+					vproc-temp {
+						channel = <AUXADC_VPROC_TEMP>;
+					};
+					vgpu-temp {
+						channel = <AUXADC_VGPU_TEMP>;
+					};
+					accdet {
+						channel = <AUXADC_ACCDET>;
+					};
+					dcxo-volt {
+						channel = <AUXADC_VDCXO>;
+						resistance-ratio = <3 2>;
+					};
+					tsx-temp {
+						channel = <AUXADC_TSX_TEMP>;
+						avg-num = <128>;
+					};
+					hpofs-cal {
+						channel = <AUXADC_HPOFS_CAL>;
+						avg-num = <256>;
+					};
+					dcxo-temp {
+						channel = <AUXADC_DCXO_TEMP>;
+						avg-num = <16>;
+					};
+					vbif {
+						channel = <AUXADC_VBIF>;
+						resistance-ratio = <5 2>;
+					};
+					imp {
+						channel = <AUXADC_IMP>;
+						resistance-ratio = <7 2>;
+						avg-num = <128>;
+					};
+					imix-r {
+						channel = <AUXADC_IMIX_R>;
+						val = <90>;
+					};
+				};
+
+				mtk_ts_pmic: mtk-ts-pmic {
+					compatible = "mediatek,mtk_ts_pmic";
+					io-channels =
+						<&mt6359p_auxadc AUXADC_CHIP_TEMP>,
+						<&mt6359p_auxadc AUXADC_VCORE_TEMP>,
+						<&mt6359p_auxadc AUXADC_VPROC_TEMP>,
+						<&mt6359p_auxadc AUXADC_VGPU_TEMP>,
+						<&mt6359p_auxadc AUXADC_TSX_TEMP>,
+						<&mt6359p_auxadc AUXADC_DCXO_TEMP>;
+					io-channel-names =
+						"pmic_chip_temp",
+						"pmic_buck1_temp",
+						"pmic_buck2_temp",
+						"pmic_buck3_temp",
+						"pmic_tsx_temp",
+						"pmic_dcxo_temp";
+				};
+
+				mt6359vcore: mt6359vcore {
+					compatible = "mediatek,mt6359vcore";
+					io-channels = <&mt6359p_auxadc AUXADC_VCORE_TEMP>;
+					io-channel-names = "pmic_buck1_temp";
+				};
+
+				mt6359vproc: mt6359vproc {
+					compatible = "mediatek,mt6359vproc";
+					io-channels = <&mt6359p_auxadc AUXADC_VPROC_TEMP>;
+					io-channel-names = "pmic_buck2_temp";
+				};
+
+				mt6359vgpu: mt6359vgpu {
+					compatible = "mediatek,mt6359vgpu";
+					io-channels = <&mt6359p_auxadc AUXADC_VGPU_TEMP>;
+					io-channel-names = "pmic_buck3_temp";
+				};
+
+				mt6359tsx: mt6359tsx {
+					compatible = "mediatek,mt6359tsx";
+					io-channels = <&mt6359p_auxadc AUXADC_TSX_TEMP>;
+					io-channel-names = "pmic_tsx_temp";
+				};
+
+				mt6359dcxo: mt6359dcxo {
+					compatible = "mediatek,mt6359dcxo";
+					io-channels = <&mt6359p_auxadc AUXADC_DCXO_TEMP>;
+					io-channel-names = "pmic_dcxo_temp";
+				};
+
+				pmic_efuse: pmic-efuse {
+					compatible = "mediatek,mt6359p-efuse";
+					#address-cells = <1>;
+					#size-cells = <1>;
+				};
+
+				accdet: accdet {
+					compatible = "mediatek,mt6359p-accdet";
+					accdet-name = "mt63xx-accdet";
+					accdet-mic-vol = <8>;
+					accdet-plugout-debounce = <1>;
+					accdet-mic-mode = <2>;
+					headset-mode-setting = <0x500 0x500 1 0x1f0
+								0x800 0x800 0x20 0x44
+								0x4 0x1
+								0x5 0x3 0x3 0x5 0xe>;
+					headset-use-ap-eint = <0>;
+					headset-eint-num = <0>;
+					headset-eint-trig-mode = <1>;
+					headset-key-mode = <0>;
+					headset-three-key-threshold = <0 80 220 400>;
+					headset-three-key-threshold-CDD = <0 121 192 600>;
+					headset-four-key-threshold = <0 58 121 192 400>;
+					eint_use_ext_res = <0>;
+					io-channels = <&mt6359p_auxadc AUXADC_ACCDET>;
+					io-channel-names = "pmic_accdet";
+					nvmem = <&pmic_efuse>;
+					nvmem-names = "mt63xx-accdet-efuse";
+					status = "okay";
+				};
+
+				mt6359codec: mt6359codec {
+					compatible = "mediatek,mt6359p-sound";
+					mediatek,mic-type-0 = <3>;
+					mediatek,mic-type-1 = <3>;
+					mediatek,mic-type-2 = <3>;
+					io-channels = <&mt6359p_auxadc AUXADC_HPOFS_CAL>;
+					io-channel-names = "pmic_hpofs_cal";
+					nvmem = <&pmic_efuse>;
+					nvmem-names = "pmic-hp-efuse";
+				};
+
+				mt6359p_regulators: regulators {
+					compatible = "mediatek,mt6359p-regulator";
+
+					mt6359p_vproc1_reg: buck-vproc1 {
+						regulator-name = "vproc1";
+						regulator-min-microvolt = <400000>;
+						regulator-max-microvolt = <1193750>;
+						regulator-ramp-delay = <7500>;
+						regulator-enable-ramp-delay = <200>;
+						regulator-allowed-modes = <0 1 2>;
+						regulator-always-on;
+					};
+
+					mt6359p_vproc2_reg: buck-vproc2 {
+						regulator-name = "vproc2";
+						regulator-min-microvolt = <400000>;
+						regulator-max-microvolt = <1193750>;
+						regulator-ramp-delay = <7500>;
+						regulator-enable-ramp-delay = <200>;
+						regulator-allowed-modes = <0 1 2>;
+						regulator-always-on;
+					};
+
+					mt6359p_vgpu11_reg: buck-vgpu11 {
+						regulator-name = "vgpu11";
+						regulator-min-microvolt = <400000>;
+						regulator-max-microvolt = <1193750>;
+						regulator-enable-ramp-delay = <200>;
+						regulator-ramp-delay = <5000>;
+						regulator-allowed-modes = <0 1 2>;
+					};
+
+					mt6359p_vpu_reg: buck-vpu {
+						regulator-name = "vpu";
+						regulator-min-microvolt = <400000>;
+						regulator-max-microvolt = <1193750>;
+						regulator-enable-ramp-delay = <200>;
+						regulator-ramp-delay = <5000>;
+					};
+
+					mt6359p_vcore_reg: buck-vcore {
+						regulator-name = "vcore";
+						regulator-min-microvolt = <400000>;
+						regulator-max-microvolt = <1193750>;
+						regulator-ramp-delay = <5000>;
+						regulator-enable-ramp-delay = <200>;
+						regulator-always-on;
+					};
+
+					mt6359p_vio18_reg: ldo-vio18 {
+						regulator-name = "vio18";
+						regulator-min-microvolt = <1700000>;
+						regulator-max-microvolt = <1900000>;
+						regulator-always-on;
+					};
+
+					mt6359p_vusb_reg: ldo-vusb {
+						regulator-name = "vusb";
+						regulator-min-microvolt = <3000000>;
+						regulator-max-microvolt = <3000000>;
+						regulator-always-on;
+					};
+
+					mt6359p_vemc_reg: ldo-vemc {
+						regulator-name = "vemc";
+						regulator-min-microvolt = <2900000>;
+						regulator-max-microvolt = <3300000>;
+					};
+
+					mt_pmic_vcamio_ldo_reg: ldo-vcamio {
+						regulator-name = "vcamio";
+						regulator-min-microvolt = <1700000>;
+						regulator-max-microvolt = <1900000>;
+					};
+
+					mt6359p_va09_reg: ldo-va09 {
+						regulator-name = "va09";
+						regulator-min-microvolt = <800000>;
+						regulator-max-microvolt = <1200000>;
+					};
+
+					mt6359p_vufs_reg: ldo-vufs {
+						regulator-name = "vufs";
+						regulator-min-microvolt = <1700000>;
+						regulator-max-microvolt = <1900000>;
+						regulator-always-on;
+					};
+
+					mt6359p_vsram_others_reg: ldo-vsram-others {
+						regulator-name = "vsram_others";
+						regulator-min-microvolt = <500000>;
+						regulator-max-microvolt = <1193750>;
+						regulator-always-on;
+					};
+
+					mt6359p_vsram_proc1_reg: ldo-vsram-proc1 {
+						regulator-name = "vsram_proc1";
+						regulator-min-microvolt = <500000>;
+						regulator-max-microvolt = <1293750>;
+						regulator-ramp-delay = <7500>;
+						regulator-enable-ramp-delay = <240>;
+						regulator-always-on;
+					};
+
+					mt6359p_vsram_proc2_reg: ldo-vsram-proc2 {
+						regulator-name = "vsram_proc2";
+						regulator-min-microvolt = <500000>;
+						regulator-max-microvolt = <1293750>;
+						regulator-ramp-delay = <7500>;
+						regulator-enable-ramp-delay = <240>;
+						regulator-always-on;
+					};
+
+					mt6359p_vcn18_reg: ldo-vcn18 {
+						regulator-name = "vcn18";
+						regulator-min-microvolt = <1800000>;
+						regulator-max-microvolt = <1800000>;
+						regulator-enable-ramp-delay = <240>;
+					};
+
+					mt6359p_vcn33_1_wifi_reg: ldo-vcn33-1-wifi {
+						regulator-name = "vcn33_1_wifi";
+						regulator-min-microvolt = <2800000>;
+						regulator-max-microvolt = <3500000>;
+						regulator-enable-ramp-delay = <240>;
+					};
+
+					mt6359p_vcn33_2_wifi_reg: ldo-vcn33-2-wifi {
+						regulator-name = "vcn33_2_wifi";
+						regulator-min-microvolt = <2800000>;
+						regulator-max-microvolt = <3500000>;
+						regulator-enable-ramp-delay = <240>;
+					};
+				};
+
+				mtk_gauge: mtk-gauge {
+					compatible = "mediatek,mt6359p-gauge";
+					bootmode = <&chosen>;
+					io-channels = <&mt6359p_auxadc AUXADC_BAT_TEMP>,
+						      <&mt6359p_auxadc AUXADC_BATADC>,
+						      <&mt6359p_auxadc AUXADC_VBIF>,
+						      <&mt6359p_auxadc AUXADC_IMP>,
+						      <&mt6359p_auxadc AUXADC_IMIX_R>;
+					io-channel-names = "pmic_battery_temp",
+							   "pmic_battery_voltage",
+							   "pmic_bif_voltage",
+							   "pmic_ptim_voltage",
+							   "pmic_ptim_r";
+					nvmem-cells = <&fg_init>, <&fg_soc>;
+					nvmem-cell-names = "initialization", "state-of-charge";
+				};
+			};
+		};
+
+		dvfsrc: dvfsrc@10012000 {
+			compatible = "mediatek,mt6785-dvfsrc";
+			reg = <0 0x10012000 0 0x1000>,
+			      <0 0x10006000 0 0x1000>;
+			reg-names = "dvfsrc", "spm";
+			interrupts = <GIC_SPI 240 IRQ_TYPE_LEVEL_HIGH>;
+			#interconnect-cells = <1>;
+
+			dvfsrc_vcore: dvfsrc-vcore {
+				regulator-name = "dvfsrc-vcore";
+				regulator-min-microvolt = <650000>;
+				regulator-max-microvolt = <825000>;
+				regulator-always-on;
+			};
+
+			dvfsrc_vscp: dvfsrc-vscp {
+				regulator-name = "dvfsrc-vscp";
+				regulator-min-microvolt = <650000>;
+				regulator-max-microvolt = <825000>;
+				regulator-always-on;
+			};
+
+			dvfsrc_freq_opp5: opp5 {
+				opp-peak-KBps = <2500000>;
+			};
+
+			dvfsrc_freq_opp4: opp4 {
+				opp-peak-KBps = <3800000>;
+			};
+
+			dvfsrc_freq_opp3: opp3 {
+				opp-peak-KBps = <5100000>;
+			};
+
+			dvfsrc_freq_opp2: opp2 {
+				opp-peak-KBps = <7600000>;
+			};
+
+			dvfsrc_freq_opp1: opp1 {
+				opp-peak-KBps = <10200000>;
+			};
+
+			dvfsrc_freq_opp0: opp0 {
+				opp-peak-KBps = <11900000>;
+			};
+
+			dvfsrc-helper {
+				compatible = "mediatek,dvfsrc-helper";
+				vcore-supply = <&mt6359p_vcore_reg>;
+				rc-vcore-supply = <&dvfsrc_vcore>;
+				rc-vscp-supply = <&dvfsrc_vscp>;
+				interconnects = <&dvfsrc MT6873_MASTER_DBGIF &dvfsrc MT6873_SLAVE_DDR_EMI>,
+						<&dvfsrc MT6873_MASTER_DBGIF &dvfsrc MT6873_SLAVE_DDR_EMI>,
+						<&dvfsrc MT6873_MASTER_HRT_DBGIF &dvfsrc MT6873_SLAVE_HRT_DDR_EMI>;
+				interconnect-names = "icc-bw", "icc-perf-bw", "icc-hrt-bw";
+				required-opps = <&dvfsrc_freq_opp0>,
+						<&dvfsrc_freq_opp1>,
+						<&dvfsrc_freq_opp2>,
+						<&dvfsrc_freq_opp3>,
+						<&dvfsrc_freq_opp4>,
+						<&dvfsrc_freq_opp5>;
+			};
+		};
+
+		cm_mgr: cm_mgr@c530000 {
+			compatible = "mediatek,mt6785-cm_mgr";
+			reg = <0 0x0c530000 0 0x9000>;
+			reg-names = "cm_mgr_base";
+			interconnects = <&dvfsrc MT6873_MASTER_MCUSYS &dvfsrc MT6873_SLAVE_DDR_EMI>;
+			interconnect-names = "cm-perf-bw";
+			required-opps = <&dvfsrc_freq_opp0>,
+					<&dvfsrc_freq_opp1>,
+					<&dvfsrc_freq_opp2>,
+					<&dvfsrc_freq_opp3>,
+					<&dvfsrc_freq_opp4>,
+					<&dvfsrc_freq_opp5>;
+
+			cm_mgr,cp_down = <120 120 40 60>;
+			cm_mgr,cp_up = <120 120 100 100>;
+			cm_mgr,dt_down = <3 0 0 0>;
+			cm_mgr,dt_up = <0 0 0 0>;
+			cm_mgr,vp_down = <100 100 100 100>;
+			cm_mgr,vp_up = <100 100 100 100>;
+		};
+
+		systimer: timer@10017000 {
+			compatible = "mediatek,mt6785-timer",
+				     "mediatek,mt6765-timer";
+			reg = <0 0x10017000 0 0x1000>;
+			interrupts = <GIC_SPI 224 IRQ_TYPE_LEVEL_HIGH>;
+			clocks = <&clk13m>;
+		};
+
+		iommu: iommu@10220000 {
+			compatible = "mediatek,mt6785-m4u";
+			reg = <0 0x10220000 0 0x4000>;
+			interrupts = <GIC_SPI 187 IRQ_TYPE_LEVEL_LOW>;
+			iommu_id = <0>;
+			iommu_type = "mm";
+			mediatek,larbs = <&smi_larb0 &smi_larb1
+					  &smi_larb2 &smi_larb3
+					  &smi_larb4 &smi_larb5
+					  &smi_larb6 &smi_larb7>;
+			#iommu-cells = <1>;
+			status = "okay";
+		};
+
+		vpu_iommu: iommu@1024f000 {
+			compatible = "mediatek,mt6785-vpu-iommu";
+			reg = <0 0x1024f000 0 0x1000>;
+			interrupts = <GIC_SPI 192 IRQ_TYPE_LEVEL_LOW>;
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_VPU_VCORE>;
+			iommu_id = <0>;
+			iommu_type = "apu";
+			#iommu-cells = <1>;
+			status = "okay";
+		};
+
+		gce: mailbox@10228000 {
+			compatible = "mediatek,mt6785-gce";
+			reg = <0 0x10228000 0 0x4000>;
+			interrupts = <GIC_SPI 185 IRQ_TYPE_LEVEL_LOW>;
+			#mbox-cells = <3>;
+			#gce-event-cells = <1>;
+			#gce-subsys-cells = <2>;
+			cpr-not-support-cookie;
+			default-tokens = /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_0>,
+					 /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_1>,
+					 /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_2>,
+					 /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_3>,
+					 /bits/ 16 <CMDQ_SYNC_TOKEN_GPR_SET_4>,
+					 /bits/ 16 <CMDQ_SYNC_RESOURCE_WROT0>,
+					 /bits/ 16 <CMDQ_SYNC_RESOURCE_WROT1>;
+			clocks = <&infracfg_ao INFRACFG_AO_GCE_CG>,
+				 <&infracfg_ao INFRACFG_AO_GCE_26M_CG>;
+			clock-names = "gce", "gce-timer";
+			status = "okay";
+		};
+
+		auxadc: auxadc@11001000 {
+			compatible = "mediatek,mt6785-auxadc",
+				     "mediatek,mt6765-auxadc";
+			reg = <0 0x11001000 0 0x1000>;
+			interrupts = <GIC_SPI 64 IRQ_TYPE_EDGE_FALLING>;
+			clocks = <&infracfg_ao INFRACFG_AO_AUXADC_CG>;
+			clock-names = "main";
+			#io-channel-cells = <1>;
+			mediatek,cali-en-bit = <20>;
+			mediatek,cali-ge-bit = <10>;
+			mediatek,cali-oe-bit = <0>;
+			mediatek,cali-efuse-reg-offset = <0x1a8>;
+			nvmem = <&efuse>;
+			nvmem-names = "mtk_efuse";
+		};
+
+		apuart0: serial@11002000 {
+			compatible = "mediatek,mt6577-uart";
+			reg = <0 0x11002000 0 0x1000>;
+			interrupts = <GIC_SPI 115 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&clk26m>, <&infracfg_ao INFRACFG_AO_UART0_CG>;
+			clock-names = "baud", "bus";
+		};
+
+		apuart1: serial@11003000 {
+			compatible = "mediatek,mt6577-uart";
+			reg = <0 0x11003000 0 0x1000>;
+			interrupts = <GIC_SPI 116 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&clk26m>, <&infracfg_ao INFRACFG_AO_UART1_CG>;
+			clock-names = "baud", "bus";
+			status = "disabled";
+		};
+
+		i2c0: i2c@11007000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11007000 0 0x1000>,
+			      <0 0x11000080 0 0x80>;
+			interrupts = <GIC_SPI 105 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C0_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>;
+			clock-names = "main", "dma";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c0_pins>;
+			scl-gpio-id = <51>;
+			sda-gpio-id = <52>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			touchscreen@38 {
+				compatible = "focaltech,ft3418";
+				reg = <0x38>;
+				interrupt-parent = <&pio>;
+				interrupts = <1 IRQ_TYPE_EDGE_FALLING>;
+				reset-gpios = <&pio 2 GPIO_ACTIVE_LOW>;
+				vdd-supply = <&mt6360_ldo2>;
+				touchscreen-size-x = <1080>;
+				touchscreen-size-y = <2400>;
+			};
+
+			goodix-gtx8@5d {
+				compatible = "goodix,gt9885", "goodix,gt9886";
+				reg = <0x5d>;
+				vtouch-supply = <&mt6360_ldo2>;
+				goodix,reset-gpio = <&pio 2 0x0>;
+				goodix,irq-gpio = <&pio 1 0x0>;
+				goodix,irq-flags = <2>;
+				goodix,panel-max-id = <10>;
+				goodix,panel-max-x = <1080>;
+				goodix,panel-max-y = <2400>;
+				goodix,panel-max-w = <255>;
+				goodix,panel-max-p = <255>;
+				goodix,power-on-delay-us = <300000>;
+				goodix,power-off-delay-us = <5000>;
+				goodix,firmware-name = "goodix_firmware.bin";
+				goodix,cfg-name = "goodix_cfg_group.bin";
+			};
+		};
+
+		i2c3: i2c@1100f000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x1100f000 0 0x1000>,
+			      <0 0x11000300 0 0x80>;
+			interrupts = <GIC_SPI 108 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C3_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>;
+			clock-names = "main", "dma";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c3_pins>;
+			scl-gpio-id = <55>;
+			sda-gpio-id = <56>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			st21nfc: st21nfc@8 {
+				compatible = "st,st21nfc";
+				reg = <0x08>;
+				irq-gpios = <&pio 31 GPIO_ACTIVE_HIGH>;
+				reset-gpios = <&pio 32 GPIO_ACTIVE_HIGH>;
+				status = "okay";
+			};
+		};
+
+		lvts: lvts@1100b000 {
+			compatible = "mediatek,mt6785-lvts";
+			reg = <0 0x1100b000 0 0x1000>;
+			interrupts = <GIC_SPI 100 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_THERM_CG>;
+			clock-names = "lvts_clk";
+			nvmem-cells = <&lvts_e_data1>, <&lvts_e_data2>,
+				      <&lvts_e_data3>;
+			nvmem-cell-names = "e_data1", "e_data2", "e_data3";
+		};
+
+		i2c9: i2c@11015000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11015000 0 0x1000>,
+			      <0 0x11000800 0 0x80>;
+			interrupts = <GIC_SPI 114 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C0_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>;
+			clock-names = "main", "dma";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			aw87xxx_pa_5B@5b {
+				compatible = "awinic,aw87xxx_pa";
+				reg = <0x5b>;
+				reset-gpio = <&pio 24 0>;
+				monitor-flag = <1>;
+				pa-channel = <0>;
+				monitor-timer-val = <3000>;
+				monitor-timer-count-max = <5>;
+				status = "okay";
+			};
+
+			aw87xxx_pa_58@58 {
+				compatible = "awinic,aw87xxx_pa";
+				reg = <0x58>;
+				monitor-flag = <1>;
+				pa-channel = <1>;
+				monitor-timer-val = <3000>;
+				monitor-timer-count-max = <5>;
+				status = "okay";
+			};
+		};
+
+		audio: audio@11210000 {
+			compatible = "mediatek,mt6785-audio", "syscon";
+			reg = <0 0x11210000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		i2c5: i2c@11016000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11016000 0 0x1000>,
+			      <0 0x11000500 0 0x80>;
+			interrupts = <GIC_SPI 110 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C0_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C5_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <3400000>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c5_pins>;
+			scl-gpio-id = <28>;
+			sda-gpio-id = <29>;
+			mediatek,use-push-pull;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			subpmic_mtk: mt6360@34 {
+				compatible = "mediatek,mt6360";
+				reg = <0x34>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&mt6360_irq_pins>;
+				interrupt-controller;
+				#interrupt-cells = <2>;
+				interrupt-parent = <&pio>;
+				interrupts = <16 IRQ_TYPE_LEVEL_LOW>;
+				interrupt-names = "IRQB";
+
+				mt6360_chg: chg {
+					compatible = "mediatek,mt6360-chg";
+					vinovp = <14500000>;
+					io-channels = <&mt6360_adc 0>, <&mt6360_adc 1>,
+						      <&mt6360_adc 3>, <&mt6360_adc 4>,
+						      <&mt6360_adc 5>, <&mt6360_adc 6>,
+						      <&mt6360_adc 8>, <&mt6360_adc 10>;
+					io-channel-names = "USBID", "VBUSDIV5", "VSYS", "VBAT",
+							   "IBUS", "IBAT", "TEMP_JC", "TS";
+					chg_name = "primary_chg";
+					ichg = <2000000>;
+					aicr = <500000>;
+					mivr = <4400000>;
+					cv = <4450000>;
+					ieoc = <150000>;
+					safety_timer = <12>;
+					ircmp_resistor = <25000>;
+					ircmp_vclamp = <32000>;
+					en_te = <1>;
+					en_wdt = <1>;
+					aicc_once = <1>;
+					post_aicc = <1>;
+					batoc_notify = <0>;
+					charger = <&mt6360_chg>;
+					bc12_ref = <&mtk_ctd>;
+					phys = <&u2port0 PHY_TYPE_USB2>;
+					phy-names = "usb2-phy";
+
+					otg_vbus: usb-otg-vbus {
+						regulator-compatible = "usb-otg-vbus";
+						regulator-name = "usb-otg-vbus";
+						regulator-min-microvolt = <4425000>;
+						regulator-max-microvolt = <5825000>;
+						regulator-min-microamp = <500000>;
+						regulator-max-microamp = <3000000>;
+					};
+				};
+
+				mt6360_adc: adc {
+					compatible = "mediatek,mt6360-adc";
+					#io-channel-cells = <1>;
+				};
+
+				mt6360_led: led {
+					compatible = "mediatek,mt6360-led";
+					rgbon-sync = <0>;
+
+					fled {
+						#address-cells = <1>;
+						#size-cells = <0>;
+
+						flash@0 {
+							reg = <0>;
+							label = "mt6360_flash_ch1";
+							led-max-microamp = <400000>;
+							flash-max-microamp = <1500000>;
+							flash-max-timeout = <1248000>;
+							type = <0>;
+							ct = <0>;
+							part = <0>;
+						};
+
+						flash@1 {
+							reg = <1>;
+							label = "mt6360_flash_ch2";
+							led-max-microamp = <400000>;
+							flash-max-microamp = <1500000>;
+							flash-max-timeout = <1248000>;
+							type = <0>;
+							ct = <1>;
+							part = <0>;
+						};
+					};
+				};
+
+				mt6360_pmic: regulator {
+					compatible = "mt6360-regulator";
+					sdcard-hlact = <0>;
+
+					mt6360_buck1: buck1 {
+						regulator-compatible = "BUCK1";
+						regulator-name = "mt6360,buck1";
+						regulator-min-microvolt = <300000>;
+						regulator-max-microvolt = <1300000>;
+						regulator-always-on;
+					};
+
+					mt6360_buck2: buck2 {
+						regulator-compatible = "BUCK2";
+						regulator-name = "mt6360,buck2";
+						regulator-min-microvolt = <300000>;
+						regulator-max-microvolt = <1300000>;
+						regulator-always-on;
+					};
+
+					mt6360_ldo1: ldo1 {
+						regulator-compatible = "LDO1";
+						regulator-name = "VFP";
+						regulator-min-microvolt = <1200000>;
+						regulator-max-microvolt = <3600000>;
+					};
+
+					mt6360_ldo2: ldo2 {
+						regulator-compatible = "LDO2";
+						regulator-name = "vtp";
+						regulator-min-microvolt = <3000000>;
+						regulator-max-microvolt = <3000000>;
+					};
+
+					mt6360_ldo3: ldo3 {
+						regulator-compatible = "LDO3";
+						regulator-name = "mt6360,ldo3";
+						regulator-min-microvolt = <1200000>;
+						regulator-max-microvolt = <3600000>;
+					};
+
+					mt6360_ldo5: ldo5 {
+						regulator-compatible = "LDO5";
+						regulator-name = "mt6360,ldo5";
+						regulator-min-microvolt = <2700000>;
+						regulator-max-microvolt = <3600000>;
+					};
+
+					mt6360_ldo6: ldo6 {
+						regulator-compatible = "LDO6";
+						regulator-name = "mt6360,ldo6";
+						regulator-min-microvolt = <500000>;
+						regulator-max-microvolt = <2100000>;
+						regulator-always-on;
+					};
+
+					mt6360_ldo7: ldo7 {
+						regulator-compatible = "LDO7";
+						regulator-name = "mt6360,ldo7";
+						regulator-min-microvolt = <500000>;
+						regulator-max-microvolt = <2100000>;
+						regulator-always-on;
+					};
+				};
+			};
+
+			mt6360_typec: tcpc@4e {
+				compatible = "mediatek,mt6360_typec";
+				reg = <0x4e>;
+				mt-dual,supported_modes = <0>;
+				mt-tcpc,name = "type_c_port0";
+				mt-tcpc,role-def = <4>;
+				mt-tcpc,rp-level = <1>;
+				mt-tcpc,vconn-supply = <1>;
+				mt6360pd,intr-gpio = <&pio 7 0x0>;
+				mt6360pd,intr-gpio-num = <7>;
+				mt6360pd,pcb-gpio = <&pio 5 0x0>;
+				mt6360pd,pcb-gpio-num = <5>;
+				mt6360pd,pcb-gpio-polarity = <1>;
+				interrupt-parent = <&subpmic_mtk>;
+				interrupts = <64 0>;
+				interrupt-names = "usbid_evt";
+				charger = <&mt6360_chg>;
+				bootmode = <&chosen>;
+
+				pd-data {
+					pd,vid = <0x29cf>;
+					pd,pid = <0x6360>;
+					pd,source-cap-ext =
+						<0x636029cf 0x00000000 0x00000000
+						 0x00000000 0x00000000 0x07000000>;
+					pd,mfrs = "RichtekTCPC";
+					pd,charging-policy = <0x31>;
+					pd,source-pdo-size = <1>;
+					pd,source-pdo-data = <0x00019096>;
+					pd,sink-pdo-size = <1>;
+					pd,sink-pdo-data = <0x000190c8>;
+					pd,id-vdo-size = <6>;
+					pd,id-vdo-data = <0xd14029cf 0x0 0x63600000
+							  0x41800000 0x0 0x21800000>;
+				};
+			};
+		};
+
+		i2c7: i2c@1101a000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x1101a000 0 0x1000>,
+			      <0 0x11000680 0 0x80>;
+			interrupts = <GIC_SPI 112 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C7_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C0_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <100000>;
+			ch-offset-i2c = <0x100>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c7_pins>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			charger@51 {
+				compatible = "lionsemi,ln8000";
+				reg = <0x51>;
+				lionsemi,float-voltage-microvolt = <4460000>;
+				lionsemi,input-current-limit-microamp = <3050000>;
+				lionsemi,input-overvoltage-microvolt = <13000000>;
+			};
+
+			charger@65 {
+				compatible = "ti,bq2597x-standalone";
+				reg = <0x65>;
+				ti,bq2597x,bat-ovp-threshold = <4525>;
+				ti,bq2597x,bat-ocp-threshold = <7000>;
+				ti,bq2597x,bus-ovp-threshold = <12000>;
+				ti,bq2597x,bus-ocp-threshold = <3750>;
+				ti,bq2597x,ac-ovp-threshold = <14>;
+				sc8551,ac-ovp-threshold = <13>;
+				ti,bq2597x,sense-resistor-mohm = <5>;
+				ti,bq2597x,bat-therm-disable;
+				ti,bq2597x,bus-therm-disable;
+			};
+		};
+
+		i2c2: i2c@11009000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11009000 0 0x1000>,
+			      <0 0x11000180 0 0x180>;
+			interrupts = <GIC_SPI 107 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C2_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C0_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			ch-offset-i2c = <0x100>;
+			ch-offset-ccu = <0x200>;
+			i2c-offset-ap = <0x100>;
+			mediatek,control-rs-stop;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c2_pins>;
+			scl-gpio-id = <112>;
+			sda-gpio-id = <113>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			camera_main_mtk: camera_main@1a {
+				compatible = "mediatek,camera_main";
+				reg = <0x1a>;
+				status = "okay";
+			};
+			camera_main_af_mtk: camera_main_af@c {
+				compatible = "mediatek,camera_main_af";
+				reg = <0x0c>;
+				status = "okay";
+			};
+			camera_main_eeprom_mtk: camera_main_eeprom@50 {
+				compatible = "mediatek,camera_main_eeprom", "mediatek,camera_eeprom";
+				reg = <0x50>;
+				status = "okay";
+			};
+			camera_main_three_mtk: camera_main_three@3a {
+				compatible = "mediatek,camera_main_three";
+				reg = <0x3a>;
+				status = "okay";
+			};
+			ccu_sensor_i2c_2_hw_mtk: ccu_sensor_i2c_2_hw@33 {
+				compatible = "mediatek,ccu_sensor_i2c_2_hw";
+				reg = <0x33>;
+				status = "okay";
+			};
+			camera_main_three_eeprom_mtk: camera_main_three_eeprom@52 {
+				compatible = "mediatek,camera_main_three_eeprom", "mediatek,camera_eeprom";
+				reg = <0x52>;
+				status = "okay";
+			};
+		};
+
+		i2c4: i2c@11011000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11011000 0 0x1000>,
+			      <0 0x11000380 0 0x180>;
+			interrupts = <GIC_SPI 109 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C4_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C0_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			ch-offset-i2c = <0x100>;
+			ch-offset-ccu = <0x200>;
+			i2c-offset-ap = <0x100>;
+			mediatek,control-rs-stop;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c4_pins>;
+			scl-gpio-id = <110>;
+			sda-gpio-id = <111>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			camera_sub_two_mtk: camera_sub_two@21 {
+				compatible = "mediatek,camera_sub_two";
+				reg = <0x21>;
+				status = "okay";
+			};
+			camera_sub_mtk: camera_sub@2d {
+				compatible = "mediatek,camera_sub";
+				reg = <0x2d>;
+				status = "okay";
+			};
+			camera_sub_eeprom_mtk: camera_sub_eeprom@52 {
+				compatible = "mediatek,camera_sub_eeprom", "mediatek,camera_eeprom";
+				reg = <0x52>;
+				status = "okay";
+			};
+			camera_main_two_mtk: camera_main_two@10 {
+				compatible = "mediatek,camera_main_two";
+				reg = <0x10>;
+				status = "okay";
+			};
+			ccu_sensor_i2c_4_hw_mtk: ccu_sensor_i2c_4_hw@36 {
+				compatible = "mediatek,ccu_sensor_i2c_4_hw";
+				reg = <0x36>;
+				status = "okay";
+			};
+			camera_main_two_af_mtk: camera_main_two_af@c {
+				compatible = "mediatek,camera_main_two_af";
+				reg = <0x0c>;
+				status = "okay";
+			};
+			camera_main_two_eeprom_mtk: camera_main_two_eeprom@50 {
+				compatible = "mediatek,camera_main_two_eeprom", "mediatek,camera_eeprom";
+				reg = <0x50>;
+				status = "okay";
+			};
+		};
+
+		i2c6: i2c@11005000 {
+			compatible = "mediatek,mt6781-i2c",
+				     "mediatek,mt8183-i2c";
+			reg = <0 0x11005000 0 0x1000>,
+			      <0 0x11000580 0 0x100>;
+			interrupts = <GIC_SPI 111 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_I2C6_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>,
+				 <&infracfg_ao INFRACFG_AO_I2C0_CG>;
+			clock-names = "main", "dma", "arb";
+			clock-div = <1>;
+			clock-frequency = <400000>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			wl2866d: wl2866d@28 {
+				compatible = "xiaomi,wl2866d";
+				reg = <0x28>;
+				en-gpio = <&pio 195 0x0>;
+
+				wl2866d_dvdd1: wl2866d_dvdd1@0 {
+					offset = /bits/ 16 <0x00>;
+					regulator-name = "wl2866d_dvdd1";
+					regulator-min-microvolt = <600000>;
+					regulator-max-microvolt = <2130000>;
+					min-dropout-voltage = <80000>;
+					init-voltage = <1200000>;
+					iout_ua = <650000>;
+				};
+
+				wl2866d_dvdd2: wl2866d_dvdd2@1 {
+					offset = /bits/ 16 <0x01>;
+					regulator-name = "wl2866d_dvdd2";
+					regulator-min-microvolt = <600000>;
+					regulator-max-microvolt = <2130000>;
+					min-dropout-voltage = <72000>;
+					init-voltage = <1050000>;
+					iout_ua = <650000>;
+				};
+
+				wl2866d_avdd1: wl2866d_avdd1@2 {
+					offset = /bits/ 16 <0x02>;
+					regulator-name = "wl2866d_avdd1";
+					regulator-min-microvolt = <1200000>;
+					regulator-max-microvolt = <4387500>;
+					min-dropout-voltage = <90000>;
+					init-voltage = <2800000>;
+					iout_ua = <650000>;
+				};
+
+				wl2866d_avdd2: wl2866d_avdd2@3 {
+					offset = /bits/ 16 <0x03>;
+					regulator-name = "wl2866d_avdd2";
+					regulator-min-microvolt = <1200000>;
+					regulator-max-microvolt = <4387500>;
+					min-dropout-voltage = <90000>;
+					init-voltage = <2800000>;
+					iout_ua = <650000>;
+				};
+			};
+		};
+
+		imgsys: syscon@15020000 {
+			compatible = "mediatek,mt6785-imgsys", "syscon";
+			reg = <0 0x15020000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		imgsys_config: imgsys_config@15020000 {
+			compatible = "mediatek,imgsys";
+			reg = <0 0x15020000 0 0x1000>;
+			clocks = <&imgsys IMG_LARB5>,
+				 <&imgsys IMG_DIP>;
+			clock-names = "DIP_CG_IMG_LARB5",
+				      "DIP_CG_IMG_DIP";
+		};
+
+		dip1: dip@15022000 {
+			compatible = "mediatek,dip1";
+			reg = <0 0x15022000 0 0x6000>;
+			interrupts = <GIC_SPI 292 IRQ_TYPE_LEVEL_LOW>;
+			iommus = <&iommu M4U_PORT_IMGI>,
+				 <&iommu M4U_PORT_IMG2O>,
+				 <&iommu M4U_PORT_IMG3O>,
+				 <&iommu M4U_PORT_VIPI>,
+				 <&iommu M4U_PORT_LCEI>,
+				 <&iommu M4U_PORT_SMXI>,
+				 <&iommu M4U_PORT_SMXO>,
+				 <&iommu M4U_PORT_WPE0_RDMA1>,
+				 <&iommu M4U_PORT_WPE0_RDMA0>,
+				 <&iommu M4U_PORT_WPE0_WDMA>,
+				 <&iommu M4U_PORT_FDVT_RDB>,
+				 <&iommu M4U_PORT_FDVT_WRA>,
+				 <&iommu M4U_PORT_FDVT_RDA>,
+				 <&iommu M4U_PORT_WPE1_RDMA0>,
+				 <&iommu M4U_PORT_WPE1_RDMA1>,
+				 <&iommu M4U_PORT_WPE1_WDMA>,
+				 <&iommu M4U_PORT_DPE_RDMA>,
+				 <&iommu M4U_PORT_DPE_WDMA>,
+				 <&iommu M4U_PORT_MFB_RDMA0>,
+				 <&iommu M4U_PORT_MFB_RDMA1>,
+				 <&iommu M4U_PORT_MFB_WDMA>,
+				 <&iommu M4U_PORT_RSC_RDMA0>,
+				 <&iommu M4U_PORT_RSC_WDMA>,
+				 <&iommu M4U_PORT_OWE_RDMA>,
+				 <&iommu M4U_PORT_OWE_WDMA>,
+				 <&iommu M4U_PORT_FDVT_WRB>;
+		};
+
+		dpe: dpe@15028000 {
+			compatible = "mediatek,dpe";
+			reg = <0 0x15028000 0 0x1000>;
+			interrupts = <GIC_SPI 294 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_DPE>;
+			clock-names = "DPE_CG_IMG_DPE";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 13 0 CMDQ_THR_PRIO_1>;
+			gce-subsys = <&gce 0x15020000 SUBSYS_1502XXXX>;
+			gce-event-names = "dve_frame_done";
+			gce-events = <&gce CMDQ_EVENT_DVE_EOF>;
+		};
+
+		rsc: rsc@15029000 {
+			compatible = "mediatek,rsc";
+			reg = <0 0x15029000 0 0x1000>;
+			interrupts = <GIC_SPI 295 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_RSC>;
+			clock-names = "RSC_CLK_IMG_RSC";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 14 0 CMDQ_THR_PRIO_1>;
+			gce-subsys = <&gce 0x15020000 SUBSYS_1502XXXX>;
+			gce-event-names = "rsc_eof";
+			gce-events = <&gce CMDQ_EVENT_RSC_EOF>;
+		};
+
+		fdvt: fdvt@1502b000 {
+			compatible = "mediatek,fdvt";
+			reg = <0 0x1502b000 0 0x1000>;
+			interrupts = <GIC_SPI 293 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_FDVT>;
+			clock-names = "FD_CLK_IMG_FDVT";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+		};
+
+		owe: owe@1502c000 {
+			compatible = "mediatek,owe";
+			reg = <0 0x1502c000 0 0x1000>;
+			interrupts = <GIC_SPI 301 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_OWE>;
+			clock-names = "OWE_CLK_IMG_OWE";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 18 0 CMDQ_THR_PRIO_1>;
+			gce-subsys = <&gce 0x15020000 SUBSYS_1502XXXX>;
+			gce-event-names = "occ_done", "wmf_eof";
+			gce-events = <&gce CMDQ_EVENT_OCC_DONE>,
+				     <&gce CMDQ_EVENT_WMF_EOF>;
+		};
+
+		mfb: mfb@1502e000 {
+			compatible = "mediatek,mfb";
+			reg = <0 0x1502e000 0 0x1000>;
+			interrupts = <GIC_SPI 300 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&imgsys IMG_MFB>;
+			clock-names = "MFB_CLK_IMG_MFB";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			mediatek,larb = <&smi_larb5>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 11 0 CMDQ_THR_PRIO_1>;
+			gce-subsys = <&gce 0x15020000 SUBSYS_1502XXXX>;
+			gce-event-names = "mfb_done";
+			gce-events = <&gce CMDQ_EVENT_MFB_DONE>;
+		};
+
+		camsys: syscon@1a000000 {
+			compatible = "mediatek,mt6785-camsys", "syscon";
+			reg = <0 0x1a000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		ssusb: usb0@11201000 {
+			compatible = "mediatek,mt6785-mtu3", "mediatek,mtu3";
+			reg = <0 0x11201000 0 0x2e00>,
+			      <0 0x11203e00 0 0x100>;
+			reg-names = "mac", "ippc";
+			interrupts = <GIC_SPI 96 IRQ_TYPE_LEVEL_LOW>;
+			phys = <&u2port0 PHY_TYPE_USB2>,
+			       <&u3port0 PHY_TYPE_USB3>;
+			clocks = <&infracfg_ao INFRACFG_AO_USB_CG>,
+				 <&infracfg_ao INFRACFG_AO_SSUSB_XHCI_CG>;
+			clock-names = "sys_ck", "ref_ck";
+			vusb33-supply = <&mt6359p_vusb_reg>;
+			#address-cells = <2>;
+			#size-cells = <2>;
+			ranges;
+			dr_mode = "otg";
+			maximum-speed = "high-speed";
+			mediatek,u3p-dis-msk = <1>;
+			mediatek,force-vbus = <1>;
+			mediatek,clk-mgr;
+			usb-role-switch;
+			role-switch-default-mode = "none";
+			status = "okay";
+
+			port {
+				mtu3_drd_switch: endpoint@0 {
+					remote-endpoint = <&usb_role>;
+				};
+			};
+
+			usb_host: xhci0@11200000 {
+				compatible = "mediatek,mtk-xhci";
+				reg = <0 0x11200000 0 0x1000>;
+				reg-names = "mac";
+				interrupts = <GIC_SPI 97 IRQ_TYPE_LEVEL_LOW>;
+				clocks = <&infracfg_ao INFRACFG_AO_SSUSB_XHCI_CG>;
+				clock-names = "sys_ck";
+				status = "okay";
+			};
+		};
+
+		ufshci: ufshci@11270000 {
+			compatible = "mediatek,mt8183-ufshci";
+			reg = <0 0x11270000 0 0x2300>;
+			interrupts = <GIC_SPI 104 IRQ_TYPE_LEVEL_LOW>;
+			phys = <&ufsphy>;
+			clocks = <&infracfg_ao INFRACFG_AO_UFS_CG>,
+				 <&infracfg_ao INFRACFG_AO_UNIPRO_SCK_CG>,
+				 <&infracfg_ao INFRACFG_AO_UFS_MP_SAP_BCLK_CG>,
+				 <&infracfg_ao INFRACFG_AO_AES_UFSFDE_CG>,
+				 <&topckgen TOP_MUX_FAES_UFSFDE>,
+				 <&topckgen TOP_MAINPLL_D2_D4>,
+				 <&topckgen TOP_UNIVPLL_D3>;
+			clock-names = "ufs0-clock", "ufs0-unipro-clk",
+				      "ufs0-mp-clk", "ufs0-aes-clk",
+				      "crypt_mux", "crypt_lp", "crypt_perf";
+			freq-table-hz = <0 0>, <0 0>, <0 0>, <0 0>,
+					<0 0>, <0 0>, <0 0>;
+			lanes-per-direction = <2>;
+			mediatek,ufs-boost-crypt;
+			dvfsrc-vcore-supply = <&dvfsrc_vcore>;
+			boost-crypt-vcore-min = <725000>;
+			interconnects = <&dvfsrc MT6873_MASTER_UFS &dvfsrc MT6873_SLAVE_DDR_EMI>;
+			interconnect-names = "ufs-bw";
+			mediatek,ufs-qos;
+			mediatek,ufs-disable-mcq;
+			mediatek,ufs-disable-ah8;
+			mediatek,ufs-support-va09;
+			vcc-supply = <&mt6359p_vemc_reg>;
+			va09-supply = <&mt6359p_va09_reg>;
+			vccq2-supply = <&mt6359p_vufs_reg>;
+			resets = <&infracfg_rst 0>, <&infracfg_rst 1>,
+				 <&infracfg_rst 2>;
+			reset-names = "hci_rst", "unipro_rst", "crypto_rst";
+			mediatek,refclk_ctrl = <1>;
+			bootmode = <&chosen>;
+			status = "okay";
+		};
+
+		efuse: efuse@11c10000 {
+			compatible = "mediatek,devinfo";
+			reg = <0 0x11c10000 0 0x10000>;
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			efuse_segment: segment@78 {
+				reg = <0x78 0x4>;
+			};
+
+			lvts_e_data1: data1@1c0 {
+				reg = <0x1c0 0x4>;
+			};
+
+			lvts_e_data2: data2@1d8 {
+				reg = <0x1d8 0x8>;
+			};
+
+			lvts_e_data3: data3@280 {
+				reg = <0x280 0x34>;
+			};
+		};
+
+		u3phy: usb-phy@11e40000 {
+			compatible = "mediatek,generic-tphy-v2";
+			#address-cells = <2>;
+			#size-cells = <2>;
+			ranges;
+			status = "okay";
+
+			u2port0: usb2-phy@11e40000 {
+				reg = <0 0x11e40000 0 0x700>;
+				clocks = <&clk26m>, <&apmixed APMIXED_SSUSB26M>;
+				clock-names = "ref", "da_ref";
+				#phy-cells = <1>;
+				status = "okay";
+			};
+
+			u3port0: usb3-phy@11e40700 {
+				reg = <0 0x11e40700 0 0x900>;
+				clocks = <&clk26m>;
+				clock-names = "ref";
+				#phy-cells = <1>;
+				status = "okay";
+			};
+		};
+
+		mipi_tx0: dsi-phy@11e50000 {
+			compatible = "mediatek,mt6785-mipi-tx",
+				     "mediatek,mipi-tx";
+			reg = <0 0x11e50000 0 0x1000>;
+			clocks = <&clk26m>;
+			#clock-cells = <0>;
+			#phy-cells = <0>;
+			clock-output-names = "mipi_tx0_pll";
+			status = "okay";
+		};
+
+		ufsphy: ufs-phy@11fa0000 {
+			compatible = "mediatek,mt8183-ufsphy";
+			reg = <0 0x11fa0000 0 0xc000>;
+			#phy-cells = <0>;
+			status = "okay";
+		};
+
+		mali: mali@13040000 {
+			compatible = "mediatek,mt6785-mali", "arm,mali-valhall";
+			reg = <0 0x13040000 0 0x10000>;
+			interrupts = <GIC_SPI 309 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 310 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 311 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 312 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 313 IRQ_TYPE_LEVEL_LOW>;
+			interrupt-names = "GPU", "MMU", "JOB", "EVENT", "PWR";
+			ged-supply = <&ged>;
+			status = "okay";
+		};
+
+		mfgcfg: mfgcfg@13fbf000 {
+			compatible = "mediatek,mt6785-mfgcfg", "syscon";
+			reg = <0 0x13fbf000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		mfg2: mfg2 {
+			compatible = "mediatek,mt6785-mfg2";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG2>;
+		};
+
+		mfg3: mfg3 {
+			compatible = "mediatek,mt6785-mfg3";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG3>;
+		};
+
+		mfg4: mfg4 {
+			compatible = "mediatek,mt6785-mfg4";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG4>;
+		};
+
+		mfg5: mfg5 {
+			compatible = "mediatek,mt6785-mfg5";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_MFG5>;
+		};
+
+		gpufreq: gpufreq {
+			compatible = "mediatek,mt6785-gpufreq";
+			clocks = <&topckgen TOP_MUX_MFG>,
+				 <&topckgen TOP_MFGPLL_CK>,
+				 <&topckgen TOP_MAINPLL_D5>,
+				 <&mfgcfg MFGCFG_BG3D>;
+			clock-names = "clk_mux",
+				      "clk_main_parent",
+				      "clk_sub_parent",
+				      "subsys_mfg_cg";
+			_vgpu-supply = <&mt6359p_vgpu11_reg>;
+			_vsram_gpu-supply = <&mt6359p_vpu_reg>;
+			interconnects = <&dvfsrc MT6873_MASTER_GPUSYS &dvfsrc MT6873_SLAVE_DDR_EMI>;
+			interconnect-names = "gpu-bw";
+			status = "okay";
+		};
+
+		gpufreq_wrapper: gpufreq_wrapper {
+			compatible = "mediatek,gpufreq_wrapper";
+			gpueb-support = <0>;
+			status = "okay";
+		};
+
+		ged: ged {
+			compatible = "mediatek,ged";
+			gpufreq-supply = <&gpufreq>;
+		};
+
+		mmsys_config: syscon@14000000 {
+			compatible = "mediatek,mmsys_config",
+				     "mediatek,mt6785-mmsys_config",
+				     "syscon";
+			reg = <0 0x14000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		dispsys_config: dispsys_config@14000000 {
+			compatible = "mediatek,dispsys_config",
+				     "syscon",
+				     "mediatek,mt6785-mmsys";
+			reg = <0 0x14000000 0 0x1000>;
+			iommus = <&iommu M4U_PORT_DISP_OVL0_2L>;
+			mediatek,larb = <&smi_larb1>;
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
+			clocks = <&mmsys_config MMSYS_26M>,
+				 <&mmsys_config MMSYS_SMI_COMMON>,
+				 <&mmsys_config MMSYS_SMI_LARB0>,
+				 <&mmsys_config MMSYS_SMI_LARB1>;
+
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 0 0 CMDQ_THR_PRIO_4>,
+				 <&gce 5 0 CMDQ_THR_PRIO_4>,
+				 <&gce 2 0 CMDQ_THR_PRIO_4>,
+				 <&gce 3 CMDQ_NO_TIMEOUT CMDQ_THR_PRIO_2>,
+				 <&gce 4 0 CMDQ_THR_PRIO_4>,
+				 <&gce 6 0 CMDQ_THR_PRIO_3>;
+
+			gce-client-names = "CLIENT_CFG0",
+					   "CLIENT_CFG1",
+					   "CLIENT_CFG2",
+					   "CLIENT_TRIG_LOOP0",
+					   "CLIENT_SUB_CFG0",
+					   "CLIENT_DSI_CFG0";
+
+			gce-subsys = <&gce 0x14000000 SUBSYS_1400XXXX>,
+				     <&gce 0x14010000 SUBSYS_1401XXXX>,
+				     <&gce 0x14020000 SUBSYS_1402XXXX>;
+
+			gce-event-names = "disp_mutex0_eof",
+					  "disp_token_stream_dirty0",
+					  "disp_wait_dsi0_te",
+					  "disp_token_stream_eof0",
+					  "disp_dsi0_eof",
+					  "disp_token_esd_eof0",
+					  "disp_rdma0_eof0",
+					  "disp_wdma0_eof0",
+					  "disp_token_stream_block0",
+					  "disp_token_cabc_eof0",
+					  "disp_wdma0_eof2",
+					  "disp_dsi0_sof0";
+
+			gce-events = <&gce CMDQ_EVENT_MUTEX0_STREAM_EOF>,
+				     <&gce CMDQ_SYNC_TOKEN_CONFIG_DIRTY>,
+				     <&gce CMDQ_EVENT_DSI0_TE>,
+				     <&gce CMDQ_SYNC_TOKEN_STREAM_EOF>,
+				     <&gce CMDQ_EVENT_DISP_DSI0_EOF>,
+				     <&gce CMDQ_SYNC_TOKEN_ESD_EOF>,
+				     <&gce CMDQ_EVENT_DISP_RDMA0_EOF>,
+				     <&gce CMDQ_EVENT_DISP_WDMA0_EOF>,
+				     <&gce CMDQ_SYNC_TOKEN_STREAM_BLOCK>,
+				     <&gce CMDQ_SYNC_TOKEN_CABC_EOF>,
+				     <&gce CMDQ_EVENT_DISP_WDMA0_EOF>,
+				     <&gce CMDQ_EVENT_DISP_DSI0_SOF>;
+
+			helper-name = "MTK_DRM_OPT_STAGE",
+				      "MTK_DRM_OPT_USE_CMDQ",
+				      "MTK_DRM_OPT_USE_M4U",
+				      "MTK_DRM_OPT_MMQOS_SUPPORT",
+				      "MTK_DRM_OPT_MMDVFS_SUPPORT",
+				      "MTK_DRM_OPT_SODI_SUPPORT",
+				      "MTK_DRM_OPT_IDLE_MGR",
+				      "MTK_DRM_OPT_USE_PQ",
+				      "MTK_DRM_OPT_ESD_CHECK_RECOVERY",
+				      "MTK_DRM_OPT_ESD_CHECK_SWITCH",
+				      "MTK_DRM_OPT_PRESENT_FENCE",
+				      "MTK_DRM_OPT_HRT",
+				      "MTK_DRM_OPT_HRT_MODE",
+				      "MTK_DRM_OPT_OVL_WCG",
+				      "MTK_DRM_OPT_RPO",
+				      "MTK_DRM_OPT_DYN_MIPI_CHANGE",
+				      "MTK_DRM_OPT_RES_SWITCH",
+				      "MTK_DRM_OPT_VIRTUAL_DISP";
+
+			helper-value = <0>, /* MTK_DRM_OPT_STAGE */
+				       <1>, /* MTK_DRM_OPT_USE_CMDQ */
+				       <1>, /* MTK_DRM_OPT_USE_M4U */
+				       <0>, /* MTK_DRM_OPT_MMQOS_SUPPORT */
+				       <0>, /* MTK_DRM_OPT_MMDVFS_SUPPORT */
+				       <0>, /* MTK_DRM_OPT_SODI_SUPPORT */
+				       <0>, /* MTK_DRM_OPT_IDLE_MGR */
+				       <0>, /* MTK_DRM_OPT_USE_PQ */
+				       <0>, /* MTK_DRM_OPT_ESD_CHECK_RECOVERY */
+				       <0>, /* MTK_DRM_OPT_ESD_CHECK_SWITCH */
+				       <1>, /* MTK_DRM_OPT_PRESENT_FENCE */
+				       <1>, /* MTK_DRM_OPT_HRT */
+				       <0>, /* MTK_DRM_OPT_HRT_MODE */
+				       <1>, /* MTK_DRM_OPT_OVL_WCG */
+				       <0>, /* MTK_DRM_OPT_RPO */
+				       <0>, /* MTK_DRM_OPT_DYN_MIPI_CHANGE */
+				       <0>, /* MTK_DRM_OPT_RES_SWITCH */
+				       <1>; /* MTK_DRM_OPT_VIRTUAL_DISP */
+
+			interconnects = <&dvfsrc MT6873_MASTER_HRT_MM_DISP &dvfsrc MT6873_SLAVE_HRT_DDR_EMI>;
+			interconnect-names = "disp_hrt_qos";
+
+			status = "okay";
+		};
+
+		disp_ovl0: disp_ovl0@14008000 {
+			compatible = "mediatek,mt6785-disp-ovl";
+			reg = <0 0x14008000 0 0x1000>;
+			interrupts = <GIC_SPI 249 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_OVL0>;
+			mediatek,larb = <&smi_larb0>;
+			mediatek,smi-id = <0>;
+			iommus = <&iommu M4U_PORT_DISP_OVL0>,
+				 <&iommu M4U_PORT_DISP_OVL0_HDR>;
+			status = "okay";
+		};
+
+		disp_ovl0_2l: disp_ovl0_2l@14009000 {
+			compatible = "mediatek,mt6785-disp-ovl";
+			reg = <0 0x14009000 0 0x1000>;
+			interrupts = <GIC_SPI 250 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_OVL0_2L>;
+			mediatek,larb = <&smi_larb1>;
+			mediatek,smi-id = <1>;
+			iommus = <&iommu M4U_PORT_DISP_OVL0_2L>,
+				 <&iommu M4U_PORT_DISP_OVL0_2L_HDR>;
+			status = "okay";
+		};
+
+		disp_rdma0: disp_rdma0@1400b000 {
+			compatible = "mediatek,mt6785-disp-rdma";
+			reg = <0 0x1400b000 0 0x1000>;
+			interrupts = <GIC_SPI 252 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_RDMA0>;
+			mediatek,larb = <&smi_larb0>;
+			mediatek,smi-id = <0>;
+			iommus = <&iommu M4U_PORT_DISP_RDMA0>;
+			status = "okay";
+		};
+
+		disp_wdma0: disp_wdma0@1400d000 {
+			compatible = "mediatek,mt6785-disp-wdma";
+			reg = <0 0x1400d000 0 0x1000>;
+			interrupts = <GIC_SPI 254 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_WDMA0>;
+			mediatek,larb = <&smi_larb0>;
+			mediatek,smi-id = <0>;
+			iommus = <&iommu M4U_PORT_DISP_WDMA0>;
+			status = "okay";
+		};
+
+		disp_color0: disp_color0@1400e000 {
+			compatible = "mediatek,mt6785-disp-color";
+			reg = <0 0x1400e000 0 0x1000>;
+			interrupts = <GIC_SPI 255 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_COLOR0>;
+			doze-bypass = <1>;
+			status = "okay";
+		};
+
+		disp_ccorr0: disp_ccorr0@1400f000 {
+			compatible = "mediatek,mt6785-disp-ccorr";
+			reg = <0 0x1400f000 0 0x1000>;
+			interrupts = <GIC_SPI 256 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_CCORR0>;
+			ccorr-bit = <12>;
+			ccorr-num-per-pipe = <1>;
+			ccorr-linear-per-pipe = <0x01>;
+			ccorr-prim-force-linear = <0x0>;
+			ccorr-linear = <1>;
+			doze-bypass = <0x10001>;
+			status = "okay";
+		};
+
+		disp_aal0: disp_aal0@14010000 {
+			compatible = "mediatek,mt6785-disp-aal";
+			reg = <0 0x14010000 0 0x1000>;
+			interrupts = <GIC_SPI 257 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_AAL0>;
+			mtk-aal-support = <1>;
+			mtk-dre30-support = <0>;
+			mtk-cabc-no-support = <1>;
+			doze-bypass = <0x10001>;
+			status = "okay";
+		};
+
+		disp_gamma0: disp_gamma0@14011000 {
+			compatible = "mediatek,mt6785-disp-gamma";
+			reg = <0 0x14011000 0 0x1000>;
+			interrupts = <GIC_SPI 258 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_GAMMA0>;
+			gamma-data-mode = <0>;
+			status = "okay";
+		};
+
+		disp_dither0: disp_dither0@14012000 {
+			compatible = "mediatek,mt6785-disp-dither";
+			reg = <0 0x14012000 0 0x1000>;
+			interrupts = <GIC_SPI 259 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_DITHER0>;
+			pure-clr-det = <0>;
+			pure-clr-num = <7>;
+			pure-clr-rgb = <255 0 0
+					0 255 0
+					0 0 255
+					255 255 0
+					255 0 255
+					0 255 255
+					255 255 255>;
+			status = "okay";
+		};
+
+		dsi0: dsi@14014000 {
+			compatible = "mediatek,mt6785-dsi";
+			reg = <0 0x14014000 0 0x1000>;
+			interrupts = <GIC_SPI 260 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DSI0_MM_CK>,
+				 <&mmsys_config MMSYS_DSI0_IF_CK>,
+				 <&mipi_tx0>;
+			clock-names = "engine", "digital", "hs";
+			phys = <&mipi_tx0>;
+			phy-names = "dphy";
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+
+			port {
+				dsi0_out: endpoint {
+					remote-endpoint = <&panel_in>;
+				};
+			};
+
+			panel@0 {
+				compatible = "samsung,s6e8fc0-k7-38-0c-0a";
+				reg = <0>;
+				reset-gpios = <&pio 44 GPIO_ACTIVE_LOW>;
+				vci-supply = <&panel_vddi_1v8>;
+				vdd-supply = <&panel_avdd_3v0>;
+				status = "okay";
+
+				port {
+					panel_in: endpoint {
+						remote-endpoint = <&dsi0_out>;
+					};
+				};
+			};
+		};
+
+		disp_mutex: disp_mutex@14016000 {
+			compatible = "mediatek,mt6785-disp-mutex";
+			reg = <0 0x14016000 0 0x1000>;
+			interrupts = <GIC_SPI 241 IRQ_TYPE_LEVEL_LOW>;
+			status = "okay";
+		};
+
+		smi_larb0: larb@14017000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x14017000 0 0x1000>;
+			mediatek,larb-id = <0>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&mmsys_config MMSYS_SMI_LARB0>,
+				 <&mmsys_config MMSYS_SMI_LARB0>;
+			clock-names = "apb", "smi";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
+			init-power-on;
+			status = "okay";
+		};
+
+		smi_larb1: larb@14018000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x14018000 0 0x1000>;
+			mediatek,larb-id = <1>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&mmsys_config MMSYS_SMI_LARB1>,
+				 <&mmsys_config MMSYS_SMI_LARB1>;
+			clock-names = "apb", "smi";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
+			init-power-on;
+			status = "okay";
+		};
+
+		vdec_gcon: vdec_gcon@16000000 {
+			compatible = "mediatek,mt6785-vdec", "syscon";
+			reg = <0 0x16000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		smi_larb2: larb@16010000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x16010000 0 0x1000>;
+			interrupts = <GIC_SPI 330 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,larb-id = <2>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&vdec_gcon VDEC_LARB1>,
+				 <&vdec_gcon VDEC_LARB1>;
+			clock-names = "apb", "smi";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_VDE>;
+			status = "okay";
+		};
+
+		venc_gcon: venc_gcon@17000000 {
+			compatible = "mediatek,mt6785-venc", "syscon";
+			reg = <0 0x17000000 0 0x1000>;
+			#clock-cells = <1>;
+		};
+
+		smi_larb3: larb@17010000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x17010000 0 0x1000>;
+			interrupts = <GIC_SPI 269 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,larb-id = <3>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&venc_gcon VENC_GCON_LARB>,
+				 <&venc_gcon VENC_GCON_LARB>;
+			clock-names = "apb", "smi";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_VEN>;
+			status = "okay";
+		};
+
+		smi_larb4: larb@1502f000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x1502f000 0 0x1000>;
+			interrupts = <GIC_SPI 299 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,larb-id = <4>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&imgsys IMG_LARB4>,
+				 <&imgsys IMG_LARB4>;
+			clock-names = "apb", "smi";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			status = "okay";
+		};
+
+		smi_larb5: larb@15021000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x15021000 0 0x1000>;
+			interrupts = <GIC_SPI 291 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,larb-id = <5>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&imgsys IMG_LARB5>,
+				 <&imgsys IMG_LARB5>,
+				 <&mmsys_config MMSYS_GALS_IMG2MM>;
+			clock-names = "apb", "smi", "gals";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_ISP>;
+			status = "okay";
+		};
+
+		smi_larb6: larb@1a001000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x1a001000 0 0x1000>;
+			interrupts = <GIC_SPI 272 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,larb-id = <6>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&camsys CAMSYS_LARB6_CGPDN>,
+				 <&camsys CAMSYS_LARB6_CGPDN>,
+				 <&mmsys_config MMSYS_GALS_CAM2MM>;
+			clock-names = "apb", "smi", "gals";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_CAM>;
+			status = "okay";
+		};
+
+		smi_larb7: larb@1a002000 {
+			compatible = "mediatek,mt6785-smi-larb";
+			reg = <0 0x1a002000 0 0x1000>;
+			interrupts = <GIC_SPI 287 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,larb-id = <7>;
+			mediatek,smi-supply = <&smi_common 0>;
+			clocks = <&camsys CAMSYS_LARB7_CGPDN>,
+				 <&camsys CAMSYS_LARB7_CGPDN>,
+				 <&mmsys_config MMSYS_GALS_CCU2MM>;
+			clock-names = "apb", "smi", "gals";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_CAM>;
+			status = "okay";
+		};
+
+		cam_mem: cam_mem {
+			compatible = "mediatek,cam_mem";
+			iommus = <&iommu M4U_PORT_IMGO>,
+				 <&iommu M4U_PORT_RRZO>,
+				 <&iommu M4U_PORT_AAO>,
+				 <&iommu M4U_PORT_AFO>,
+				 <&iommu M4U_PORT_LSCI_0>,
+				 <&iommu M4U_PORT_LSCI_1>,
+				 <&iommu M4U_PORT_PDO>,
+				 <&iommu M4U_PORT_BPCI>,
+				 <&iommu M4U_PORT_LSCO>,
+				 <&iommu M4U_PORT_RSSO_A>,
+				 <&iommu M4U_PORT_UFEO>,
+				 <&iommu M4U_PORT_SOCO>,
+				 <&iommu M4U_PORT_SOC1>,
+				 <&iommu M4U_PORT_SOC2>,
+				 <&iommu M4U_PORT_CCUI>,
+				 <&iommu M4U_PORT_CCUO>,
+				 <&iommu M4U_PORT_RAWI_A>,
+				 <&iommu M4U_PORT_CCUG>,
+				 <&iommu M4U_PORT_PSO>,
+				 <&iommu M4U_PORT_AFO_1>,
+				 <&iommu M4U_PORT_LSCI_2>,
+				 <&iommu M4U_PORT_PDI>,
+				 <&iommu M4U_PORT_FLKO>,
+				 <&iommu M4U_PORT_LMVO>,
+				 <&iommu M4U_PORT_UFGO>,
+				 <&iommu M4U_PORT_SPARE>,
+				 <&iommu M4U_PORT_SPARE_2>,
+				 <&iommu M4U_PORT_SPARE_3>,
+				 <&iommu M4U_PORT_SPARE_4>,
+				 <&iommu M4U_PORT_SPARE_5>;
+			status = "okay";
+		};
+
+		mdp_rdma0: mdp_rdma0@14001000 {
+			compatible = "mediatek,mdp_rdma0";
+			reg = <0 0x14001000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_RDMA0>;
+			clock-names = "MDP_RDMA0";
+		};
+
+		mdp_rdma1: mdp_rdma1@14002000 {
+			compatible = "mediatek,mdp_rdma1";
+			reg = <0 0x14002000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_RDMA1>;
+			clock-names = "MDP_RDMA1";
+		};
+
+		mdp_rsz0: mdp_rsz0@14003000 {
+			compatible = "mediatek,mdp_rsz0";
+			reg = <0 0x14003000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_RSZ0>;
+			clock-names = "MDP_RSZ0";
+		};
+
+		mdp_rsz1: mdp_rsz1@14004000 {
+			compatible = "mediatek,mdp_rsz1";
+			reg = <0 0x14004000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_RSZ1>;
+			clock-names = "MDP_RSZ1";
+		};
+
+		mdp_wrot0: mdp_wrot0@14005000 {
+			compatible = "mediatek,mdp_wrot0";
+			reg = <0 0x14005000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_WROT0>;
+			clock-names = "MDP_WROT0";
+		};
+
+		mdp_wrot1: mdp_wrot1@14020000 {
+			compatible = "mediatek,mdp_wrot1";
+			reg = <0 0x14020000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_WROT1>;
+			clock-names = "MDP_WROT1";
+		};
+
+		mdp_tdshp0: mdp_tdshp0@14007000 {
+			compatible = "mediatek,mdp_tdshp0";
+			reg = <0 0x14007000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_TDSHP>;
+			clock-names = "MDP_TDSHP";
+		};
+
+		mdp_color0: mdp_color0@1400e000 {
+			compatible = "mediatek,mdp_color0";
+			reg = <0 0x1400e000 0 0x1000>;
+		};
+
+		mdp_aal0: mdp_aal0@1401b000 {
+			compatible = "mediatek,mdp_aal0";
+			reg = <0 0x1401b000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_AAL>;
+			clock-names = "MDP_AAL";
+		};
+
+		mdp_hdr0: mdp_hdr0@1401c000 {
+			compatible = "mediatek,mdp_hdr0";
+			reg = <0 0x1401c000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_HDR>;
+			clock-names = "MDP_HDR";
+		};
+
+		mdpsys_config: mdpsys_config@14000000 {
+			compatible = "mediatek,mdpsys_config";
+			reg = <0 0x14000000 0 0x1000>;
+			clocks = <&mmsys_config MMSYS_MDP_DL_TXCK>,
+				 <&mmsys_config MMSYS_MDP_DL_RX_CK>,
+				 <&mmsys_config MMSYS_IPU_DL_TXCK>,
+				 <&mmsys_config MMSYS_IPU_DL_RX_CK>;
+			clock-names = "CAM_MDP_TX",
+				      "CAM_MDP_RX",
+				      "CAM_MDP2_TX",
+				      "CAM_MDP2_RX";
+		};
+
+		mdp: mdp@14001000 {
+			compatible = "mediatek,mdp";
+			reg = <0 0x10228000 0 0x4000>;
+			mdpsys_config = <&mdpsys_config>;
+			mmsys-config = <&mmsys_config>;
+			mm-mutex = <&disp_mutex>;
+			mdp_rdma0 = <&mdp_rdma0>;
+			mdp_rdma1 = <&mdp_rdma1>;
+			mdp_rsz0 = <&mdp_rsz0>;
+			mdp_rsz1 = <&mdp_rsz1>;
+			mdp_wrot0 = <&mdp_wrot0>;
+			mdp_wrot1 = <&mdp_wrot1>;
+			mdp_tdshp0 = <&mdp_tdshp0>;
+			mdp_color0 = <&mdp_color0>;
+			mdp_aal0 = <&mdp_aal0>;
+			mdp_hdr0 = <&mdp_hdr0>;
+			mediatek,larb = <&smi_larb1>;
+			iommus = <&iommu M4U_PORT_MDP_PVRIC0>,
+				 <&iommu M4U_PORT_MDP_PVRIC1>,
+				 <&iommu M4U_PORT_MDP_RDMA0>,
+				 <&iommu M4U_PORT_MDP_RDMA1>,
+				 <&iommu M4U_PORT_MDP_WROT0_R>,
+				 <&iommu M4U_PORT_MDP_WROT0_W>,
+				 <&iommu M4U_PORT_MDP_WROT1_R>,
+				 <&iommu M4U_PORT_MDP_WROT1_W>;
+			mediatek,mailbox-gce = <&gce>;
+			thread-count = <24>;
+			mboxes = <&gce 19 0 CMDQ_THR_PRIO_1>,
+				 <&gce 20 0 CMDQ_THR_PRIO_1>,
+				 <&gce 21 0 CMDQ_THR_PRIO_1>,
+				 <&gce 22 0 CMDQ_THR_PRIO_1>;
+			clocks = <&infracfg_ao INFRACFG_AO_GCE_CG>,
+				 <&infracfg_ao INFRACFG_AO_GCE_26M_CG>;
+			clock-names = "GCE", "GCE_TIMER";
+			disp_mutex_reg = <0x14016000 0x1000>;
+			g3d_config_base = <0x13000000 0 0xffff0000>;
+			mmsys_config_base = <0x14000000 1 0xffff0000>;
+			disp_dither_base = <0x14010000 2 0xffff0000>;
+			mm_na_base = <0x14020000 3 0xffff0000>;
+			imgsys_base = <0x15020000 4 0xffff0000>;
+			vdec_gcon_base = <0x18800000 5 0xffff0000>;
+			venc_gcon_base = <0x18810000 6 0xffff0000>;
+			camsys_base = <0x18080000 27 0xffff0000>;
+			camsys1_base = <0x180a0000 28 0xffff0000>;
+			camsys2_base = <0x180b0000 29 0xffff0000>;
+			mdp-rdma0-sof = <2>;
+			mdp-rdma1-sof = <3>;
+			mdp-rsz0-sof = <4>;
+			mdp-rsz1-sof = <5>;
+			mdp-tdshp0-sof = <6>;
+			mdp-wrot0-sof = <7>;
+			mdp-wrot1-sof = <8>;
+			mdp-aal0-sof = <23>;
+			mdp-ccorr0-sof = <24>;
+			isp-relay-sof = <CMDQ_EVENT_ISP_RELAY_SOF>;
+			mdp-rdma0-frame-done = <30>;
+			mdp-rdma1-frame-done = <31>;
+			mdp-rsz0-frame-done = <32>;
+			mdp-rsz1-frame-done = <33>;
+			mdp-tdshp0-frame-done = <34>;
+			mdp-wrot0-write-frame-done = <35>;
+			mdp-wrot1-write-frame-done = <36>;
+			mdp-aal0-frame-done = <50>;
+			mdp-ccorr0-frame-done = <51>;
+			stream-done-0 = <130>;
+			stream-done-1 = <131>;
+			stream-done-2 = <132>;
+			stream-done-3 = <133>;
+			stream-done-4 = <134>;
+			stream-done-5 = <135>;
+			stream-done-6 = <136>;
+			stream-done-7 = <137>;
+			stream-done-8 = <138>;
+			stream-done-9 = <139>;
+			stream-done-10 = <140>;
+			stream-done-11 = <141>;
+			mdp-wrot0-rst-done = <153>;
+			mdp-rdma0-rst-done = <154>;
+			dip-cq-thread0-frame-done = <257>;
+			dip-cq-thread1-frame-done = <258>;
+			dip-cq-thread2-frame-done = <259>;
+			dip-cq-thread3-frame-done = <260>;
+			dip-cq-thread4-frame-done = <261>;
+			dip-cq-thread5-frame-done = <262>;
+			dip-cq-thread6-frame-done = <263>;
+			dip-cq-thread7-frame-done = <264>;
+			dip-cq-thread8-frame-done = <265>;
+			dip-cq-thread9-frame-done = <266>;
+			dip-cq-thread10-frame-done = <267>;
+			dip-cq-thread11-frame-done = <268>;
+			dip-cq-thread12-frame-done = <269>;
+			dip-cq-thread13-frame-done = <270>;
+			dip-cq-thread14-frame-done = <271>;
+			dip-cq-thread15-frame-done = <272>;
+			dip-cq-thread16-frame-done = <273>;
+			dip-cq-thread17-frame-done = <274>;
+			dip-cq-thread18-frame-done = <275>;
+			status = "okay";
+		};
+
+		camsys1: camsysisp@1a000000 {
+			compatible = "mediatek,camsys";
+			reg = <0 0x1a000000 0 0x1000>;
+			clocks = <&camsys CAMSYS_CAM_CGPDN>,
+				 <&camsys CAMSYS_CAMTG_CGPDN>,
+				 <&camsys CAMSYS_CAMSV0_CGPDN>,
+				 <&camsys CAMSYS_CAMSV1_CGPDN>;
+			clock-names = "CAMSYS_CAM_CGPDN",
+				      "CAMSYS_CAMTG_CGPDN",
+				      "CAMSYS_CAMSV0_CGPDN",
+				      "CAMSYS_CAMSV1_CGPDN";
+			interconnects = <&dvfsrc MT6873_MASTER_HRT_MM_CAM &dvfsrc MT6873_SLAVE_HRT_DDR_EMI>,
+					<&dvfsrc MT6873_MASTER_MM_CAM &dvfsrc MT6873_SLAVE_DDR_EMI>;
+			interconnect-names = "cam-hrt-bw", "cam-srt-bw";
+			dvfsrc-vcore-supply = <&dvfsrc_vcore>;
+		};
+
+		cam1: cam1@1a003000 {
+			compatible = "mediatek,cam1";
+			reg = <0 0x1a003000 0 0x1000>;
+			interrupts = <GIC_SPI 274 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		cam2: cam2@1a004000 {
+			compatible = "mediatek,cam2";
+			reg = <0 0x1a004000 0 0x2000>;
+			interrupts = <GIC_SPI 275 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		cam3: cam3@1a006000 {
+			compatible = "mediatek,cam3";
+			reg = <0 0x1a006000 0 0x2000>;
+			interrupts = <GIC_SPI 276 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		cam4: cam4@1a008000 {
+			compatible = "mediatek,cam4";
+			reg = <0 0x1a008000 0 0x2000>;
+			interrupts = <GIC_SPI 277 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		camsv1: camsv1@1a050000 {
+			compatible = "mediatek,camsv1";
+			reg = <0 0x1a050000 0 0x1000>;
+			interrupts = <GIC_SPI 279 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		camsv2: camsv2@1a051000 {
+			compatible = "mediatek,camsv2";
+			reg = <0 0x1a051000 0 0x1000>;
+			interrupts = <GIC_SPI 280 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		camsv3: camsv3@1a052000 {
+			compatible = "mediatek,camsv3";
+			reg = <0 0x1a052000 0 0x1000>;
+			interrupts = <GIC_SPI 281 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		camsv4: camsv4@1a053000 {
+			compatible = "mediatek,camsv4";
+			reg = <0 0x1a053000 0 0x1000>;
+			interrupts = <GIC_SPI 282 IRQ_TYPE_LEVEL_LOW>;
+		};
+
+		camsv5: camsv5@1a054000 {
+			compatible = "mediatek,camsv5";
+			reg = <0 0x1a054000 0 0x1000>;
+		};
+
+		camsv6: camsv6@1a055000 {
+			compatible = "mediatek,camsv6";
+			reg = <0 0x1a055000 0 0x1000>;
+		};
+
+		vcu: vcu@16000000 {
+			compatible = "mediatek-vcu";
+			mediatek,vcuid = <0>;
+			mediatek,vcuname = "vcu";
+			mediatek,vcu-off = <0>;
+			reg = <0 0x16000000 0 0x40000>,
+			      <0 0x17020000 0 0x10000>,
+			      <0 0x19002000 0 0x1000>;
+			iommus = <&iommu M4U_PORT_HW_VDEC_MC_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_UFO_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PP_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PRED_RD_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PRED_WR_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PPWRAP_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_TILE_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_VLD_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_VLD2_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_AVC_MV_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_UFO_ENC_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_RG_CTRL_DMA_EXT>;
+			mediatek,dec-gce-th-num = <1>;
+			mediatek,enc-gce-th-num = <1>;
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce 16 0 CMDQ_THR_PRIO_1>,
+				 <&gce 17 0 CMDQ_THR_PRIO_1>;
+			gce-event-names = "vdec_pic_start",
+					  "vdec_decode_done",
+					  "vdec_pause",
+					  "vdec_dec_error",
+					  "vdec_mc_busy_overflow_timeout",
+					  "vdec_all_dram_req_done",
+					  "vdec_ini_fetch_rdy",
+					  "vdec_process_flag",
+					  "vdec_search_start_code_done",
+					  "vdec_ref_reorder_done",
+					  "vdec_wp_tble_done",
+					  "vdec_count_sram_clr_done",
+					  "venc_eof",
+					  "venc_cmdq_pause_done",
+					  "venc_mb_done",
+					  "venc_128B_cnt_done";
+			gce-events = <&gce CMDQ_EVENT_VDEC_EVENT_0>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_1>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_2>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_3>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_4>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_5>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_6>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_7>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_8>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_9>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_10>,
+				     <&gce CMDQ_EVENT_VDEC_EVENT_11>,
+				     <&gce CMDQ_EVENT_VENC_EOF>,
+				     <&gce CMDQ_EVENT_VENC_CMDQ_PAUSE_DONE>,
+				     <&gce CMDQ_EVENT_VENC_MB_DONE>,
+				     <&gce CMDQ_EVENT_VENC_128BYTE_CNT_DONE>;
+		};
+
+		vcu_iommu_venc {
+			compatible = "mediatek,vcu-io-venc";
+			mediatek,vcuid = <0>;
+			iommus = <&iommu M4U_PORT_VENC_RCPU>,
+				 <&iommu M4U_PORT_VENC_REC>,
+				 <&iommu M4U_PORT_VENC_BSDMA>,
+				 <&iommu M4U_PORT_VENC_SV_COMV>,
+				 <&iommu M4U_PORT_VENC_RD_COMV>,
+				 <&iommu M4U_PORT_VENC_NBM_RDMA>,
+				 <&iommu M4U_PORT_VENC_NBM_RDMA_LITE>,
+				 <&iommu M4U_PORT_VENC_NBM_WDMA>,
+				 <&iommu M4U_PORT_VENC_NBM_WDMA_LITE>,
+				 <&iommu M4U_PORT_VENC_CUR_LUMA>,
+				 <&iommu M4U_PORT_VENC_CUR_CHROMA>,
+				 <&iommu M4U_PORT_VENC_REF_LUMA>,
+				 <&iommu M4U_PORT_VENC_REF_CHROMA>;
+		};
+
+		vcodec_dec: vcodec_dec@16000000 {
+			compatible = "mediatek,mt6785-vcodec-dec";
+			mediatek,platform = "platform:mt6785";
+			mediatek,ipm = <1>;
+			reg = <0 0x16000000 0 0x1000>,
+			      <0 0x16020000 0 0x400>,
+			      <0 0x16021000 0 0x1000>,
+			      <0 0x16023000 0 0x1000>,
+			      <0 0x16025000 0 0x1000>;
+			reg-names = "VDEC_SYS",
+				    "VDEC_VLD",
+				    "VDEC_MC",
+				    "VDEC_MV",
+				    "VDEC_MISC";
+			iommus = <&iommu M4U_PORT_HW_VDEC_MC_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_UFO_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PP_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PRED_RD_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PRED_WR_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_PPWRAP_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_TILE_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_VLD_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_VLD2_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_AVC_MV_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_UFO_ENC_EXT>,
+				 <&iommu M4U_PORT_HW_VDEC_RG_CTRL_DMA_EXT>;
+			m4u-ports = <M4U_PORT_HW_VDEC_MC_EXT>,
+				    <M4U_PORT_HW_VDEC_UFO_EXT>,
+				    <M4U_PORT_HW_VDEC_PP_EXT>,
+				    <M4U_PORT_HW_VDEC_PRED_RD_EXT>,
+				    <M4U_PORT_HW_VDEC_PRED_WR_EXT>,
+				    <M4U_PORT_HW_VDEC_PPWRAP_EXT>,
+				    <M4U_PORT_HW_VDEC_TILE_EXT>,
+				    <M4U_PORT_HW_VDEC_VLD_EXT>,
+				    <M4U_PORT_HW_VDEC_VLD2_EXT>,
+				    <M4U_PORT_HW_VDEC_AVC_MV_EXT>,
+				    <M4U_PORT_HW_VDEC_UFO_ENC_EXT>,
+				    <M4U_PORT_HW_VDEC_RG_CTRL_DMA_EXT>;
+			m4u-port-names = "M4U_PORT_VDEC_MC",
+					 "M4U_PORT_VDEC_UFO",
+					 "M4U_PORT_VDEC_PP",
+					 "M4U_PORT_VDEC_PRED_RD",
+					 "M4U_PORT_VDEC_PRED_WR",
+					 "M4U_PORT_VDEC_PPWRAP",
+					 "M4U_PORT_VDEC_TILE",
+					 "M4U_PORT_VDEC_VLD",
+					 "M4U_PORT_VDEC_VLD2",
+					 "M4U_PORT_VDEC_AVC_MV",
+					 "M4U_PORT_VDEC_UFO_ENC",
+					 "M4U_PORT_VDEC_RG_CTRL_DMA";
+			mediatek,larbs = <&smi_larb2>;
+			interrupts = <GIC_SPI 329 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,vcu = <&vcu>;
+			clocks = <&vdec_gcon VDEC_VDEC>;
+			clock-names = "CORE_MT_CG_VDEC";
+			operating-points-v2 = <&opp_table_vdec>;
+			mmdvfs-dvfsrc-vcore-supply = <&dvfsrc_vcore>;
+			throughput-op-rate-thresh = <0>;
+			throughput-min = <312000000>;
+			throughput-normal-max = <624000000>;
+			max-op-rate-table =
+				<877088845 921600 60 2228224 60 3686400 1>,
+				<826757197 921600 60 2228224 60 3686400 1>,
+				<843534413 921600 60 2228224 60 3686400 1>,
+				<859189832 921600 60 2228224 60 3686400 1>,
+				<875967048 921600 120 2088960 60 3686400 30>,
+				<826496577 921600 120 2088960 60 3686400 30>,
+				<1129727304 921600 120 2088960 60 3686400 30>,
+				<892744264 921600 120 2088960 60 3686400 30>,
+				<1179206984 262144 550 2097152 550 3686400 60>,
+				<808996950 921600 60 2088960 60 8847360 1>,
+				<809062486 921600 120 2088960 60 3686400 30>;
+			throughput-table =
+				<877088845 0 643 643>,
+				<826757197 0 643 643>,
+				<843534413 0 643 643>,
+				<859189832 0 218 218>,
+				<875967048 0 218 218>,
+				<826496577 0 218 218>,
+				<1129727304 0 218 218>,
+				<892744264 0 218 218>,
+				<1179206984 0 218 218>,
+				<808996950 0 643 643>,
+				<809062486 0 218 218>;
+		};
+
+		vcodec_enc: vcodec_enc@17000000 {
+			compatible = "mediatek,mt6785-vcodec-enc";
+			mediatek,platform = "platform:mt6785";
+			mediatek,ipm = <1>;
+			reg = <0 0x17020000 0 0x2000>;
+			reg-names = "VENC_SYS";
+			iommus = <&iommu M4U_PORT_VENC_RCPU>,
+				 <&iommu M4U_PORT_VENC_REC>,
+				 <&iommu M4U_PORT_VENC_BSDMA>,
+				 <&iommu M4U_PORT_VENC_SV_COMV>,
+				 <&iommu M4U_PORT_VENC_RD_COMV>,
+				 <&iommu M4U_PORT_VENC_NBM_RDMA>,
+				 <&iommu M4U_PORT_VENC_NBM_RDMA_LITE>,
+				 <&iommu M4U_PORT_VENC_NBM_WDMA>,
+				 <&iommu M4U_PORT_VENC_NBM_WDMA_LITE>,
+				 <&iommu M4U_PORT_VENC_CUR_LUMA>,
+				 <&iommu M4U_PORT_VENC_CUR_CHROMA>,
+				 <&iommu M4U_PORT_VENC_REF_LUMA>,
+				 <&iommu M4U_PORT_VENC_REF_CHROMA>;
+			m4u-ports = <M4U_PORT_VENC_RCPU>,
+				    <M4U_PORT_VENC_REC>,
+				    <M4U_PORT_VENC_BSDMA>,
+				    <M4U_PORT_VENC_SV_COMV>,
+				    <M4U_PORT_VENC_RD_COMV>,
+				    <M4U_PORT_VENC_NBM_RDMA>,
+				    <M4U_PORT_VENC_NBM_RDMA_LITE>,
+				    <M4U_PORT_VENC_NBM_WDMA>,
+				    <M4U_PORT_VENC_NBM_WDMA_LITE>,
+				    <M4U_PORT_VENC_CUR_LUMA>,
+				    <M4U_PORT_VENC_CUR_CHROMA>,
+				    <M4U_PORT_VENC_REF_LUMA>,
+				    <M4U_PORT_VENC_REF_CHROMA>;
+			m4u-port-names = "M4U_PORT_VENC_RCPU",
+					 "M4U_PORT_VENC_REC",
+					 "M4U_PORT_VENC_BSDMA",
+					 "M4U_PORT_VENC_SV_COMV",
+					 "M4U_PORT_VENC_RD_COMV",
+					 "M4U_PORT_VENC_NBM_RDMA",
+					 "M4U_PORT_VENC_NBM_RDMA_LITE",
+					 "M4U_PORT_VENC_NBM_WDMA",
+					 "M4U_PORT_VENC_NBM_WDMA_LITE",
+					 "M4U_PORT_VENC_CUR_LUMA",
+					 "M4U_PORT_VENC_CUR_CHROMA",
+					 "M4U_PORT_VENC_REF_LUMA",
+					 "M4U_PORT_VENC_REF_CHROMA";
+			mediatek,larbs = <&smi_larb3>;
+			interrupts = <GIC_SPI 270 IRQ_TYPE_LEVEL_LOW>;
+			mediatek,vcu = <&vcu>;
+			clocks = <&venc_gcon VENC_GCON_VENC>;
+			clock-names = "MT_CG_VENC";
+			operating-points-v2 = <&opp_table_venc>;
+			mmdvfs-dvfsrc-vcore-supply = <&dvfsrc_vcore>;
+			throughput-op-rate-thresh = <0>;
+			throughput-min = <312000000>;
+			throughput-normal-max = <630000000>;
+			throughput-config-offset = <2>;
+			throughput-table =
+				<875967048 1 1148 1148 312000000 88>,
+				<875967048 4 860 860 312000000 88>,
+				<875967048 8 780 780 450000000 156>,
+				<875967048 12 860 860 450000000 88>,
+				<875967048 17 780 780 630000000 258>,
+				<1129727304 1 1148 1148 312000000 88>,
+				<1129727304 4 860 860 312000000 88>,
+				<1129727304 8 780 780 450000000 157>,
+				<1129727304 12 860 860 450000000 88>,
+				<1129727304 17 780 780 630000000 248>,
+				<892744264 1 1148 1148 312000000 88>,
+				<892744264 4 860 860 312000000 88>,
+				<892744264 8 780 780 450000000 156>,
+				<892744264 12 860 860 450000000 88>,
+				<892744264 17 780 780 630000000 258>,
+				<1179206984 1 1148 1148 312000000 88>,
+				<1179206984 4 860 860 312000000 88>,
+				<1179206984 8 780 780 450000000 156>,
+				<1179206984 12 860 860 450000000 88>,
+				<1179206984 17 780 780 630000000 258>;
+			config-table =
+				<875967048 108000 1 1>,
+				<875967048 261120 4 4>,
+				<875967048 522240 8 8>,
+				<875967048 432000 12 12>,
+				<875967048 4294967295 17 17>,
+				<1129727304 108000 1 1>,
+				<1129727304 261120 4 4>,
+				<1129727304 522240 8 8>,
+				<1129727304 432000 12 12>,
+				<1129727304 4294967295 17 17>,
+				<892744264 108000 1 1>,
+				<892744264 261120 4 4>,
+				<892744264 522240 8 8>,
+				<892744264 432000 12 12>,
+				<892744264 4294967295 17 17>,
+				<1179206984 108000 1 1>,
+				<1179206984 261120 4 4>,
+				<1179206984 522240 8 8>,
+				<1179206984 432000 12 12>,
+				<1179206984 4294967295 17 17>;
+		};
+
+		smi_common: smi@14019000 {
+			compatible = "mediatek,mt6785-smi-common", "syscon";
+			reg = <0 0x14019000 0 0x1000>;
+			mediatek,common-id = <0>;
+			smi-common;
+			mmsys-config = <&mmsys_config>;
+			clocks = <&mmsys_config MMSYS_SMI_COMMON>,
+				 <&mmsys_config MMSYS_SMI_COMMON>,
+				 <&mmsys_config MMSYS_GALS_COMM0>,
+				 <&mmsys_config MMSYS_GALS_COMM1>;
+			clock-names = "apb", "smi", "gals0", "gals1";
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
+			init-power-on;
+			status = "okay";
+		};
+
+		disp_rsz0: disp_rsz0@1401a000 {
+			compatible = "mediatek,mt6785-disp-rsz";
+			reg = <0 0x1401a000 0 0x1000>;
+			interrupts = <GIC_SPI 265 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_RSZ>;
+			status = "okay";
+		};
+
+		disp_postmask0: disp_postmask0@14021000 {
+			compatible = "mediatek,mt6785-disp-postmask";
+			reg = <0 0x14021000 0 0x1000>;
+			interrupts = <GIC_SPI 268 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&mmsys_config MMSYS_DISP_POSTMASK0>;
+			mediatek,larb = <&smi_larb0>;
+			mediatek,smi-id = <0>;
+			iommus = <&iommu M4U_PORT_DISP_POSTMASK0>;
+			status = "okay";
+		};
+
+		btif: btif@1100c000 {
+			compatible = "mediatek,btif";
+			reg = <0 0x1100c000 0 0x1000>,
+			      <0 0x11000b80 0 0x80>,
+			      <0 0x11000c00 0 0x80>;
+			interrupts = <GIC_SPI 138 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 155 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 154 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_BTIF_CG>,
+				 <&infracfg_ao INFRACFG_AO_AP_DMA_CG>;
+			clock-names = "btifc", "apdmac";
+		};
+
+		consys: consys@18002000 {
+			compatible = "mediatek,mt6785-consys";
+			reg = <0 0x18002000 0 0x1000>,
+			      <0 0x10007000 0 0x0100>,
+			      <0 0x10001000 0 0x1000>,
+			      <0 0x10006000 0 0x1000>,
+			      <0 0x18007000 0 0x1000>,
+			      <0 0x180b1000 0 0x1000>,
+			      <0 0x180a3000 0 0x1000>,
+			      <0 0x180a5000 0 0x800>,
+			      <0 0x180c1000 0 0x1000>,
+			      <0 0x18004000 0 0x1000>,
+			      <0 0x1024c000 0 0x40>,
+			      <0 0x10003000 0 0x1000>;
+			interrupts = <GIC_SPI 321 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 78 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 323 IRQ_TYPE_EDGE_RISING>;
+			power-domains = <&scpsys MT6785_POWER_DOMAIN_CONN>;
+			clocks = <&infracfg_ao INFRACFG_AO_CCIF4_AP_CG>;
+			clock-names = "ccif";
+			memory-region = <&consys_mem>;
+			pmic = <&pmic>;
+			vcn18-supply = <&mt6359p_vcn18_reg>;
+			vcn33_1_wifi-supply = <&mt6359p_vcn33_1_wifi_reg>;
+			vcn33_2_wifi-supply = <&mt6359p_vcn33_2_wifi_reg>;
+			pinctrl-names = "default", "gps_lna_state_init",
+					"gps_lna_state_oh", "gps_lna_state_ol";
+			pinctrl-0 = <&consys_pins_default>;
+			pinctrl-1 = <&gpslna_pins_init>;
+			pinctrl-2 = <&gpslna_pins_oh>;
+			pinctrl-3 = <&gpslna_pins_ol>;
+			status = "okay";
+		};
+
+		wifi: wifi@18000000 {
+			compatible = "mediatek,wifi";
+			reg = <0 0x18000000 0 0x100000>;
+			interrupts = <GIC_SPI 322 IRQ_TYPE_LEVEL_LOW>;
+			memory-region = <&wifi_mem>;
+		};
+
+		security_ao: security_ao@1001a000 {
+			compatible = "mediatek,security_ao";
+			reg = <0 0x1001a000 0 0x1000>;
+		};
+
+		dpmaif: dpmaif@10014000 {
+			compatible = "mediatek,dpmaif";
+			reg = <0 0x10014000 0 0x1000>,
+			      <0 0x1022d000 0 0x1000>,
+			      <0 0x1022c000 0 0x1000>,
+			      <0 0x1022e000 0 0x1000>;
+			interrupts = <GIC_SPI 199 IRQ_TYPE_LEVEL_HIGH>;
+			mediatek,dpmaif-ver = <1>;
+			mediatek,dpmaif-cap = <6>;
+			mediatek,plat-info = <6785>;
+			clocks = <&infracfg_ao INFRACFG_AO_DPMAIF_CK>;
+			clock-names = "infra-dpmaif-clk";
+			dpmaif-infracfg = <&infracfg_ao>;
+		};
+
+		ccifdriver: ccifdriver@10209000 {
+			compatible = "mediatek,ccci_ccif";
+			reg = <0 0x10209000 0 0x1000>,
+			      <0 0x1020a000 0 0x1000>;
+			mediatek,sram-size = <512>;
+			interrupts = <GIC_SPI 174 IRQ_TYPE_LEVEL_LOW>,
+				     <GIC_SPI 175 IRQ_TYPE_LEVEL_LOW>;
+			clocks = <&infracfg_ao INFRACFG_AO_CCIF_AP_CG>,
+				 <&infracfg_ao INFRACFG_AO_CCIF_MD_CG>,
+				 <&infracfg_ao INFRACFG_AO_CCIF1_AP_CG>,
+				 <&infracfg_ao INFRACFG_AO_CCIF1_MD_CG>,
+				 <&infracfg_ao INFRACFG_AO_CCIF4_MD_CG>;
+			clock-names = "infra-ccif-ap",
+				      "infra-ccif-md",
+				      "infra-ccif1-ap",
+				      "infra-ccif1-md",
+				      "infra-ccif4-md";
+		};
+
+		md_ccif4: md_ccif4@1024d000 {
+			compatible = "mediatek,md_ccif4";
+			reg = <0 0x1024d000 0 0x1000>;
+		};
+
+		pwm: pwm@11006000 {
+			compatible = "mediatek,pwm";
+			reg = <0 0x11006000 0 0x1000>;
+			interrupts = <GIC_SPI 200 IRQ_TYPE_LEVEL_LOW>;
+			pwmsrcclk = <&infracfg_ao>;
+			mediatek,pwm-topclk-ctl-reg = <0x410>;
+			mediatek,pwm-bclk-sw-ctrl-offset = <12>;
+			mediatek,pwm1-bclk-sw-ctrl-offset = <0>;
+			mediatek,pwm2-bclk-sw-ctrl-offset = <2>;
+			mediatek,pwm3-bclk-sw-ctrl-offset = <4>;
+			mediatek,pwm4-bclk-sw-ctrl-offset = <6>;
+			clocks = <&infracfg_ao INFRACFG_AO_PWM1_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM2_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM3_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM4_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM_HCLK_CG>,
+				 <&infracfg_ao INFRACFG_AO_PWM_CG>;
+			clock-names = "PWM1-main",
+				      "PWM2-main",
+				      "PWM3-main",
+				      "PWM4-main",
+				      "PWM-HCLK-main",
+				      "PWM-main";
+		};
+	};
+
+	aw8622 {
+		compatible = "awinic,aw8622";
+		hwen-gpio = <&pio 202 0x00>;
+		pwm_ch = <0>;
+		waveform_sample_period = <41666>;
+		center_freq = <208>;
+		default_pwm_freq = <26000>;
+		pinctrl-names = "haptic_gpio_aw8622_default", "haptic_gpio_aw8622_set";
+		pinctrl-0 = <&haptic_gpio_aw8622_default>;
+		pinctrl-1 = <&haptic_gpio_aw8622_set>;
+		status = "okay";
+	};
+
+	spi0: spi0@1100a000 {
+		compatible = "mediatek,mt6765-spi";
+		mediatek,pad-select = <0>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		reg = <0 0x1100a000 0 0x1000>;
+		interrupts = <GIC_SPI 143 IRQ_TYPE_LEVEL_LOW>;
+		clocks = <&topckgen TOP_MAINPLL_D5_D2>,
+			 <&topckgen TOP_MUX_SPI>,
+			 <&infracfg_ao INFRACFG_AO_SPI0_CG>;
+		clock-names = "parent-clk", "sel-clk", "spi-clk";
+		status = "okay";
+
+		fpc_tee@0 {
+			compatible = "fpc,fpc_spi";
+			reg = <0>;
+			fpc,enable-wakeup;
+			spi-max-frequency = <10000000>;
+			netlink-event = <31>;
+			VFP-supply = <&mt6360_ldo1>;
+			power-type = <1>;
+			status = "okay";
+		};
+	};
+
+	spi3: spi3@11013000 {
+		compatible = "mediatek,mt6765-spi";
+		mediatek,pad-select = <0>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+		reg = <0 0x11013000 0 0x1000>;
+		interrupts = <GIC_SPI 153 IRQ_TYPE_LEVEL_LOW>;
+		clocks = <&topckgen TOP_MAINPLL_D5_D2>,
+			 <&topckgen TOP_MUX_SPI>,
+			 <&infracfg_ao INFRACFG_AO_SPI3_CG>;
+		clock-names = "parent-clk", "sel-clk", "spi-clk";
+		status = "okay";
+
+		spidev3: spi@0 {
+			compatible = "ir,ir_spi";
+			reg = <0>;
+			spi-max-frequency = <960000>;
+			spi-cpol;
+		};
+	};
+
+	flashlight_core: flashlight_core {
+		compatible = "mediatek,flashlight_core";
+	};
+
+	seninf_top: seninf_top@1a040000 {
+		compatible = "mediatek,seninf_top";
+		reg = <0 0x1a040000 0 0x1000>;
+		power-domains = <&scpsys MT6785_POWER_DOMAIN_CAM>;
+		clocks = <&camsys CAMSYS_SENINF_CGPDN>,
+			 <&topckgen TOP_MUX_SENINF>,
+			 <&topckgen TOP_MUX_SENINF1>,
+			 <&topckgen TOP_MUX_SENINF2>,
+			 <&apmixed APMIXED_MIPIC0_26M>,
+			 <&apmixed APMIXED_MIPIC1_26M>,
+			 <&topckgen TOP_MUX_CAMTG>,
+			 <&topckgen TOP_MUX_CAMTG2>,
+			 <&topckgen TOP_MUX_CAMTG3>,
+			 <&topckgen TOP_MUX_CAMTG4>,
+			 <&topckgen TOP_MUX_CAMTG5>,
+			 <&clk26m>,
+			 <&topckgen TOP_UNIVP_192M_D8>,
+			 <&topckgen TOP_UNIVPLL_D3_D8>,
+			 <&topckgen TOP_UNIVP_192M_D4>,
+			 <&topckgen TOP_F26M_CK_D2>,
+			 <&topckgen TOP_UNIVP_192M_D16>,
+			 <&topckgen TOP_UNIVP_192M_D32>;
+		clock-names = "CAMSYS_SENINF_CGPDN",
+			      "TOP_MUX_SENINF",
+			      "TOP_MUX_SENINF1",
+			      "TOP_MUX_SENINF2",
+			      "APMIXED_MIPIC0_26M",
+			      "APMIXED_MIPIC1_26M",
+			      "TOP_MUX_CAMTG",
+			      "TOP_MUX_CAMTG2",
+			      "TOP_MUX_CAMTG3",
+			      "TOP_MUX_CAMTG4",
+			      "TOP_MUX_CAMTG5",
+			      "TOP_CLK26M",
+			      "TOP_UNIVP_192M_D8",
+			      "TOP_UNIVPLL_D3_D8",
+			      "TOP_UNIVP_192M_D4",
+			      "TOP_F26M_CK_D2",
+			      "TOP_UNIVP_192M_D16",
+			      "TOP_UNIVP_192M_D32";
+	};
+
+	kd_camera_hw1: kd_camera_hw1@1a040000 {
+		compatible = "mediatek,imgsensor";
+		pinctrl-names = "default",
+				"cam0_rst0", "cam0_rst1",
+				"cam1_rst0", "cam1_rst1",
+				"cam2_rst0", "cam2_rst1",
+				"cam3_rst0", "cam3_rst1",
+				"cam4_rst0", "cam4_rst1",
+				"cam3_ldo_vcamio_0", "cam3_ldo_vcamio_1",
+				"cam4_ldo_vcamio_0", "cam4_ldo_vcamio_1",
+				"cam0_mclk_off",
+				"cam0_mclk_2mA", "cam0_mclk_4mA",
+				"cam0_mclk_6mA", "cam0_mclk_8mA",
+				"cam_mipi_switch_sel_0", "cam_mipi_switch_sel_1",
+				"cam1_mclk_off",
+				"cam1_mclk_2mA", "cam1_mclk_4mA",
+				"cam1_mclk_6mA", "cam1_mclk_8mA",
+				"cam2_mclk_off",
+				"cam2_mclk_2mA", "cam2_mclk_4mA",
+				"cam2_mclk_6mA", "cam2_mclk_8mA",
+				"cam3_mclk_off",
+				"cam3_mclk_2mA", "cam3_mclk_4mA",
+				"cam3_mclk_6mA", "cam3_mclk_8mA",
+				"cam4_mclk_off",
+				"cam4_mclk_2mA", "cam4_mclk_4mA",
+				"cam4_mclk_6mA", "cam4_mclk_8mA";
+		pinctrl-0 = <&camera_pins_default>;
+		pinctrl-1 = <&camera0_rst_low>;
+		pinctrl-2 = <&camera0_rst_high>;
+		pinctrl-3 = <&camera1_rst_low>;
+		pinctrl-4 = <&camera1_rst_high>;
+		pinctrl-5 = <&camera2_rst_low>;
+		pinctrl-6 = <&camera2_rst_high>;
+		pinctrl-7 = <&camera3_rst_low>;
+		pinctrl-8 = <&camera3_rst_high>;
+		pinctrl-9 = <&camera4_rst_low>;
+		pinctrl-10 = <&camera4_rst_high>;
+		pinctrl-11 = <&camera3_vcamio_off>;
+		pinctrl-12 = <&camera3_vcamio_on>;
+		pinctrl-13 = <&camera4_vcamio_off>;
+		pinctrl-14 = <&camera4_vcamio_on>;
+		pinctrl-15 = <&camera0_mclk_off>;
+		pinctrl-16 = <&camera0_mclk_2ma>;
+		pinctrl-17 = <&camera0_mclk_4ma>;
+		pinctrl-18 = <&camera0_mclk_6ma>;
+		pinctrl-19 = <&camera0_mclk_8ma>;
+		pinctrl-20 = <&camera1_mipisel_off>;
+		pinctrl-21 = <&camera1_mipisel_on>;
+		pinctrl-22 = <&camera1_mclk_off>;
+		pinctrl-23 = <&camera1_mclk_2ma>;
+		pinctrl-24 = <&camera1_mclk_4ma>;
+		pinctrl-25 = <&camera1_mclk_6ma>;
+		pinctrl-26 = <&camera1_mclk_8ma>;
+		pinctrl-27 = <&camera2_mclk_off>;
+		pinctrl-28 = <&camera2_mclk_2ma>;
+		pinctrl-29 = <&camera2_mclk_4ma>;
+		pinctrl-30 = <&camera2_mclk_6ma>;
+		pinctrl-31 = <&camera2_mclk_8ma>;
+		pinctrl-32 = <&camera3_mclk_off>;
+		pinctrl-33 = <&camera3_mclk_2ma>;
+		pinctrl-34 = <&camera3_mclk_4ma>;
+		pinctrl-35 = <&camera3_mclk_6ma>;
+		pinctrl-36 = <&camera3_mclk_8ma>;
+		pinctrl-37 = <&camera4_mclk_off>;
+		pinctrl-38 = <&camera4_mclk_2ma>;
+		pinctrl-39 = <&camera4_mclk_4ma>;
+		pinctrl-40 = <&camera4_mclk_6ma>;
+		pinctrl-41 = <&camera4_mclk_8ma>;
+		cam0_vcamd-supply = <&wl2866d_dvdd2>;
+		cam0_vcama-supply = <&wl2866d_avdd2>;
+		cam0_vcamio-supply = <&mt_pmic_vcamio_ldo_reg>;
+		cam1_vcamio-supply = <&mt_pmic_vcamio_ldo_reg>;
+		cam1_vcama-supply = <&wl2866d_avdd1>;
+		cam1_vcamd-supply = <&wl2866d_dvdd1>;
+		cam2_vcamio-supply = <&mt_pmic_vcamio_ldo_reg>;
+		cam2_vcama-supply = <&wl2866d_avdd1>;
+		cam2_vcamd-supply = <&wl2866d_dvdd1>;
+		cam3_vcama-supply = <&wl2866d_avdd1>;
+		cam4_vcama-supply = <&wl2866d_avdd1>;
+		vcamaf-supply = <&mt_pmic_vcamio_ldo_reg>;
+		vcamaf_main2-supply = <&mt_pmic_vcamio_ldo_reg>;
+		cam0_enable_sensor = "ov64b40semco_mipi_raw ov64b40ofilm_mipi_raw";
+		cam1_enable_sensor = "ov13b10sunny_mipi_raw ov13b10ofilm_mipi_raw";
+		cam2_enable_sensor = "imx355ofilm_mipi_raw imx355sunny_mipi_raw";
+		cam3_enable_sensor = "ov02b1bofilm_mipi_raw gc02m1bsunny_mipi_mono";
+		cam4_enable_sensor = "gc02m1ofilm_mipi_raw gc02m1sunny_mipi_raw";
+		status = "okay";
+	};
+
+	camera_af_hw_node: camera_af_hw_node {
+		compatible = "mediatek,camera_af_lens";
+		pinctrl-names = "camaf_m1_gpio_off", "camaf_m1_gpio_on";
+		pinctrl-0 = <&cam0_ldo_vcamaf_0>;
+		pinctrl-1 = <&cam0_ldo_vcamaf_1>;
+		status = "okay";
+	};
+
+	fpsensor_fp_eint: fpsensor_fp_eint {
+		compatible = "mediatek,fpsensor_fp_eint";
+		int-gpios = <&pio 5 0>;
+		interrupt-parent = <&pio>;
+		interrupts = <5 IRQ_TYPE_EDGE_RISING>;
+		status = "okay";
+	};
+
+	fpsensor_finger: fpsensor_finger {
+		compatible = "mediatek,fingerprint", "mediatek,goodix-fp";
+		fpc,enable-wakeup;
+		VFP-supply = <&mt6360_ldo1>;
+		pinctrl-names = "fpsensor_fpc_rst_low", "fpsensor_fpc_rst_high";
+		pinctrl-0 = <&fpsensor_fpc_rst_low>;
+		pinctrl-1 = <&fpsensor_fpc_rst_high>;
+		status = "okay";
+	};
+
+	mmc1: mmc@11240000 {
+		compatible = "mediatek,mt6785-mmc", "mediatek,mt8183-mmc";
+		reg = <0 0x11240000 0 0x1000>, <0 0x11e10000 0 0x1000>;
+		interrupts = <GIC_SPI 102 IRQ_TYPE_LEVEL_LOW>;
+		clocks = <&topckgen TOP_MUX_MSDC30_1>,
+			 <&infracfg_ao INFRACFG_AO_MSDC1_CG>,
+			 <&infracfg_ao INFRACFG_AO_MSDC1_SCK_CG>;
+		clock-names = "source", "hclk", "source_cg";
+		pinctrl-names = "default", "state_uhs";
+		pinctrl-0 = <&mmc1_pins_default>, <&mmc1_pins_detect>;
+		pinctrl-1 = <&mmc1_pins_uhs>;
+		bus-width = <4>;
+		max-frequency = <200000000>;
+		cd-gpios = <&pio 8 GPIO_ACTIVE_HIGH>;
+		disable-wp;
+		cap-sd-highspeed;
+		sd-uhs-sdr12;
+		sd-uhs-sdr25;
+		sd-uhs-sdr50;
+		sd-uhs-ddr50;
+		sd-uhs-sdr104;
+		no-mmc;
+		no-sdio;
+		vmmc-supply = <&mt6360_ldo5>;
+		vqmmc-supply = <&mt6360_ldo3>;
+		mediatek,rename-externdevice;
+		status = "okay";
+	};
+
+	afe: mt6785-afe-pcm@11210000 {
+		compatible = "mediatek,mt6785-sound";
+		reg = <0 0x11210000 0 0x1000>;
+		interrupts = <GIC_SPI 184 IRQ_TYPE_LEVEL_LOW>;
+		power-domains = <&scpsys MT6785_POWER_DOMAIN_AUDIO>;
+		clocks = <&audio AUDIO_AFE>,
+			 <&audio AUDIO_DAC>,
+			 <&audio AUDIO_DAC_PREDIS>,
+			 <&audio AUDIO_ADC>,
+			 <&audio AUDIO_PDN_ADDA6_ADC>,
+			 <&audio AUDIO_22M>,
+			 <&audio AUDIO_24M>,
+			 <&audio AUDIO_APLL_TUNER>,
+			 <&audio AUDIO_APLL2_TUNER>,
+			 <&audio AUDIO_TDM>,
+			 <&audio AUDIO_TML>,
+			 <&audio AUDIO_NLE>,
+			 <&audio AUDIO_DAC_HIRES>,
+			 <&audio AUDIO_ADC_HIRES>,
+			 <&audio AUDIO_ADC_HIRES_TML>,
+			 <&audio AUDIO_ADDA6_ADC_HIRES>,
+			 <&audio AUDIO_3RD_DAC>,
+			 <&audio AUDIO_3RD_DAC_PREDIS>,
+			 <&audio AUDIO_3RD_DAC_TML>,
+			 <&audio AUDIO_3RD_DAC_HIRES>,
+			 <&infracfg_ao INFRACFG_AO_AUDIO_CG>,
+			 <&infracfg_ao INFRACFG_AO_AUDIO_26M_BCLK_CK>,
+			 <&topckgen TOP_MUX_AUDIO>,
+			 <&topckgen TOP_MUX_AUD_INTBUS>,
+			 <&topckgen TOP_MAINPLL_D2_D4>,
+			 <&topckgen TOP_MUX_AUD_1>,
+			 <&topckgen TOP_APLL1_CK>,
+			 <&topckgen TOP_MUX_AUD_2>,
+			 <&topckgen TOP_APLL2_CK>,
+			 <&topckgen TOP_MUX_AUD_ENG1>,
+			 <&topckgen TOP_APLL1_D8>,
+			 <&topckgen TOP_MUX_AUD_ENG2>,
+			 <&topckgen TOP_APLL2_D8>,
+			 <&topckgen TOP_I2S0_M_SEL>,
+			 <&topckgen TOP_I2S1_M_SEL>,
+			 <&topckgen TOP_I2S2_M_SEL>,
+			 <&topckgen TOP_I2S3_M_SEL>,
+			 <&topckgen TOP_I2S4_M_SEL>,
+			 <&topckgen TOP_I2S5_M_SEL>,
+			 <&topckgen TOP_APLL12_DIV0>,
+			 <&topckgen TOP_APLL12_DIV1>,
+			 <&topckgen TOP_APLL12_DIV2>,
+			 <&topckgen TOP_APLL12_DIV3>,
+			 <&topckgen TOP_APLL12_DIV4>,
+			 <&topckgen TOP_APLL12_DIVB>,
+			 <&topckgen TOP_APLL12_DIV5>,
+			 <&topckgen TOP_MUX_AUDIO_H>,
+			 <&clk26m>;
+		clock-names = "aud_afe_clk",
+			      "aud_dac_clk",
+			      "aud_dac_predis_clk",
+			      "aud_adc_clk",
+			      "aud_adda6_adc_clk",
+			      "aud_apll22m_clk",
+			      "aud_apll24m_clk",
+			      "aud_apll1_tuner_clk",
+			      "aud_apll2_tuner_clk",
+			      "aud_tdm_clk",
+			      "aud_tml_clk",
+			      "aud_nle",
+			      "aud_dac_hires_clk",
+			      "aud_adc_hires_clk",
+			      "aud_adc_hires_tml",
+			      "aud_adda6_adc_hires_clk",
+			      "aud_3rd_dac_clk",
+			      "aud_3rd_dac_predis_clk",
+			      "aud_3rd_dac_tml",
+			      "aud_3rd_dac_hires_clk",
+			      "aud_infra_clk",
+			      "mtkaif_26m_clk",
+			      "top_mux_audio",
+			      "top_mux_audio_int",
+			      "top_mainpll_d2_d4",
+			      "top_mux_aud_1",
+			      "top_apll1_ck",
+			      "top_mux_aud_2",
+			      "top_apll2_ck",
+			      "top_mux_aud_eng1",
+			      "top_apll1_d8",
+			      "top_mux_aud_eng2",
+			      "top_apll2_d8",
+			      "top_i2s0_m_sel",
+			      "top_i2s1_m_sel",
+			      "top_i2s2_m_sel",
+			      "top_i2s3_m_sel",
+			      "top_i2s4_m_sel",
+			      "top_i2s5_m_sel",
+			      "top_apll12_div0",
+			      "top_apll12_div1",
+			      "top_apll12_div2",
+			      "top_apll12_div3",
+			      "top_apll12_div4",
+			      "top_apll12_divb",
+			      "top_apll12_div5",
+			      "top_mux_audio_h",
+			      "top_clk26m_clk";
+		pinctrl-names = "aud_clk_mosi_off",
+				"aud_clk_mosi_on",
+				"aud_dat_mosi_off",
+				"aud_dat_mosi_on",
+				"aud_dat_miso_off",
+				"aud_dat_miso_on",
+				"vow_dat_miso_off",
+				"vow_dat_miso_on",
+				"vow_clk_miso_off",
+				"vow_clk_miso_on",
+				"aud_nle_mosi_off",
+				"aud_nle_mosi_on",
+				"aud_dat_miso2_off",
+				"aud_dat_miso2_on",
+				"aud_gpio_i2s0_off",
+				"aud_gpio_i2s0_on",
+				"aud_gpio_i2s1_off",
+				"aud_gpio_i2s1_on",
+				"aud_gpio_i2s2_off",
+				"aud_gpio_i2s2_on",
+				"aud_gpio_i2s3_off",
+				"aud_gpio_i2s3_on",
+				"aud_gpio_i2s5_off",
+				"aud_gpio_i2s5_on",
+				"aud_dat_mosi_ch34_off",
+				"aud_dat_mosi_ch34_on",
+				"aud_dat_miso_ch34_off",
+				"aud_dat_miso_ch34_on";
+		pinctrl-0 = <&aud_clk_mosi_off>;
+		pinctrl-1 = <&aud_clk_mosi_on>;
+		pinctrl-2 = <&aud_dat_mosi_off>;
+		pinctrl-3 = <&aud_dat_mosi_on>;
+		pinctrl-4 = <&aud_dat_miso_off>;
+		pinctrl-5 = <&aud_dat_miso_on>;
+		pinctrl-6 = <&vow_dat_miso_off>;
+		pinctrl-7 = <&vow_dat_miso_on>;
+		pinctrl-8 = <&vow_clk_miso_off>;
+		pinctrl-9 = <&vow_clk_miso_on>;
+		pinctrl-10 = <&aud_nle_mosi_off>;
+		pinctrl-11 = <&aud_nle_mosi_on>;
+		pinctrl-12 = <&aud_dat_miso2_off>;
+		pinctrl-13 = <&aud_dat_miso2_on>;
+		pinctrl-14 = <&aud_gpio_i2s0_off>;
+		pinctrl-15 = <&aud_gpio_i2s0_on>;
+		pinctrl-16 = <&aud_gpio_i2s1_off>;
+		pinctrl-17 = <&aud_gpio_i2s1_on>;
+		pinctrl-18 = <&aud_gpio_i2s2_off>;
+		pinctrl-19 = <&aud_gpio_i2s2_on>;
+		pinctrl-20 = <&aud_gpio_i2s3_off>;
+		pinctrl-21 = <&aud_gpio_i2s3_on>;
+		pinctrl-22 = <&aud_gpio_i2s5_off>;
+		pinctrl-23 = <&aud_gpio_i2s5_on>;
+		pinctrl-24 = <&aud_dat_mosi_ch34_off>;
+		pinctrl-25 = <&aud_dat_mosi_ch34_on>;
+		pinctrl-26 = <&aud_dat_miso_ch34_off>;
+		pinctrl-27 = <&aud_dat_miso_ch34_on>;
+	};
+
+	audio_sram@11211000 {
+		compatible = "mediatek,audio_sram";
+		reg = <0 0x11211000 0 0x18000>;
+		prefer-mode = <1>;
+		mode-size = <0x12000 0x18000>;
+		block-size = <0x1000>;
+	};
+
+	mtk-btcvsd-snd@18050000 {
+		compatible = "mediatek,mtk-btcvsd-snd";
+		reg = <0 0x18050000 0 0x1000>,
+		      <0 0x18080000 0 0x10000>;
+		interrupts = <GIC_SPI 320 IRQ_TYPE_LEVEL_LOW>;
+		mediatek,infracfg = <&infracfg_ao>;
+		mediatek,offset = <0xf00 0x800 0x140 0x144 0x148>;
+		disable_write_silence = <0>;
+	};
+
+	sound: sound {
+		compatible = "mediatek,mt6785-mt6359-sound";
+		mediatek,audio-codec = <&mt6359codec>;
+		mediatek,platform = <&afe>;
+		mediatek,snd_audio_dsp = <&snd_audio_dsp>;
+		mtk_spk_i2s_out = <3>;
+		mtk_spk_i2s_in = <0>;
+	};
+
+	snd_audio_dsp: snd-audio-dsp {
+		compatible = "mediatek,snd-audio-dsp";
+		mtk-dsp-voip = <0x1 0x1 0xffffffff 0xffffffff>;
+		mtk-dsp-primary = <0x0 0x0 0xffffffff 0xffffffff>;
+		mtk-dsp-offload = <0x0 0x6 0xffffffff 0xffffffff>;
+		mtk-dsp-deep = <0x0 0x3 0xffffffff 0xffffffff>;
+		mtk-dsp-playback = <0x1 0x4 0xf 0x13>;
+		mtk-dsp-music = <0x0 0xffffffff 0xffffffff 0xffffffff>;
+		mtk-dsp-capture1 = <0x1 0xffffffff 0xc 0x12>;
+		mtk-dsp-a2dp = <0x0 0xffffffff 0xffffffff 0xffffffff>;
+		mtk-dsp-dataprovider = <0x0 0xffffffff 0xf 0xffffffff>;
+		mtk-dsp-call-final = <0x5 0x4 0xf 0x13>;
+		mtk-dsp-fast = <0x0 0xffffffff 0xffffffff 0xffffffff>;
+		mtk-dsp-ktv = <0x1 0x8 0x11 0xffffffff>;
+		mtk-dsp-capture-raw = <0x1 0xffffffff 0xffffffff 0xffffffff>;
+		mtk-dsp-ver = <0x0>;
+		swdsp-smartpa-process-enable = <0x5>;
+		mtk-dsp-mem-afe = <0x1 0x40000>;
+	};
+
+	ccu: ccu@1a0a1000 {
+		compatible = "mediatek,ccu";
+		reg = <0 0x1a0a1000 0 0x1000>;
+		interrupts = <GIC_SPI 285 IRQ_TYPE_LEVEL_LOW>;
+		power-domains = <&scpsys MT6785_POWER_DOMAIN_CAM>;
+		mediatek,larbs = <&smi_larb7>;
+		clocks = <&camsys CAMSYS_CCU_CGPDN>,
+			 <&mmsys_config MMSYS_GALS_CCU2MM>;
+		clock-names = "CCU_CLK_CAM_CCU",
+			      "CCU_CLK_MMSYS_CCU";
+		iommus = <&iommu M4U_PORT_CCUI>,
+			 <&iommu M4U_PORT_CCUO>,
+			 <&iommu M4U_PORT_CCUG>;
+	};
+
+	apu_vcore: syscon@19020000 {
+		compatible = "mediatek,apu_vcore", "syscon";
+		reg = <0 0x19020000 0 0x1000>;
+		#clock-cells = <1>;
+	};
+
+	apu_conn: syscon@19000000 {
+		compatible = "mediatek,apu_conn", "syscon";
+		reg = <0 0x19000000 0 0x1000>;
+		#clock-cells = <1>;
+	};
+
+	apu0: syscon@19180000 {
+		compatible = "mediatek,apu0", "syscon";
+		reg = <0 0x19180000 0 0x1000>;
+		interrupts = <GIC_SPI 325 IRQ_TYPE_LEVEL_LOW>;
+		#clock-cells = <1>;
+	};
+
+	apu1: syscon@19280000 {
+		compatible = "mediatek,apu1", "syscon";
+		reg = <0 0x19280000 0 0x1000>;
+		interrupts = <GIC_SPI 326 IRQ_TYPE_LEVEL_LOW>;
+		#clock-cells = <1>;
+	};
+
+	vpu_core0: vpu_core0@19100000 {
+		compatible = "mediatek,vpu_core0";
+		reg = <0 0x19100000 0 0x94000>;
+		interrupts = <GIC_SPI 325 IRQ_TYPE_LEVEL_LOW>;
+		VMDLA-supply = <&mt6360_buck1>;
+		nvmem = <&efuse>;
+		nvmem-names = "mtk_efuse";
+		iommus = <&vpu_iommu M4U_PORT_VPU>,
+			 <&vpu_iommu M4U_PORT_VPU_DATA>;
+		power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>,
+				<&scpsys MT6785_POWER_DOMAIN_VPU_VCORE>,
+				<&scpsys MT6785_POWER_DOMAIN_VPU_CONN>,
+				<&scpsys MT6785_POWER_DOMAIN_VPU_CORE0>,
+				<&scpsys MT6785_POWER_DOMAIN_VPU_CORE1>;
+		power-domain-names = "pd_dis",
+				     "pd_vpu_vcore",
+				     "pd_vpu_conn",
+				     "pd_vpu_core0",
+				     "pd_vpu_core1";
+		clocks = <&topckgen TOP_MUX_DSP>,
+			 <&topckgen TOP_MUX_DSP1>,
+			 <&topckgen TOP_MUX_DSP2>,
+			 <&topckgen TOP_MUX_IPU_IF>,
+			 <&apu0 APU0_JTAG_CG>,
+			 <&apu0 APU0_AXI_M_CG>,
+			 <&apu0 APU0_APU_CG>,
+			 <&apu1 APU1_JTAG_CG>,
+			 <&apu1 APU1_AXI_M_CG>,
+			 <&apu1 APU1_APU_CG>,
+			 <&apu_conn APU_CONN_APU_CG>,
+			 <&apu_conn APU_CONN_AHB_CG>,
+			 <&apu_conn APU_CONN_AXI_CG>,
+			 <&apu_conn APU_CONN_ISP_CG>,
+			 <&apu_conn APU_CONN_CAM_ADL_CG>,
+			 <&apu_conn APU_CONN_IMG_ADL_CG>,
+			 <&apu_conn APU_CONN_EMI_26M_CG>,
+			 <&apu_conn APU_CONN_VPU_UDI_CG>,
+			 <&apu_vcore APU_VCORE_AHB_CG>,
+			 <&apu_vcore APU_VCORE_AXI_CG>,
+			 <&apu_vcore APU_VCORE_ADL_CG>,
+			 <&apu_vcore APU_VCORE_QOS_CG>,
+			 <&clk26m>,
+			 <&topckgen TOP_APUPLL_CK>,
+			 <&topckgen TOP_UNIVPLL_D3_D8>,
+			 <&topckgen TOP_UNIVPLL_D3_D4>,
+			 <&topckgen TOP_MAINPLL_D2_D4>,
+			 <&topckgen TOP_UNIVPLL_D3_D2>,
+			 <&topckgen TOP_MAINPLL_D2_D2>,
+			 <&topckgen TOP_UNIVPLL_D2_D2>,
+			 <&topckgen TOP_MAINPLL_D3>,
+			 <&topckgen TOP_UNIVPLL_D3>,
+			 <&topckgen TOP_MMPLL_D7>,
+			 <&topckgen TOP_MMPLL_D6>,
+			 <&topckgen TOP_ADSPPLL_D5>,
+			 <&topckgen TOP_TVDPLL_CK>,
+			 <&topckgen TOP_UNIVPLL_D2>,
+			 <&topckgen TOP_ADSPPLL_D4>,
+			 <&topckgen TOP_MAINPLL_D2>,
+			 <&topckgen TOP_MMPLL_D4>,
+			 <&mmsys_config MMSYS_GALS_IPU2MM>,
+			 <&mmsys_config MMSYS_GALS_IPU12MM>,
+			 <&mmsys_config MMSYS_GALS_COMM1>,
+			 <&mmsys_config MMSYS_GALS_COMM0>,
+			 <&mmsys_config MMSYS_SMI_COMMON>,
+			 <&mmsys_config MMSYS_IPU_DL_TXCK>,
+			 <&mmsys_config MMSYS_IPU_DL_RX_CK>;
+		clock-names = "clk_top_dsp_sel",
+			      "clk_top_dsp1_sel",
+			      "clk_top_dsp2_sel",
+			      "clk_top_ipu_if_sel",
+			      "clk_apu_core0_jtag_cg",
+			      "clk_apu_core0_axi_m_cg",
+			      "clk_apu_core0_apu_cg",
+			      "clk_apu_core1_jtag_cg",
+			      "clk_apu_core1_axi_m_cg",
+			      "clk_apu_core1_apu_cg",
+			      "clk_apu_conn_apu_cg",
+			      "clk_apu_conn_ahb_cg",
+			      "clk_apu_conn_axi_cg",
+			      "clk_apu_conn_isp_cg",
+			      "clk_apu_conn_cam_adl_cg",
+			      "clk_apu_conn_img_adl_cg",
+			      "clk_apu_conn_emi_26m_cg",
+			      "clk_apu_conn_vpu_udi_cg",
+			      "clk_apu_vcore_ahb_cg",
+			      "clk_apu_vcore_axi_cg",
+			      "clk_apu_vcore_adl_cg",
+			      "clk_apu_vcore_qos_cg",
+			      "clk_top_clk26m",
+			      "clk_top_apupll_ck",
+			      "clk_top_univpll_d3_d8",
+			      "clk_top_univpll_d3_d4",
+			      "clk_top_mainpll_d2_d4",
+			      "clk_top_univpll_d3_d2",
+			      "clk_top_mainpll_d2_d2",
+			      "clk_top_univpll_d2_d2",
+			      "clk_top_mainpll_d3",
+			      "clk_top_univpll_d3",
+			      "clk_top_mmpll_d7",
+			      "clk_top_mmpll_d6",
+			      "clk_top_adsppll_d5",
+			      "clk_top_tvdpll_ck",
+			      "clk_top_univpll_d2",
+			      "clk_top_adsppll_d4",
+			      "clk_top_mainpll_d2",
+			      "clk_top_mmpll_d4",
+			      "clk_mmsys_gals_ipu2mm",
+			      "clk_mmsys_gals_ipu12mm",
+			      "clk_mmsys_gals_comm1",
+			      "clk_mmsys_gals_comm0",
+			      "clk_mmsys_smi_common",
+			      "clk_mmsys_ipu_dl_txck",
+			      "clk_mmsys_ipu_dl_rx_ck";
+	};
+
+	vpu_core1: vpu_core1@19200000 {
+		compatible = "mediatek,vpu_core1";
+		reg = <0 0x19200000 0 0x94000>;
+		interrupts = <GIC_SPI 326 IRQ_TYPE_LEVEL_LOW>;
+	};
+
+	apu_dvfs: apu_dvfs@19180000 {
+		compatible = "mediatek,apu_dvfs";
+		reg = <0 0x19180000 0 0x1000>;
+		VMDLA-supply = <&mt6360_buck1>;
+		vcore-supply = <&mt6359p_vcore_reg>;
+	};
+
+	snd_scp_ultra: snd_scp_ultra {
+		compatible = "mediatek,snd_scp_ultra";
+		scp-ultra-dl-memif-id = <0x7>;
+		scp-ultra-ul-memif-id = <0xe>;
+	};
+};
+
+&pio {
+	consys_pins_default: consys-default {
+	};
+
+	gpslna_pins_init: gpslna-init {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
+			slew-rate = <0>;
+			bias-disable;
+			output-low;
+		};
+	};
+
+	gpslna_pins_oh: gpslna-oh {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
+			slew-rate = <1>;
+			output-high;
+		};
+	};
+
+	gpslna_pins_ol: gpslna-ol {
+		pins-cmd-dat {
+			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
+			slew-rate = <1>;
+			output-low;
+		};
+	};
+
+	haptic_gpio_aw8622_default: haptic_gpio_aw8622_default@gpio26 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO26__FUNC_GPIO26>;
+			slew-rate = <1>;
+			bias-disable;
+			output-low;
+			input-schmitt-enable = <0>;
+		};
+	};
+
+	haptic_gpio_aw8622_set: haptic_gpio_aw8622_set@gpio26 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO26__FUNC_PWM_0>;
+			slew-rate = <1>;
+			output-high;
+		};
+	};
+
+	fpsensor_fpc_rst_low: fpsensor_fpc_rst_low {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO30__FUNC_GPIO30>;
+			output-low;
+		};
+	};
+
+	fpsensor_fpc_rst_high: fpsensor_fpc_rst_high {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO30__FUNC_GPIO30>;
+			output-high;
+		};
+	};
+
+	aud_clk_mosi_off: aud_clk_mosi_off {
+		pins_cmd0_dat {
+			pinmux = <PINMUX_GPIO189__FUNC_GPIO189>;
+			input-enable;
+			bias-pull-down;
+		};
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO190__FUNC_GPIO190>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	aud_clk_mosi_on: aud_clk_mosi_on {
+		pins_cmd0_dat {
+			pinmux = <PINMUX_GPIO189__FUNC_AUD_CLK_MOSI>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO190__FUNC_AUD_SYNC_MOSI>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	aud_dat_mosi_off: aud_dat_mosi_off {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO191__FUNC_GPIO191>;
+			input-enable;
+			bias-pull-down;
+		};
+		pins_cmd2_dat {
+			pinmux = <PINMUX_GPIO192__FUNC_GPIO192>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	aud_dat_mosi_on: aud_dat_mosi_on {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO191__FUNC_AUD_DAT_MOSI0>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+		pins_cmd2_dat {
+			pinmux = <PINMUX_GPIO192__FUNC_AUD_DAT_MOSI1>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	aud_dat_mosi_ch34_off: aud_dat_mosi_ch34_off {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO143__FUNC_GPIO143>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	aud_dat_mosi_ch34_on: aud_dat_mosi_ch34_on {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO143__FUNC_AUD_DAT_MOSI2>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	aud_dat_miso_off: aud_dat_miso_off {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO193__FUNC_GPIO193>;
+			input-enable;
+			bias-pull-down;
+		};
+		pins_cmd2_dat {
+			pinmux = <PINMUX_GPIO194__FUNC_GPIO194>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	aud_dat_miso_on: aud_dat_miso_on {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO193__FUNC_AUD_DAT_MISO0>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+		pins_cmd2_dat {
+			pinmux = <PINMUX_GPIO194__FUNC_AUD_DAT_MISO1>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	aud_dat_miso_ch34_off: aud_dat_miso_ch34_off {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO146__FUNC_GPIO146>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	aud_dat_miso_ch34_on: aud_dat_miso_ch34_on {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO146__FUNC_AUD_DAT_MISO2>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	vow_dat_miso_off: vow_dat_miso_off {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO193__FUNC_GPIO193>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	vow_dat_miso_on: vow_dat_miso_on {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO193__FUNC_VOW_DAT_MISO>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	vow_clk_miso_off: vow_clk_miso_off {
+		pins_cmd3_dat {
+			pinmux = <PINMUX_GPIO194__FUNC_GPIO194>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	vow_clk_miso_on: vow_clk_miso_on {
+		pins_cmd3_dat {
+			pinmux = <PINMUX_GPIO194__FUNC_VOW_CLK_MISO>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	aud_nle_mosi_off: aud_nle_mosi_off {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO144__FUNC_GPIO144>;
+			input-enable;
+			bias-pull-down;
+		};
+		pins_cmd2_dat {
+			pinmux = <PINMUX_GPIO145__FUNC_GPIO145>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	aud_nle_mosi_on: aud_nle_mosi_on {
+		pins_cmd1_dat {
+			pinmux = <PINMUX_GPIO144__FUNC_AUD_NLE_MOSI1>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+		pins_cmd2_dat {
+			pinmux = <PINMUX_GPIO145__FUNC_AUD_NLE_MOSI0>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	aud_dat_miso2_off: aud_dat_miso2_off {
+		pins_cmd3_dat {
+			pinmux = <PINMUX_GPIO146__FUNC_GPIO146>;
+			input-enable;
+			bias-pull-down;
+		};
+	};
+
+	aud_dat_miso2_on: aud_dat_miso2_on {
+		pins_cmd3_dat {
+			pinmux = <PINMUX_GPIO146__FUNC_AUD_DAT_MISO2>;
+			input-schmitt-enable;
+			bias-disable;
+		};
+	};
+
+	aud_gpio_i2s0_off: aud_gpio_i2s0_off {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO70__FUNC_GPIO70>;
+		};
+	};
+
+	aud_gpio_i2s0_on: aud_gpio_i2s0_on {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO70__FUNC_I2S0_DI>;
+		};
+	};
+
+	aud_gpio_i2s1_off: aud_gpio_i2s1_off {
+	};
+
+	aud_gpio_i2s1_on: aud_gpio_i2s1_on {
+	};
+
+	aud_gpio_i2s2_off: aud_gpio_i2s2_off {
+	};
+
+	aud_gpio_i2s2_on: aud_gpio_i2s2_on {
+	};
+
+	aud_gpio_i2s3_off: aud_gpio_i2s3_off {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO67__FUNC_GPIO67>,
+				 <PINMUX_GPIO68__FUNC_GPIO68>,
+				 <PINMUX_GPIO71__FUNC_GPIO71>;
+		};
+	};
+
+	aud_gpio_i2s3_on: aud_gpio_i2s3_on {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO67__FUNC_I2S3_LRCK>,
+				 <PINMUX_GPIO68__FUNC_I2S3_DO>,
+				 <PINMUX_GPIO71__FUNC_I2S3_BCK>;
+		};
+	};
+
+	aud_gpio_i2s5_off: aud_gpio_i2s5_off {
+	};
+
+	aud_gpio_i2s5_on: aud_gpio_i2s5_on {
+	};
+
+	camera0_rst_low: camera0_rst_output_low@gpio118 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO118__FUNC_GPIO118>;
+			output-low;
+		};
+	};
+	camera0_rst_high: camera0_rst_output_high@gpio118 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO118__FUNC_GPIO118>;
+			output-high;
+		};
+	};
+	camera1_rst_low: camera1_rst_output_low@gpio124 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO124__FUNC_GPIO124>;
+			output-low;
+		};
+	};
+	camera1_rst_high: camera1_rst_output_high@gpio124 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO124__FUNC_GPIO124>;
+			output-high;
+		};
+	};
+	camera2_rst_low: camera2_rst_output_low@gpio125 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO125__FUNC_GPIO125>;
+			output-low;
+		};
+	};
+	camera2_rst_high: camera2_rst_output_high@gpio125 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO125__FUNC_GPIO125>;
+			output-high;
+		};
+	};
+	camera3_rst_low: camera3_rst_output_low@gpio197 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO197__FUNC_GPIO197>;
+			output-low;
+		};
+	};
+	camera3_rst_high: camera3_rst_output_high@gpio197 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO197__FUNC_GPIO197>;
+			output-high;
+		};
+	};
+	camera4_rst_low: camera4_rst_output_low@gpio119 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO119__FUNC_GPIO119>;
+			output-low;
+		};
+	};
+	camera4_rst_high: camera4_rst_output_high@gpio119 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO119__FUNC_GPIO119>;
+			output-high;
+		};
+	};
+	camera3_vcamio_off: camera3_vcamio_output_low@gpio22 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO22__FUNC_GPIO22>;
+			output-low;
+		};
+	};
+	camera3_vcamio_on: camera3_vcamio_output_high@gpio22 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO22__FUNC_GPIO22>;
+			output-high;
+		};
+	};
+	camera4_vcamio_off: camera4_vcamio_output_low@gpio22 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO22__FUNC_GPIO22>;
+			output-low;
+		};
+	};
+	camera4_vcamio_on: camera4_vcamio_output_high@gpio22 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO22__FUNC_GPIO22>;
+			output-high;
+		};
+	};
+	camera0_mclk_2ma: camera0_mclk_2ma@gpio116 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO116__FUNC_CMMCLK0>;
+			drive-strength = <2>;
+		};
+	};
+	camera0_mclk_4ma: camera0_mclk_4ma@gpio116 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO116__FUNC_CMMCLK0>;
+			drive-strength = <4>;
+		};
+	};
+	camera0_mclk_6ma: camera0_mclk_6ma@gpio116 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO116__FUNC_CMMCLK0>;
+			drive-strength = <6>;
+		};
+	};
+	camera0_mclk_8ma: camera0_mclk_8ma@gpio116 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO116__FUNC_CMMCLK0>;
+			drive-strength = <8>;
+		};
+	};
+	camera0_mclk_off: camera0_mclk_gpio_mode@gpio116 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO116__FUNC_GPIO116>;
+			drive-strength = <4>;
+		};
+	};
+	camera1_mclk_2ma: camera1_mclk_2ma@gpio120 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO120__FUNC_CMMCLK2>;
+			drive-strength = <2>;
+		};
+	};
+	camera1_mclk_4ma: camera1_mclk_4ma@gpio120 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO120__FUNC_CMMCLK2>;
+			drive-strength = <4>;
+		};
+	};
+	camera1_mclk_6ma: camera1_mclk_6ma@gpio120 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO120__FUNC_CMMCLK2>;
+			drive-strength = <6>;
+		};
+	};
+	camera1_mclk_8ma: camera1_mclk_8ma@gpio120 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO120__FUNC_CMMCLK2>;
+			drive-strength = <8>;
+		};
+	};
+	camera1_mclk_off: camera1_mclk_gpio_mode@gpio120 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO120__FUNC_GPIO120>;
+			drive-strength = <4>;
+		};
+	};
+	camera1_mipisel_off: camera1_mipisel_off@gpio21 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO21__FUNC_GPIO21>;
+			output-low;
+		};
+	};
+	camera1_mipisel_on: camera1_mipisel_on@gpio21 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO21__FUNC_GPIO21>;
+			output-high;
+		};
+	};
+	camera2_mclk_2ma: camera2_mclk_2ma@gpio121 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO121__FUNC_CMMCLK3>;
+			drive-strength = <2>;
+		};
+	};
+	camera2_mclk_4ma: camera2_mclk_4ma@gpio121 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO121__FUNC_CMMCLK3>;
+			drive-strength = <4>;
+		};
+	};
+	camera2_mclk_6ma: camera2_mclk_6ma@gpio121 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO121__FUNC_CMMCLK3>;
+			drive-strength = <6>;
+		};
+	};
+	camera2_mclk_8ma: camera2_mclk_8ma@gpio121 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO121__FUNC_CMMCLK3>;
+			drive-strength = <8>;
+		};
+	};
+	camera2_mclk_off: camera2_mclk_gpio_mode@gpio121 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO121__FUNC_GPIO121>;
+			drive-strength = <4>;
+		};
+	};
+	camera3_mclk_2ma: camera3_mclk_2ma@gpio196 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO196__FUNC_CMMCLK4>;
+			drive-strength = <2>;
+		};
+	};
+	camera3_mclk_4ma: camera3_mclk_4ma@gpio196 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO196__FUNC_CMMCLK4>;
+			drive-strength = <4>;
+		};
+	};
+	camera3_mclk_6ma: camera3_mclk_6ma@gpio196 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO196__FUNC_CMMCLK4>;
+			drive-strength = <6>;
+		};
+	};
+	camera3_mclk_8ma: camera3_mclk_8ma@gpio196 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO196__FUNC_CMMCLK4>;
+			drive-strength = <8>;
+		};
+	};
+	camera3_mclk_off: camera3_mclk_gpio_mode@gpio196 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO196__FUNC_GPIO196>;
+			drive-strength = <4>;
+		};
+	};
+	camera4_mclk_2ma: camera4_mclk_2ma@gpio117 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO117__FUNC_CMMCLK1>;
+			drive-strength = <2>;
+		};
+	};
+	camera4_mclk_4ma: camera4_mclk_4ma@gpio117 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO117__FUNC_CMMCLK1>;
+			drive-strength = <4>;
+		};
+	};
+	camera4_mclk_6ma: camera4_mclk_6ma@gpio117 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO117__FUNC_CMMCLK1>;
+			drive-strength = <6>;
+		};
+	};
+	camera4_mclk_8ma: camera4_mclk_8ma@gpio117 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO117__FUNC_CMMCLK1>;
+			drive-strength = <8>;
+		};
+	};
+	camera4_mclk_off: camera4_mclk_gpio_mode@gpio117 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO117__FUNC_GPIO117>;
+			drive-strength = <4>;
+		};
+	};
+	camera_pins_default: camdefault {
+	};
+	cam0_ldo_vcamaf_0: cam0_ldo_vcamaf_output_low@gpio34 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO34__FUNC_GPIO34>;
+			output-low;
+		};
+	};
+	cam0_ldo_vcamaf_1: cam0_ldo_vcamaf_output_high@gpio34 {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO34__FUNC_GPIO34>;
+			output-high;
+		};
+	};
+};
+
+#include "trusty.dtsi"
+#include "bat_setting/mt6785_battery_prop.dtsi"
