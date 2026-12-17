@@ -145,9 +145,9 @@
 #include <linux/memory_group_manager.h>
 #endif
 
-#if defined(CONFIG_MALI_MTK_GPU_BM_CSF)
+#if defined(CONFIG_MALI_MTK_GPU_BM_CSF) || defined(CONFIG_MALI_MTK_GPU_BM_JM)
 #include <ged_gpu_bm.h>
-#endif /* CONFIG_MALI_MTK_GPU_BM_CSF */
+#endif /* CONFIG_MALI_MTK_GPU_BM_CSF || CONFIG_MALI_MTK_GPU_BM_JM */
 
 #if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
 	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY) && \
@@ -6283,11 +6283,11 @@ static int kbase_platform_device_probe(struct platform_device *pdev)
 #endif
 	} else {
 
-#if defined(CONFIG_MALI_MTK_GPU_BM_CSF)
+#if defined(CONFIG_MALI_MTK_GPU_BM_CSF) || defined(CONFIG_MALI_MTK_GPU_BM_JM)
 		err = mtk_bandwidth_resource_init();
 		if (err)
-			pr_info("@%s: GPU BM init failed (CSF)\n", __func__);
-#endif /* CONFIG_MALI_MTK_GPU_BM_CSF */
+			pr_info("@%s: GPU BM init failed\n", __func__);
+#endif /* CONFIG_MALI_MTK_GPU_BM_CSF || CONFIG_MALI_MTK_GPU_BM_JM */
 #if (KERNEL_VERSION(6, 1, 0) <= LINUX_VERSION_CODE)
 		/* Since upstream is not exporting mmap_min_addr, kbase at the
 		 * moment is unable to track possible kernel changes via sysfs.

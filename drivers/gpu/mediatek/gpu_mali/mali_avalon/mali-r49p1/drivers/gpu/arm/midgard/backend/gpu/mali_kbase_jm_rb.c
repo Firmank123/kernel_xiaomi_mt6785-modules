@@ -39,6 +39,9 @@
 #include <device/mali_kbase_device.h>
 #include <backend/gpu/mali_kbase_jm_internal.h>
 #include <backend/gpu/mali_kbase_pm_internal.h>
+#if defined(CONFIG_MALI_MTK_GPU_BM_JM)
+#include <ged_gpu_bm.h>
+#endif
 
 /**
  * SLOT_RB_EMPTY - Return whether the specified ringbuffer is empty.
@@ -1366,6 +1369,18 @@ void kbase_gpu_complete_hw(struct kbase_device *kbdev, unsigned int js, u32 comp
 									   sizeof(js_string)),
 					       ktime_to_ns(ktime_get_raw()), 0, 0, 0);
 		}
+	}
+#endif
+
+#if defined(CONFIG_MALI_MTK_GPU_BM_JM)
+	{
+		struct kbase_jd_atom *next_katom = kbase_gpu_inspect(kbdev, js, 0);
+
+		if (next_katom && next_katom->gpu_rb_state == KBASE_ATOM_GPU_RB_SUBMITTED)
+			mtk_bandwidth_update_info((int)next_katom->kctx->id,
+						  (int)qos_inc_frame_nr(),
+						  (int)kbase_jd_atom_id(next_katom->kctx,
+									next_katom));
 	}
 #endif
 

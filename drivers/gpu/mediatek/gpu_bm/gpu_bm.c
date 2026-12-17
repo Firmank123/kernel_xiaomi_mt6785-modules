@@ -188,9 +188,16 @@ static void setupfw_work_handler(struct work_struct *work)
 
 #else
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)
-	ret = qos_ipi_to_sspm_command(&qos_d, 4);
+	static int retry_cnt;
 
-	if (ret == 1)
+	ret = qos_ipi_to_sspm_command(&qos_d, 4);
+	if (ret == -EACCES && retry_cnt < 50) {
+		retry_cnt++;
+		schedule_delayed_work(&g_setupfw_work, msecs_to_jiffies(100));
+		return;
+	}
+
+	if (ret >= 0)
 		pr_info("%s: sspm_ipi success! (%d)\n", __func__, ret);
 	else
 		pr_info("%s: sspm_ipi fail (%d)\n", __func__, ret);

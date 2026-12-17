@@ -941,12 +941,12 @@ unsigned int mt_gpufreq_update_volt(unsigned int pmic_volt[], unsigned int array
 	// update none PTP
 	mt_gpufreq_update_volt_interpolation();
 
+	__gpufreq_update_gpu_working_table();
+
 	if (g_aging_enable)
 		__gpufreq_apply_aging(true);
 	else
 		__gpufreq_set_springboard();
-
-	__gpufreq_update_gpu_working_table();
 
 	/* update volt if powered */
 	if (__gpufreq_get_power_state() && !g_fixed_freq_volt_state) {

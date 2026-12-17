@@ -169,6 +169,7 @@ void mtk_bandwidth_update_info(int pid, int frame_nr, int job_id)
 	else
 		MTKGPUQoS_mode(0);
 }
+EXPORT_SYMBOL(mtk_bandwidth_update_info);
 
 void mtk_bandwidth_check_SF(int pid, int isSF)
 {
@@ -181,6 +182,7 @@ u32 qos_inc_frame_nr(void)
 	qos_frame_nr = add_check_ovf(qos_frame_nr, 1);
 	return qos_frame_nr;
 }
+EXPORT_SYMBOL(qos_inc_frame_nr);
 
 u32 qos_get_frame_nr(void)
 {
