@@ -21,9 +21,15 @@
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
 #include <linux/psci.h>
+#include <linux/sched/clock.h>
 #include <linux/spinlock.h>
 #include <linux/suspend.h>
+#include <asm/arch_timer.h>
 #include <spm/mtk_spm_sleep.h>
+#if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT) && \
+	IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_V1)
+#include <sspm_ipi.h>
+#endif
 
 #define MTK_SIP_KERNEL_SPM_SUSPEND_ARGS		0xc2000220
 #define MTK_SIP_KERNEL_SPM_FIRMWARE_STATUS	0xc2000221
@@ -57,10 +63,68 @@
 #define SPM_FLAG1_DISABLE_VS1_VOTER		BIT(22)
 #define SPM_FLAG1_DISABLE_VS2_VOTER		BIT(23)
 
+#if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT) && \
+	IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_V1)
+#define MTK_SPM_SUSPEND_PCM_FLAGS \
+	(SPM_FLAG_DISABLE_VCORE_DVS | \
+	 SPM_FLAG_DISABLE_VCORE_DFS)
+
+#define MTK_SPM_SSPM_CMD_SUSPEND		0
+#define MTK_SPM_SSPM_CMD_RESUME			1
+#define MTK_SPM_SSPM_DATA_LEN			8
+
+struct mt6785_spm_sspm_data {
+	u32 cmd;
+	u32 sys_timestamp_l;
+	u32 sys_timestamp_h;
+	u32 sys_src_clk_l;
+	u32 sys_src_clk_h;
+	u32 spm_opt;
+	u32 reserved[2];
+};
+
+static int mt6785_spm_sspm_notify(u32 cmd)
+{
+	struct mt6785_spm_sspm_data spm_d = { .cmd = cmd };
+	int ack_data = 0;
+	int ret;
+
+	if (cmd == MTK_SPM_SSPM_CMD_SUSPEND) {
+		u64 ts = sched_clock();
+		u64 clk = arch_timer_read_counter();
+
+		spm_d.sys_timestamp_l = lower_32_bits(ts);
+		spm_d.sys_timestamp_h = upper_32_bits(ts);
+		spm_d.sys_src_clk_l = lower_32_bits(clk);
+		spm_d.sys_src_clk_h = upper_32_bits(clk);
+	}
+
+	ret = sspm_ipi_send_sync(IPI_ID_SPM_SUSPEND, IPI_OPT_POLLING,
+				 &spm_d, MTK_SPM_SSPM_DATA_LEN,
+				 &ack_data, 1);
+	if (ret != 0) {
+		pr_warn("sspm notify cmd=%u ipi failed: ret=%d\n", cmd, ret);
+		return ret;
+	}
+	if (ack_data < 0) {
+		pr_warn("sspm notify cmd=%u rejected: ack=%d\n", cmd, ack_data);
+		return ack_data;
+	}
+	return 0;
+}
+#else
 #define MTK_SPM_SUSPEND_PCM_FLAGS \
 	(SPM_FLAG_DISABLE_SSPM_SRAM_SLEEP | \
 	 SPM_FLAG_DISABLE_VCORE_DVS | \
 	 SPM_FLAG_DISABLE_VCORE_DFS)
+
+static inline int mt6785_spm_sspm_notify(u32 cmd)
+{
+	return 0;
+}
+#define MTK_SPM_SSPM_CMD_SUSPEND		0
+#define MTK_SPM_SSPM_CMD_RESUME			1
+#endif
 
 #define MTK_SPM_SUSPEND_PCM_FLAGS1 \
 	(SPM_FLAG1_ENABLE_BIG_BUCK_OFF | \
@@ -173,12 +237,23 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 	/* Arm 30s PCM watchdog during AP->ATF sleep transition. */
 	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS, SPM_ARGS_PCM_WDT, 1, 30, 0);
 
+	ret = mt6785_spm_sspm_notify(MTK_SPM_SSPM_CMD_SUSPEND);
+	if (ret < 0) {
+		mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS, SPM_ARGS_PCM_WDT,
+			       0, 0, 0);
+		if (mcdi_paused)
+			mcdi_pause_fn(false);
+		return -EBUSY;
+	}
+
 	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_SUSPEND_ARGS,
 		       MTK_SPM_SUSPEND_PCM_FLAGS,
 		       MTK_SPM_SUSPEND_PCM_FLAGS1,
 		       MTK_SPM_TIMER_VAL, 0);
 
 	ret = psci_cpu_suspend_enter(MTK_SUSPEND_PSCI_PARAM);
+
+	mt6785_spm_sspm_notify(MTK_SPM_SSPM_CMD_RESUME);
 
 	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS, SPM_ARGS_PCM_WDT, 0, 0, 0);
 
