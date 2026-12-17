@@ -372,11 +372,14 @@ int scp_set_pmic_vcore(unsigned int cur_freq)
 					MT6358_LDO_VSRAM_OTHERS_SSHUB_CON1, 0x7f, set_step);
 			}
 		} else {
-			ret_vc = regulator_set_voltage(reg_vcore, vcore,
-					max_vcore);
+			if (!IS_ERR_OR_NULL(reg_vcore))
+				ret_vc = regulator_set_voltage(reg_vcore, vcore,
+						max_vcore);
 
-			ret_vs = regulator_set_voltage(reg_vsram, dvfs->opp[idx].vsram,
-					max_vsram);
+			if (!IS_ERR_OR_NULL(reg_vsram))
+				ret_vs = regulator_set_voltage(reg_vsram,
+						dvfs->opp[idx].vsram,
+						max_vsram);
 		}
 	} else {
 		ret = -2;
@@ -471,10 +474,11 @@ void scp_vcore_request(unsigned int clk_opp)
 	 * means scp opp[idx] not supported
 	 * in dvfsrc opp table
 	 */
-	if (dvfs->opp[idx].dvfsrc_opp != 0xff) {
+	if (dvfs->opp[idx].dvfsrc_opp != 0xff &&
+	    !IS_ERR_OR_NULL(dvfsrc_vscp_power)) {
 		regulator_set_voltage(dvfsrc_vscp_power,
 			dvfs->opp[idx].vcore,
-			dvfs->opp[idx].vcore);
+			INT_MAX);
 	}
 
 	/* SCP to SPM voltage level 0x100066C4 (scp reg 0xC0094)
@@ -638,6 +642,7 @@ void wait_scp_dvfs_init_done(void)
 		if (count > 3000) {
 			pr_err("SCP dvfs driver init fail\n");
 			WARN_ON(1);
+			break;
 		}
 	}
 }
@@ -1607,6 +1612,7 @@ static int __init mt_scp_dvfs_pdrv_probe(struct platform_device *pdev)
 	if (IS_ERR(dvfsrc_vscp_power) || !dvfsrc_vscp_power) {
 		pr_notice("regulator dvfsrc-vscp is not available\n");
 		ret = PTR_ERR(dvfsrc_vscp_power);
+		dvfsrc_vscp_power = NULL;
 		goto pass;
 	}
 
@@ -1615,6 +1621,7 @@ static int __init mt_scp_dvfs_pdrv_probe(struct platform_device *pdev)
 	if (IS_ERR(reg_vcore) || !reg_vcore) {
 		pr_notice("regulator vcore sshub supply is not available\n");
 		ret = PTR_ERR(reg_vcore);
+		reg_vcore = NULL;
 		goto pass;
 	}
 
@@ -1622,6 +1629,7 @@ static int __init mt_scp_dvfs_pdrv_probe(struct platform_device *pdev)
 	if (IS_ERR(reg_vsram) || !reg_vsram) {
 		pr_notice("regulator vsram sshub supply is not available\n");
 		ret = PTR_ERR(reg_vsram);
+		reg_vsram = NULL;
 		goto pass;
 	}
 
