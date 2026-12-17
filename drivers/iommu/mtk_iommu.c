@@ -335,7 +335,7 @@ static const struct mtk_iommu_iova_region single_domain[] = {
 	{.iova_base = 0,		.size = SZ_4G},
 };
 
-static const struct mtk_iommu_iova_region mt6785_apu_dom[] = {
+static const struct mtk_iommu_iova_region mt6785_dom[] = {
 	{ .iova_base = 0,		.size = SZ_4G},
 #if IS_ENABLED(CONFIG_MTK_VPU_MT6785)
 	/* Reserve VPU 3.0 fixed MVA window (0x7DA00000 - 0x82600000) */
@@ -3652,8 +3652,8 @@ static const struct mtk_iommu_plat_data mt6785_data = {
 	.flags         = HAS_SUB_COMM | OUT_ORDER_WR_EN | WR_THROT_EN |
 			 NOT_STD_AXI_MODE | SHARE_PGTABLE | PGTABLE_PA_35_EN,
 	.inv_sel_reg   = REG_MMU_INV_SEL_GEN2,
-	.iova_region   = single_domain,
-	.iova_region_nr = ARRAY_SIZE(single_domain),
+	.iova_region   = mt6785_dom,
+	.iova_region_nr = ARRAY_SIZE(mt6785_dom),
 	.iommu_id      = DISP_IOMMU,
 	.iommu_type    = MM_IOMMU,
 	.larbid_remap  = {{0}, {1}, {2}, {3}, {5}, {MTK_LARB_NR_MAX},
@@ -3668,8 +3668,8 @@ static const struct mtk_iommu_plat_data mt6785_data_apu = {
 	.iommu_id      = APU_IOMMU0,
 	.iommu_type    = APU_IOMMU,
 	.hw_list       = &apu_iommu_list,
-	.iova_region   = mt6785_apu_dom,
-	.iova_region_nr = ARRAY_SIZE(mt6785_apu_dom),
+	.iova_region   = mt6785_dom,
+	.iova_region_nr = ARRAY_SIZE(mt6785_dom),
 };
 
 /* use the same data as mt6873 */
