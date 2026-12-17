@@ -81,11 +81,14 @@ struct ION_BUFFER_LIST {
 	struct dma_buf_attachment *attach;
 	struct sg_table *sgt;
 	dma_addr_t dmaAddr; /* physical addr / iova / secure handle */
+	struct file *owner_file; /* /dev/camera-mem open instance */
+	pid_t tgid; /* owning process tgid */
 	int memID; /* buffer fd */
 	unsigned int refCnt; /* map count */
 	unsigned long long timestamp; /* timestamp after mapping iova in ns */
 	char username[64]; /* userspace user name */
 	unsigned int need_sec_handle;
+	unsigned int sec_handle;
 };
 
 struct CAM_MEM_INFO_STRUCT {
@@ -108,7 +111,12 @@ static struct mutex cam_mem_ion_mutex[HASH_BUCKET_NUM];
 static struct ION_BUFFER_LIST g_ion_buf_list[HASH_BUCKET_NUM];
 
 static atomic_t G_u4DevNodeCt;
+static atomic_t g_active_buf_cnt;
+static atomic_t g_map_ops_cnt;
 static unsigned int g_platform_id;
+
+#define CAM_MEM_REAP_INTERVAL		64
+#define CAM_MEM_REAP_THRESHOLD		128
 
 #define WARNING_STR_SIZE (1024)
 
@@ -126,7 +134,7 @@ static int cam_mem_open(struct inode *pInode, struct file *pFile)
 	LOG_DBG("+: UserCount(%d)\n", CamMemInfo.UserCount);
 
 	pFile->private_data =
-		kmalloc(sizeof(struct CAM_MEM_USER_INFO_STRUCT), GFP_ATOMIC);
+		kmalloc(sizeof(struct CAM_MEM_USER_INFO_STRUCT), GFP_KERNEL);
 
 	if (unlikely(pFile->private_data == NULL)) {
 		LOG_DBG(
@@ -184,12 +192,102 @@ static void cam_mem_mmu_put_dma_buffer(struct ION_BUFFER *mmu)
 		LOG_NOTICE("mmu->dmaBuf is NULL\n");
 }
 
+static void cam_mem_free_list(struct list_head *drop_list)
+{
+	struct ION_BUFFER_LIST *entry;
+	struct list_head *pos, *q;
+	struct ION_BUFFER pIonBuf;
+
+	list_for_each_safe(pos, q, drop_list) {
+		entry = list_entry(pos, struct ION_BUFFER_LIST, list);
+		pIonBuf.dmaBuf = entry->dmaBuf;
+		pIonBuf.attach = entry->attach;
+		pIonBuf.sgt = entry->sgt;
+		pIonBuf.dmaAddr = entry->dmaAddr;
+		pIonBuf.need_sec_handle = entry->need_sec_handle;
+		cam_mem_mmu_put_dma_buffer(&pIonBuf);
+		list_del(pos);
+		kfree(entry);
+	}
+}
+
+static unsigned int cam_mem_reap_stale_current(void)
+{
+	LIST_HEAD(stale_list);
+	struct ION_BUFFER_LIST *entry;
+	struct list_head *pos, *q;
+	unsigned int reaped = 0;
+	int i;
+
+	for (i = 0; i < HASH_BUCKET_NUM; i++) {
+		mutex_lock(&cam_mem_ion_mutex[i]);
+		if (list_empty(&g_ion_buf_list[i].list)) {
+			mutex_unlock(&cam_mem_ion_mutex[i]);
+			continue;
+		}
+
+		list_for_each_safe(pos, q, &g_ion_buf_list[i].list) {
+			struct dma_buf *cur_buf;
+
+			entry = list_entry(pos, struct ION_BUFFER_LIST, list);
+			if (entry->tgid != current->tgid)
+				continue;
+
+			cur_buf = dma_buf_get(entry->memID);
+			if (IS_ERR(cur_buf)) {
+				list_move(pos, &stale_list);
+				atomic_dec(&g_active_buf_cnt);
+				reaped++;
+				continue;
+			}
+			if (cur_buf != entry->dmaBuf) {
+				list_move(pos, &stale_list);
+				atomic_dec(&g_active_buf_cnt);
+				reaped++;
+			}
+			dma_buf_put(cur_buf);
+		}
+		mutex_unlock(&cam_mem_ion_mutex[i]);
+	}
+
+	if (reaped)
+		cam_mem_free_list(&stale_list);
+
+	return reaped;
+}
+
+static void cam_mem_unmap_by_file(struct file *owner_file)
+{
+	LIST_HEAD(drop_list);
+	struct ION_BUFFER_LIST *entry;
+	struct list_head *pos, *q;
+	int i;
+
+	for (i = 0; i < HASH_BUCKET_NUM; i++) {
+		mutex_lock(&cam_mem_ion_mutex[i]);
+		if (list_empty(&g_ion_buf_list[i].list)) {
+			mutex_unlock(&cam_mem_ion_mutex[i]);
+			continue;
+		}
+
+		list_for_each_safe(pos, q, &g_ion_buf_list[i].list) {
+			entry = list_entry(pos, struct ION_BUFFER_LIST, list);
+			if (entry->owner_file != owner_file)
+				continue;
+			list_move(pos, &drop_list);
+			atomic_dec(&g_active_buf_cnt);
+		}
+		mutex_unlock(&cam_mem_ion_mutex[i]);
+	}
+
+	cam_mem_free_list(&drop_list);
+}
+
 static void cam_mem_unmap_all(void)
 {
-	int i = 0;
-	struct ION_BUFFER_LIST *tmp; /* for delete the mapped node */
+	LIST_HEAD(drop_list);
 	struct list_head *pos, *q;
-	struct ION_BUFFER pIonBuf = {NULL, NULL, NULL, 0};
+	int i = 0;
 
 	LOG_NOTICE("+\n");
 
@@ -200,24 +298,13 @@ static void cam_mem_unmap_all(void)
 			continue;
 		}
 
-		/* unmap iova and delete the node. */
-		list_for_each_safe(pos, q,
-			&g_ion_buf_list[i].list) {
-			tmp = list_entry(pos, struct ION_BUFFER_LIST, list);
-
-			/* unmap iova */
-			pIonBuf.dmaBuf = tmp->dmaBuf;
-			pIonBuf.attach = tmp->attach;
-			pIonBuf.sgt = tmp->sgt;
-			pIonBuf.need_sec_handle = tmp->need_sec_handle;
-			cam_mem_mmu_put_dma_buffer(&pIonBuf);
-
-			/* delete a mapped node in the list. */
-			list_del(pos);
-			kfree(tmp);
+		list_for_each_safe(pos, q, &g_ion_buf_list[i].list) {
+			list_move(pos, &drop_list);
+			atomic_dec(&g_active_buf_cnt);
 		}
 		mutex_unlock(&cam_mem_ion_mutex[i]);
 	}
+	cam_mem_free_list(&drop_list);
 	LOG_NOTICE("-\n");
 }
 
@@ -235,6 +322,9 @@ static int cam_mem_release(struct inode *pInode, struct file *pFile)
 		pFile->private_data = NULL;
 	}
 
+	/* Unmap all buffers mapped through this open instance immediately. */
+	cam_mem_unmap_by_file(pFile);
+
 	spin_lock(&(CamMemInfo.SpinLock_CamMemRef));
 	CamMemInfo.UserCount--;
 	if (CamMemInfo.UserCount > 0) {
@@ -250,7 +340,7 @@ static int cam_mem_release(struct inode *pInode, struct file *pFile)
 		spin_unlock(&(CamMemInfo.SpinLock_CamMemRef));
 
 
-	/* clear all mapped iova */
+	/* clear any remaining mapped iova */
 	cam_mem_unmap_all();
 
 EXIT:
@@ -264,7 +354,7 @@ EXIT:
 /*******************************************************************************
  * dump single cam_mem buf list.
  ******************************************************************************/
-static void dumpIonBufferList(struct ION_BUFFER_LIST *ion_buf_list,
+static void __maybe_unused dumpIonBufferList(struct ION_BUFFER_LIST *ion_buf_list,
 		unsigned int entry_num, bool TurnOn)
 {
 	struct ION_BUFFER_LIST *entry;
@@ -458,15 +548,15 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 	case CAM_MEM_ION_MAP_PA:
 		if (likely(copy_from_user(&IonNode, (void *)Param,
 			sizeof(struct CAM_MEM_DEV_ION_NODE_STRUCT)) == 0)) {
-			dma_addr_t dmaPa = 0, found_dmaPa = 0;
+			dma_addr_t dmaPa = 0;
+			bool hit_cached = false;
 			struct list_head *pos, *q;
 			LIST_HEAD(stale_list);
 			struct dma_buf *caller_buf;
 			/* tmp ION_BUFFER_LIST node to add into the list. */
 			struct ION_BUFFER_LIST *tmp;
 			struct ION_BUFFER_LIST *entry;
-			struct ION_BUFFER mmu = {NULL, NULL, NULL, 0};
-			unsigned int refCnt = 0;
+			struct ION_BUFFER mmu = {NULL, NULL, NULL, 0, 0};
 			int bucketID = 0;
 
 			if (unlikely(IonNode.memID <= 0)) {
@@ -488,36 +578,44 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 
 			bucketID = IonNode.memID % HASH_BUCKET_NUM;
 			mutex_lock(&cam_mem_ion_mutex[bucketID]);
-			/* Check if already mapped; reap stale entries if fd was recycled. */
+			/* Reuse existing mapping for same (tgid, fd, dma_buf); reap stale recycled fds. */
 			list_for_each_safe(pos, q, &g_ion_buf_list[bucketID].list) {
 				entry = list_entry(pos, struct ION_BUFFER_LIST, list);
-				if (unlikely(entry->memID != IonNode.memID))
+				if (entry->tgid != current->tgid ||
+				    entry->memID != IonNode.memID)
 					continue;
 
 				if (unlikely(entry->dmaBuf != caller_buf)) {
 					list_move(pos, &stale_list);
+					atomic_dec(&g_active_buf_cnt);
 					continue;
 				}
 
 				entry->refCnt++;
-				refCnt = entry->refCnt;
-				found_dmaPa = entry->dmaAddr;
+				entry->timestamp = ktime_get();
+				IonNode.dma_pa = entry->dmaAddr;
+				IonNode.sec_handle = entry->sec_handle;
+				hit_cached = true;
+				break;
 			}
 			mutex_unlock(&cam_mem_ion_mutex[bucketID]);
 			dma_buf_put(caller_buf);
 
-			list_for_each_safe(pos, q, &stale_list) {
-				struct ION_BUFFER stale_buf = {NULL, NULL, NULL, 0};
+			if (!list_empty(&stale_list))
+				cam_mem_free_list(&stale_list);
 
-				entry = list_entry(pos, struct ION_BUFFER_LIST, list);
-				stale_buf.dmaBuf = entry->dmaBuf;
-				stale_buf.attach = entry->attach;
-				stale_buf.sgt = entry->sgt;
-				stale_buf.need_sec_handle = entry->need_sec_handle;
-				cam_mem_mmu_put_dma_buffer(&stale_buf);
-				list_del(pos);
-				kfree(entry);
+			if (hit_cached) {
+				if (unlikely(copy_to_user((void *)Param, &IonNode,
+					sizeof(struct CAM_MEM_DEV_ION_NODE_STRUCT)) != 0)) {
+					LOG_NOTICE("CAM_MEM_ION_MAP_PA: copy to user fail\n");
+					Ret = -EFAULT;
+				}
+				break;
 			}
+
+			if ((atomic_inc_return(&g_map_ops_cnt) % CAM_MEM_REAP_INTERVAL) == 0 &&
+			    atomic_read(&g_active_buf_cnt) >= CAM_MEM_REAP_THRESHOLD)
+				cam_mem_reap_stale_current();
 
 			/* Map iova. */
 			/*TZMP1 non-support get iova, support get secure handle*/
@@ -529,21 +627,28 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 					Ret = -ENOMEM;
 					break;
 				}
+				mmu.need_sec_handle = IonNode.need_sec_handle;
 			} else {
 				LOG_DBG("CAM_MEM_ION_MAP_PA: do map. memID(%d)\n", IonNode.memID);
 				if (unlikely(cam_mem_mmu_get_dma_buffer(&mmu, &IonNode) == false)) {
-					LOG_NOTICE(
-						"CAM_MEM_ION_MAP_PA: map pa failed, memID(%d)\n",
-						IonNode.memID);
+					unsigned int reaped = cam_mem_reap_stale_current();
 
-					dumpAllBufferList();
+					if (!reaped ||
+					    !cam_mem_mmu_get_dma_buffer(&mmu, &IonNode)) {
+						LOG_NOTICE(
+							"CAM_MEM_ION_MAP_PA: map pa failed, memID(%d) reaped(%u)\n",
+							IonNode.memID, reaped);
 
-					Ret = -ENOMEM;
-					break;
+						dumpAllBufferList();
+
+						Ret = -ENOMEM;
+						break;
+					}
 				}
 				/* get iova. */
 				dmaPa = sg_dma_address(mmu.sgt->sgl);
 				if (unlikely(!dmaPa)) {
+					cam_mem_mmu_put_dma_buffer(&mmu);
 					Ret = -ENOMEM;
 					LOG_NOTICE(
 						"CAM_MEM_ION_MAP_PA: sg_dma_address fail, memID(%d)\n",
@@ -551,53 +656,65 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 					break;
 				}
 				IonNode.dma_pa = mmu.dmaAddr = dmaPa;
-
-				if (unlikely((found_dmaPa != dmaPa) && (found_dmaPa != 0))) {
-					LOG_NOTICE(
-					"memID(%d)P(0x%lx)S(0x%zx): 1 fd with multi iova:\n",
-						IonNode.memID, (unsigned long)dmaPa, mmu.dmaBuf->size);
-					mutex_lock(&cam_mem_ion_mutex[bucketID]);
-					dumpIonBufferList(&g_ion_buf_list[bucketID], 100, true);
-					mutex_unlock(&cam_mem_ion_mutex[bucketID]);
-				}
+				mmu.need_sec_handle = IonNode.need_sec_handle;
 			}
+
 			/* Add an entry to global ION_BUFFER list. */
 			tmp = kmalloc(
 				sizeof(struct ION_BUFFER_LIST), GFP_KERNEL);
 			if (unlikely(tmp == NULL)) {
+				cam_mem_mmu_put_dma_buffer(&mmu);
 				LOG_NOTICE("alloc buf list fail, memID(%d)\n",
 					IonNode.memID);
-				Ret = -EFAULT;
+				Ret = -ENOMEM;
 				break;
 			}
 			tmp->attach = mmu.attach;
 			tmp->dmaBuf = mmu.dmaBuf;
 			tmp->sgt = mmu.sgt;
 			tmp->dmaAddr = IonNode.dma_pa;
+			tmp->owner_file = pFile;
+			tmp->tgid = current->tgid;
 			tmp->memID = IonNode.memID;
 			tmp->timestamp = ktime_get();
 			tmp->need_sec_handle = IonNode.need_sec_handle;
-			if (found_dmaPa == 0)
-				tmp->refCnt = 1;
-			else
-				tmp->refCnt = refCnt;
+			tmp->sec_handle = IonNode.sec_handle;
+			tmp->refCnt = 1;
 
 			strncpy(tmp->username, IonNode.username, sizeof(tmp->username));
 			tmp->username[sizeof(tmp->username) - 1] = '\0';
 
 			mutex_lock(&cam_mem_ion_mutex[bucketID]);
-			list_add(&(tmp->list),
-				&(g_ion_buf_list[bucketID].list));
-			LOG_DBG("Add: memID(%d); pa(0x%lx);dmaBuf(0x%p);refCnt(%d); user(%s)\n",
-				tmp->memID,
-				tmp->dmaAddr,
-				tmp->dmaBuf,
-				tmp->refCnt,
-				tmp->username);
-
-			dumpIonBufferList(&g_ion_buf_list[bucketID], 10, false);
-
+			list_for_each(pos, &g_ion_buf_list[bucketID].list) {
+				entry = list_entry(pos, struct ION_BUFFER_LIST, list);
+				if (entry->tgid == current->tgid &&
+				    entry->memID == IonNode.memID &&
+				    entry->dmaBuf == mmu.dmaBuf) {
+					entry->refCnt++;
+					entry->timestamp = ktime_get();
+					IonNode.dma_pa = entry->dmaAddr;
+					IonNode.sec_handle = entry->sec_handle;
+					hit_cached = true;
+					break;
+				}
+			}
+			if (!hit_cached) {
+				list_add(&(tmp->list),
+					&(g_ion_buf_list[bucketID].list));
+				atomic_inc(&g_active_buf_cnt);
+				LOG_DBG("Add: memID(%d); pa(0x%lx);dmaBuf(0x%p);refCnt(%d); user(%s)\n",
+					tmp->memID,
+					tmp->dmaAddr,
+					tmp->dmaBuf,
+					tmp->refCnt,
+					tmp->username);
+			}
 			mutex_unlock(&cam_mem_ion_mutex[bucketID]);
+
+			if (hit_cached) {
+				cam_mem_mmu_put_dma_buffer(&mmu);
+				kfree(tmp);
+			}
 
 			if (unlikely(copy_to_user((void *)Param, &IonNode,
 				sizeof(struct CAM_MEM_DEV_ION_NODE_STRUCT)) != 0)) {
@@ -613,11 +730,12 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 	case CAM_MEM_ION_UNMAP_PA:
 		if (likely(copy_from_user(&IonNode, (void *)Param,
 			sizeof(struct CAM_MEM_DEV_ION_NODE_STRUCT)) == 0)) {
-			struct ION_BUFFER_LIST *tmp; /* for delete the mapped node */
+			struct ION_BUFFER_LIST *tmp = NULL;
 			struct list_head *pos, *q;
-			struct ION_BUFFER pIonBuf = {NULL, NULL, NULL, 0};
+			struct dma_buf *caller_buf;
+			struct ION_BUFFER pIonBuf = {NULL, NULL, NULL, 0, 0};
 			bool foundFD = false;
-			unsigned int refCnt = 0;
+			bool shouldUnmap = false;
 			int bucketID = 0;
 
 			if (unlikely(IonNode.memID <= 0)) {
@@ -627,6 +745,10 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 				break;
 			}
 
+			caller_buf = dma_buf_get(IonNode.memID);
+			if (IS_ERR(caller_buf))
+				caller_buf = NULL;
+
 			bucketID = IonNode.memID % HASH_BUCKET_NUM;
 			mutex_lock(&cam_mem_ion_mutex[bucketID]);
 			if (unlikely(list_empty(
@@ -635,34 +757,42 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 					IonNode.memID);
 				Ret = -EFAULT;
 				mutex_unlock(&cam_mem_ion_mutex[bucketID]);
+				if (caller_buf)
+					dma_buf_put(caller_buf);
 				break;
 			}
 
-			/* unmap and delete the node, if find the fd. */
 			list_for_each_safe(pos, q,
 				&g_ion_buf_list[bucketID].list) {
 				tmp = list_entry(pos, struct ION_BUFFER_LIST, list);
-				if (unlikely(tmp->memID != IonNode.memID))
+				if (tmp->tgid != current->tgid ||
+				    tmp->memID != IonNode.memID)
+					continue;
+				if (caller_buf && tmp->dmaBuf != caller_buf)
 					continue;
 
 				foundFD = true;
-
 				LOG_DBG("Del: memID(%d): pa=(0x%lx); refCnt(%d); (%s)\n",
-					tmp->memID, tmp->dmaAddr,  tmp->refCnt,
+					tmp->memID, tmp->dmaAddr, tmp->refCnt,
 					tmp->username);
 
-				refCnt = tmp->refCnt - 1;
-				pIonBuf.dmaBuf = tmp->dmaBuf;
-				pIonBuf.attach = tmp->attach;
-				pIonBuf.sgt = tmp->sgt;
-				pIonBuf.need_sec_handle = tmp->need_sec_handle;
-
-				/* delete a mapped node in the list. */
-				list_del(pos);
+				if (tmp->refCnt > 1) {
+					tmp->refCnt--;
+				} else {
+					pIonBuf.dmaBuf = tmp->dmaBuf;
+					pIonBuf.attach = tmp->attach;
+					pIonBuf.sgt = tmp->sgt;
+					pIonBuf.need_sec_handle = tmp->need_sec_handle;
+					list_del(pos);
+					atomic_dec(&g_active_buf_cnt);
+					shouldUnmap = true;
+				}
 				break;
 			}
 
 			mutex_unlock(&cam_mem_ion_mutex[bucketID]);
+			if (caller_buf)
+				dma_buf_put(caller_buf);
 
 			if (unlikely(!foundFD)) {
 				LOG_NOTICE("Warning: unmap: memID(%d); PA(0x%lx);"
@@ -671,32 +801,13 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 					IonNode.username);
 				Ret = -EFAULT;
 				break;
-			} else {
+			}
+
+			if (shouldUnmap) {
 				cam_mem_mmu_put_dma_buffer(&pIonBuf);
 				IonNode.dma_pa = 0;
 				kfree(tmp);
 			}
-
-			/* If refCnt is still > 0, update the refCnt with the same fd. */
-			if (refCnt > 0) {
-				struct list_head *pos2;
-				struct ION_BUFFER_LIST *entry;
-
-				mutex_lock(&cam_mem_ion_mutex[bucketID]);
-				list_for_each(pos2,
-					&g_ion_buf_list[bucketID].list) {
-					entry = list_entry(pos2, struct ION_BUFFER_LIST, list);
-					if (unlikely(entry->memID != IonNode.memID))
-						continue;
-					entry->refCnt--;
-				}
-				mutex_unlock(&cam_mem_ion_mutex[bucketID]);
-			}
-#ifdef CAM_MEM_DEBUG
-			mutex_lock(&cam_mem_ion_mutex[bucketID]);
-			dumpIonBufferList(&g_ion_buf_list[bucketID], 10, false);
-			mutex_unlock(&cam_mem_ion_mutex[bucketID]);
-#endif
 		} else {
 			LOG_NOTICE("CAM_MEM_ION_UNMAP_PA: copy_from_user failed\n");
 			Ret = -EFAULT;
@@ -708,6 +819,7 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 			sizeof(struct CAM_MEM_DEV_ION_NODE_STRUCT)) == 0) {
 			struct list_head *pos;
 			struct ION_BUFFER_LIST *entry;
+			struct dma_buf *caller_buf;
 			bool bMapped = false;
 			int bucketID = 0;
 
@@ -721,6 +833,10 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 			LOG_NOTICE("CAM_MEM_ION_GET_PA: IonNode.memID(%d)\n",
 				IonNode.memID);
 
+			caller_buf = dma_buf_get(IonNode.memID);
+			if (IS_ERR(caller_buf))
+				caller_buf = NULL;
+
 			bucketID = IonNode.memID % HASH_BUCKET_NUM;
 			mutex_lock(&cam_mem_ion_mutex[bucketID]);
 
@@ -729,12 +845,16 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 					"CAM_MEM_ION_GET_PA: no mapped PA for memID(%d)\n",
 					IonNode.memID);
 				mutex_unlock(&cam_mem_ion_mutex[bucketID]);
+				if (caller_buf)
+					dma_buf_put(caller_buf);
 				break;
 			}
 
 			list_for_each(pos, &g_ion_buf_list[bucketID].list) {
 				entry = list_entry(pos, struct ION_BUFFER_LIST, list);
-				if (entry->memID == IonNode.memID) {
+				if (entry->tgid == current->tgid &&
+				    entry->memID == IonNode.memID &&
+				    (!caller_buf || entry->dmaBuf == caller_buf)) {
 					IonNode.dma_pa = entry->dmaAddr;
 					bMapped = true;
 					break;
@@ -750,6 +870,8 @@ static long cam_mem_ioctl(struct file *pFile, unsigned int Cmd, unsigned long Pa
 					IonNode.memID, (unsigned long)IonNode.dma_pa, IonNode.username);
 
 			mutex_unlock(&cam_mem_ion_mutex[bucketID]);
+			if (caller_buf)
+				dma_buf_put(caller_buf);
 
 			if (copy_to_user((void *)Param, &IonNode,
 				sizeof(struct CAM_MEM_DEV_ION_NODE_STRUCT)) != 0) {
@@ -1126,6 +1248,8 @@ static int __init cam_mem_Init(void)
 	mutex_init(&cam_mem_pwr_ctrl_mutex);
 
 	atomic_set(&G_u4DevNodeCt, 0);
+	atomic_set(&g_active_buf_cnt, 0);
+	atomic_set(&g_map_ops_cnt, 0);
 
 	g_platform_id = GET_PLATFORM_ID("mediatek,cam_mem");
 	LOG_NOTICE("g_platform_id = 0x%x\n", g_platform_id);
