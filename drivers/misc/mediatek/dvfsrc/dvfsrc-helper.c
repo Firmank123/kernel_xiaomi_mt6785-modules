@@ -72,6 +72,11 @@ int mtk_dvfsrc_vcore_uv_table(u32 opp)
 }
 EXPORT_SYMBOL(mtk_dvfsrc_vcore_uv_table);
 
+static const u32 mt6785_vopp_uv[] = { 650000, 725000, 825000 };
+static const u32 mt6785_dopp_kbps[] = {
+	819000, 1200000, 1534000, 2400000, 3094000, 4266000
+};
+
 static void dvfsrc_setup_opp_table(struct mtk_dvfsrc *dvfsrc)
 {
 	int i;
@@ -86,6 +91,9 @@ static void dvfsrc_setup_opp_table(struct mtk_dvfsrc *dvfsrc)
 
 		if (!ares.a0)
 			dvfsrc->vopp_uv_tlb[i] = ares.a1;
+		else if (dvfsrc->dvd->version == 0x6785 &&
+			 i < ARRAY_SIZE(mt6785_vopp_uv))
+			dvfsrc->vopp_uv_tlb[i] = mt6785_vopp_uv[i];
 	}
 
 	for (i = 0; i < dvfsrc->opp_desc->num_dram_opp; i++) {
@@ -96,6 +104,9 @@ static void dvfsrc_setup_opp_table(struct mtk_dvfsrc *dvfsrc)
 
 		if (!ares.a0)
 			dvfsrc->dopp_kbps_tlb[i] = ares.a1;
+		else if (dvfsrc->dvd->version == 0x6785 &&
+			 i < ARRAY_SIZE(mt6785_dopp_kbps))
+			dvfsrc->dopp_kbps_tlb[i] = mt6785_dopp_kbps[i];
 	}
 
 	for (i = 0; i < dvfsrc->opp_desc->num_vcore_opp; i++)
@@ -263,6 +274,8 @@ static int mtk_dvfsrc_opp_setting(struct mtk_dvfsrc *dvfsrc)
 
 	if (!ares.a0)
 		dvfsrc->opp_type = ares.a1;
+	else if (dvfsrc->dvd->version == 0x6785)
+		dvfsrc->opp_type = 0;
 	else {
 		dev_info(dvfsrc->dev, "get opp type fails\n");
 		return ares.a0;
@@ -274,6 +287,8 @@ static int mtk_dvfsrc_opp_setting(struct mtk_dvfsrc *dvfsrc)
 
 	if (!ares.a0)
 		dvfsrc->fw_type = ares.a1;
+	else if (dvfsrc->dvd->version == 0x6785)
+		dvfsrc->fw_type = 0;
 	else {
 		dev_info(dvfsrc->dev, "get fw type fails\n");
 		return ares.a0;
@@ -972,11 +987,11 @@ static struct dvfsrc_opp dvfsrc_opp_mt6785[] = {
 	{0, 1, 0, 0},
 	{0, 2, 0, 0},
 	{0, 3, 0, 0},
-	{0, 4, 0, 0},
 	{1, 1, 0, 0},
 	{1, 2, 0, 0},
 	{1, 3, 0, 0},
 	{1, 4, 0, 0},
+	{2, 1, 0, 0},
 	{2, 2, 0, 0},
 	{2, 3, 0, 0},
 	{2, 4, 0, 0},

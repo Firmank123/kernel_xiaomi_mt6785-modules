@@ -25,12 +25,15 @@
 #if IS_ENABLED(CONFIG_MTK_DVFSRC)
 void mtk_dvfsrc_send_request(const struct device *dev, u32 cmd, u64 data);
 int mtk_dvfsrc_query_info(const struct device *dev, u32 cmd, int *data);
+int mtk_dvfsrc_start(const struct device *dev);
 #else
 static inline void mtk_dvfsrc_send_request(const struct device *dev, u32 cmd,
 					   u64 data)
 { }
 static inline int mtk_dvfsrc_query_info(const struct device *dev, u32 cmd,
 					int *data)
+{ return -ENODEV; }
+static inline int mtk_dvfsrc_start(const struct device *dev)
 { return -ENODEV; }
 
 #endif /* CONFIG_MTK_DVFSRC */

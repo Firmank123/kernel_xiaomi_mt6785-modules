@@ -43,6 +43,16 @@ EXPORT_TRACEPOINT_SYMBOL_GPL(mtk_pm_qos_update_request);
 #define MTK_SIP_MEM_RS_REQ		0x40
 #define MTK_SIP_MEM_RS_REL		0x41
 
+/* MT6785 legacy SPM VCOREFS SMC interface */
+#define MTK_SIP_KERNEL_SPM_FIRMWARE_STATUS	0xc2000221
+#define MTK_SIP_KERNEL_SPM_VCOREFS_ARGS		0xc2000226
+#define MT6785_VCOREFS_SMC_CMD_INIT		0
+#define MT6785_VCOREFS_SMC_CMD_KICK		1
+#define MT6785_VCOREFS_SMC_CMD_PWRAP		3
+#define MT6785_SPM_FLAG_RUN_COMMON_SCENARIO	BIT(10)
+#define MT6785_VCORE_BASE_UV			400000
+#define MT6785_VCORE_STEP_UV			6250
+
 
 #define DVFSRC_OPP_DESC(_opp_table)	\
 {	\
@@ -95,6 +105,7 @@ struct dvfsrc_soc_data {
 	int (*wait_for_vcore_level)(struct mtk_dvfsrc *dvfsrc, u32 level);
 	int (*wait_for_dram_level)(struct mtk_dvfsrc *dvfsrc, u32 level);
 	u32 (*query_opp_count)(struct mtk_dvfsrc *dvfsrc);
+	int (*start_dvfsrc)(struct mtk_dvfsrc *dvfsrc);
 #ifdef DVFSRC_FORCE_OPP_SUPPORT
 	void (*set_force_opp_level)(struct mtk_dvfsrc *dvfsrc, u32 level);
 #endif
@@ -115,6 +126,8 @@ struct mtk_dvfsrc {
 	struct mutex pstate_lock;
 	struct notifier_block scpsys_notifier;
 	bool dvfsrc_enable;
+	u64 avg_bw;
+	u64 peak_bw;
 #ifdef DVFSRC_FORCE_OPP_SUPPORT
 	bool opp_forced;
 	bool opp_force_lock;
@@ -645,6 +658,166 @@ static void mt6873_set_dram_peak_bw(struct mtk_dvfsrc *dvfsrc, u64 bw)
 	bw = div_u64(kbps_to_mbps(bw), 100);
 	bw = min_t(u64, bw, 0xFF);
 	dvfsrc_write(dvfsrc, DVFSRC_SW_PEAK_BW, bw);
+}
+
+static void mt6785_write_combined_bw(struct mtk_dvfsrc *dvfsrc)
+{
+	u64 bw = max(dvfsrc->avg_bw, dvfsrc->peak_bw);
+
+	bw = div_u64(kbps_to_mbps(bw), 100);
+	bw = min_t(u64, bw, 0xFF);
+	dvfsrc_write(dvfsrc, DVFSRC_SW_BW, bw);
+}
+
+static void mt6785_set_dram_bw(struct mtk_dvfsrc *dvfsrc, u64 bw)
+{
+	spin_lock(&dvfsrc->req_lock);
+	dvfsrc->avg_bw = bw;
+	mt6785_write_combined_bw(dvfsrc);
+	spin_unlock(&dvfsrc->req_lock);
+}
+
+static void mt6785_set_dram_peak_bw(struct mtk_dvfsrc *dvfsrc, u64 bw)
+{
+	spin_lock(&dvfsrc->req_lock);
+	dvfsrc->peak_bw = bw;
+	mt6785_write_combined_bw(dvfsrc);
+	spin_unlock(&dvfsrc->req_lock);
+}
+
+struct mt6785_reg_config {
+	u32 offset;
+	u32 val;
+};
+
+static const struct mt6785_reg_config mt6785_dvfsrc_init_configs[] = {
+	{ 0x0F8, 0x0000002B }, /* DVFSRC_TIMEOUT_NEXTREQ */
+	{ 0x0C8, 0x00000002 }, /* DVFSRC_INT_EN */
+	{ 0x280, 0x0000407C }, /* DVFSRC_QOS_EN */
+	{ 0x078, 0x21110000 }, /* DVFSRC_VCORE_REQUEST4 */
+	{ 0xA00, 0x00004322 }, /* DVFSRC_DDR_REQUEST (1600 floor) */
+	{ 0xA08, 0x00000055 }, /* DVFSRC_DDR_REQUEST3 */
+	{ 0xA10, 0x00322000 }, /* DVFSRC_DDR_REQUEST5 (1600 floor) */
+	{ 0xA18, 0x54000000 }, /* DVFSRC_DDR_REQUEST7 */
+	{ 0xCF4, 0x55000000 }, /* DVFSRC_DDR_REQUEST8 */
+	{ 0xA34, 0x00000019 }, /* DVFSRC_DDR_QOS0 */
+	{ 0xA38, 0x00000026 }, /* DVFSRC_DDR_QOS1 */
+	{ 0xA3C, 0x00000033 }, /* DVFSRC_DDR_QOS2 */
+	{ 0xA40, 0x0000004C }, /* DVFSRC_DDR_QOS3 */
+	{ 0xA44, 0x00000066 }, /* DVFSRC_DDR_QOS4 */
+	{ 0xD18, 0x00000077 }, /* DVFSRC_DDR_QOS5 */
+	{ 0xD1C, 0x00000077 }, /* DVFSRC_DDR_QOS6 */
+	{ 0x534, 0x22222220 }, /* DVFSRC_95MD_SCEN_BW0_T */
+	{ 0x538, 0x22222222 }, /* DVFSRC_95MD_SCEN_BW1_T */
+	{ 0x53C, 0x22222222 }, /* DVFSRC_95MD_SCEN_BW2_T */
+	{ 0x540, 0x52222222 }, /* DVFSRC_95MD_SCEN_BW3_T */
+	{ 0x544, 0x00000005 }, /* DVFSRC_95MD_SCEN_BW4 */
+	{ 0xA60, 0x0000011E }, /* DVFSRC_HRT_REQ_UNIT */
+	{ 0xA64, 0x0000D3D3 }, /* DVSFRC_HRT_REQ_MD_URG */
+	{ 0xA68, 0x00200802 }, /* DVFSRC_HRT_REQ_MD_BW_0 */
+	{ 0xA6C, 0x00200800 }, /* DVFSRC_HRT_REQ_MD_BW_1 */
+	{ 0xA70, 0x00200002 }, /* DVFSRC_HRT_REQ_MD_BW_2 */
+	{ 0xA74, 0x00200802 }, /* DVFSRC_HRT_REQ_MD_BW_3 */
+	{ 0xA78, 0x00400802 }, /* DVFSRC_HRT_REQ_MD_BW_4 */
+	{ 0xA7C, 0x00601404 }, /* DVFSRC_HRT_REQ_MD_BW_5 */
+	{ 0xA80, 0x00902008 }, /* DVFSRC_HRT_REQ_MD_BW_6 */
+	{ 0xA84, 0x00E0380E }, /* DVFSRC_HRT_REQ_MD_BW_7 */
+	{ 0xAA8, 0x00000000 }, /* DVFSRC_HRT_REQ_MD_BW_8 */
+	{ 0xAAC, 0x00000000 }, /* DVFSRC_HRT_REQ_MD_BW_9 */
+	{ 0xAB0, 0x00034C00 }, /* DVFSRC_HRT_REQ_MD_BW_10 */
+	{ 0xA88, 0x0360D836 }, /* DVFSRC_HRT1_REQ_MD_BW_0 */
+	{ 0xA8C, 0x0360D800 }, /* DVFSRC_HRT1_REQ_MD_BW_1 */
+	{ 0xA90, 0x03600036 }, /* DVFSRC_HRT1_REQ_MD_BW_2 */
+	{ 0xA94, 0x0360D836 }, /* DVFSRC_HRT1_REQ_MD_BW_3 */
+	{ 0xA98, 0x0360D836 }, /* DVFSRC_HRT1_REQ_MD_BW_4 */
+	{ 0xA9C, 0x0360D836 }, /* DVFSRC_HRT1_REQ_MD_BW_5 */
+	{ 0xAA0, 0x0360D836 }, /* DVFSRC_HRT1_REQ_MD_BW_6 */
+	{ 0xAA4, 0x0360D836 }, /* DVFSRC_HRT1_REQ_MD_BW_7 */
+	{ 0xAB4, 0x00000000 }, /* DVFSRC_HRT1_REQ_MD_BW_8 */
+	{ 0xAB8, 0x00000000 }, /* DVFSRC_HRT1_REQ_MD_BW_9 */
+	{ 0xABC, 0x00034C00 }, /* DVFSRC_HRT1_REQ_MD_BW_10 */
+	{ 0xAD0, 0x070804B0 }, /* DVFSRC_HRT_HIGH */
+	{ 0xACC, 0x11830B80 }, /* DVFSRC_HRT_HIGH_1 */
+	{ 0xAC8, 0x18A618A6 }, /* DVFSRC_HRT_HIGH_2 */
+	{ 0xD38, 0x000018A6 }, /* DVFSRC_HRT_HIGH_3 */
+	{ 0xADC, 0x070704AF }, /* DVFSRC_HRT_LOW */
+	{ 0xAD8, 0x11820B7F }, /* DVFSRC_HRT_LOW_1 */
+	{ 0xAD4, 0x18A518A5 }, /* DVFSRC_HRT_LOW_2 */
+	{ 0xD3C, 0x000018A5 }, /* DVFSRC_HRT_LOW_3 */
+	{ 0xAC4, 0x05554322 }, /* DVFSRC_HRT_REQUEST (1600 floor) */
+	{ 0x308, 0x4C4C0AB0 }, /* DVFSRC_EMI_MON_DEBOUNCE_TIME */
+	{ 0xAE0, 0x05543210 }, /* DVFSRC_DDR_ADD_REQUEST */
+	{ 0xD74, 0x03333210 }, /* DVFSRC_EMI_ADD_REQUEST */
+	{ 0x100, 0x40225032 }, /* DVFSRC_LEVEL_LABEL_0_1 */
+	{ 0x104, 0x20223012 }, /* DVFSRC_LEVEL_LABEL_2_3 */
+	{ 0x108, 0x40211012 }, /* DVFSRC_LEVEL_LABEL_4_5 */
+	{ 0x10C, 0x20213011 }, /* DVFSRC_LEVEL_LABEL_6_7 */
+	{ 0x110, 0x30101011 }, /* DVFSRC_LEVEL_LABEL_8_9 */
+	{ 0x114, 0x10102000 }, /* DVFSRC_LEVEL_LABEL_10_11 */
+	{ 0x118, 0x00000000 }, /* DVFSRC_LEVEL_LABEL_12_13 */
+	{ 0x11C, 0x00000000 }, /* DVFSRC_LEVEL_LABEL_14_15 */
+	{ 0xD6C, 0x00000001 }, /* DVFSRC_CURRENT_FORCE */
+	{ 0x000, 0x7599404B }, /* DVFSRC_BASIC_CONTROL (force cur) */
+	{ 0x000, 0x7599014B }, /* DVFSRC_BASIC_CONTROL (out enable) */
+	{ 0xD6C, 0x00000000 }, /* DVFSRC_CURRENT_FORCE (release) */
+};
+
+static inline u32 mt6785_vcore_uv_to_pmic(u32 uv)
+{
+	return ((uv - MT6785_VCORE_BASE_UV) + (MT6785_VCORE_STEP_UV - 1)) /
+		MT6785_VCORE_STEP_UV;
+}
+
+static int mt6785_start_dvfsrc(struct mtk_dvfsrc *dvfsrc)
+{
+	struct arm_smccc_res ares;
+	size_t i;
+
+	arm_smccc_smc(MTK_SIP_KERNEL_SPM_FIRMWARE_STATUS, 0, 0, 0, 0,
+		      0, 0, 0, &ares);
+	if ((long)ares.a0 < 1) {
+		dev_warn(dvfsrc->dev,
+			 "mt6785 spm firmware not ready (%ld), dvfsrc stays disabled\n",
+			 (long)ares.a0);
+		return -ENODEV;
+	}
+
+	/* Program PMIC PWRAP Vcore OPP table into SPM */
+	arm_smccc_smc(MTK_SIP_KERNEL_SPM_VCOREFS_ARGS,
+		      MT6785_VCOREFS_SMC_CMD_PWRAP, 3,
+		      mt6785_vcore_uv_to_pmic(825000), 0, 0, 0, 0, &ares);
+	arm_smccc_smc(MTK_SIP_KERNEL_SPM_VCOREFS_ARGS,
+		      MT6785_VCOREFS_SMC_CMD_PWRAP, 1,
+		      mt6785_vcore_uv_to_pmic(725000), 0, 0, 0, 0, &ares);
+	arm_smccc_smc(MTK_SIP_KERNEL_SPM_VCOREFS_ARGS,
+		      MT6785_VCOREFS_SMC_CMD_PWRAP, 0,
+		      mt6785_vcore_uv_to_pmic(650000), 0, 0, 0, 0, &ares);
+	arm_smccc_smc(MTK_SIP_KERNEL_SPM_VCOREFS_ARGS,
+		      MT6785_VCOREFS_SMC_CMD_PWRAP, 2,
+		      mt6785_vcore_uv_to_pmic(775000), 0, 0, 0, 0, &ares);
+
+	/* Initialize and kick SPM VCOREFS common scenario */
+	arm_smccc_smc(MTK_SIP_KERNEL_SPM_VCOREFS_ARGS,
+		      MT6785_VCOREFS_SMC_CMD_INIT, 0, 0, 0, 0, 0, 0, &ares);
+	arm_smccc_smc(MTK_SIP_KERNEL_SPM_VCOREFS_ARGS,
+		      MT6785_VCOREFS_SMC_CMD_KICK,
+		      MT6785_SPM_FLAG_RUN_COMMON_SCENARIO,
+		      0, 0, 0, 0, 0, &ares);
+
+	/* Program MT6785 DVFSRC registers and enable HW output */
+	for (i = 0; i < ARRAY_SIZE(mt6785_dvfsrc_init_configs); i++)
+		writel(mt6785_dvfsrc_init_configs[i].val,
+		       dvfsrc->regs + mt6785_dvfsrc_init_configs[i].offset);
+
+	dvfsrc->dvfsrc_enable = true;
+
+	dev_info(dvfsrc->dev,
+		 "mt6785 dvfsrc enabled: basic=0x%08x cur_lvl=0x%08x sw_req=0x%08x\n",
+		 dvfsrc_read(dvfsrc, DVFSRC_BASIC_CONTROL),
+		 dvfsrc_read(dvfsrc, DVFSRC_LEVEL),
+		 dvfsrc_read(dvfsrc, DVFSRC_SW_REQ));
+
+	return 0;
 }
 
 static void mt6873_set_dram_hrtbw(struct mtk_dvfsrc *dvfsrc, u64 bw)
@@ -1532,6 +1705,17 @@ int mtk_dvfsrc_query_info(const struct device *dev, u32 cmd, int *data)
 }
 EXPORT_SYMBOL(mtk_dvfsrc_query_info);
 
+int mtk_dvfsrc_start(const struct device *dev)
+{
+	struct mtk_dvfsrc *dvfsrc = dev_get_drvdata(dev);
+
+	if (!dvfsrc || !dvfsrc->dvd->start_dvfsrc)
+		return -EOPNOTSUPP;
+
+	return dvfsrc->dvd->start_dvfsrc(dvfsrc);
+}
+EXPORT_SYMBOL(mtk_dvfsrc_start);
+
 static int dvfsrc_set_performance(struct notifier_block *b,
 				  unsigned long pstate, void *v)
 {
@@ -1654,7 +1838,10 @@ static int mtk_dvfsrc_probe(struct platform_device *pdev)
 	else
 		dvfsrc->disable_wait_level = of_property_read_bool(np, "disable-wait-level");
 
-	if (!is_bringup) {
+	if (dvfsrc->dvd->start_dvfsrc) {
+		dvfsrc->dram_type = 0;
+		dev_info(dvfsrc->dev, "deferred legacy dvfsrc init until late_initcall_sync\n");
+	} else if (!is_bringup) {
 		arm_smccc_smc(MTK_SIP_VCOREFS_CONTROL, MTK_SIP_DVFSRC_INIT,
 			      dvfsrc_flag, dvfsrc_vmode, 0, 0, 0, 0, &ares);
 		if (!ares.a0) {
@@ -1987,9 +2174,9 @@ static const struct dvfsrc_soc_data mt6781_data = {
 };
 
 static const struct dvfsrc_opp dvfsrc_opp_mt6785[] = {
-	{0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4},
+	{0, 0}, {0, 1}, {0, 2}, {0, 3},
 	{1, 1}, {1, 2}, {1, 3}, {1, 4},
-	{2, 2}, {2, 3}, {2, 4}, {2, 5},
+	{2, 1}, {2, 2}, {2, 3}, {2, 4}, {2, 5},
 };
 
 static const struct dvfsrc_opp_desc dvfsrc_opp_mt6785_desc[] = {
@@ -1998,6 +2185,9 @@ static const struct dvfsrc_opp_desc dvfsrc_opp_mt6785_desc[] = {
 
 static const struct dvfsrc_soc_data mt6785_data = {
 	DVFSRC_MT6873_SERIES_OPS,
+	.set_dram_bw = mt6785_set_dram_bw,
+	.set_dram_peak_bw = mt6785_set_dram_peak_bw,
+	.start_dvfsrc = mt6785_start_dvfsrc,
 	.opps_desc = dvfsrc_opp_mt6785_desc,
 	.num_opp_desc = ARRAY_SIZE(dvfsrc_opp_mt6785_desc),
 	.regs = mt6873_regs,

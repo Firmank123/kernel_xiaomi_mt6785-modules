@@ -113,6 +113,15 @@ static int dvfsrc_devfreq_get_dev_status(struct device *dev, struct devfreq_dev_
 	return 0;
 }
 
+static const unsigned long mt6785_ddr_freqs_hz[] = {
+	819000000UL,
+	1200000000UL,
+	1534000000UL,
+	2400000000UL,
+	3094000000UL,
+	4266000000UL,
+};
+
 static int dvfsrc_init_freq_info(struct device *dev)
 {
 	struct dvfsrc_devfreq *dvfsrc = dev_get_drvdata(dev);
@@ -122,8 +131,24 @@ static int dvfsrc_init_freq_info(struct device *dev)
 
 	arm_smccc_smc(MTK_SIP_VCOREFS_CONTROL, DVFSRC_DDR_DVFS_GET_FREQ_COUNT,
 			0, 0, 0, 0, 0, 0, &res);
-	if (res.a0)
-		return -ENODEV;
+	if (res.a0) {
+		if (!dev->parent ||
+		    !of_device_is_compatible(dev->parent->of_node,
+					     "mediatek,mt6785-dvfsrc"))
+			return -ENODEV;
+
+		dvfsrc->freq_count = ARRAY_SIZE(mt6785_ddr_freqs_hz);
+		for (index = 0; index < dvfsrc->freq_count; ++index) {
+			rate = mt6785_ddr_freqs_hz[index];
+			err = dev_pm_opp_add(dev, rate, 0);
+			if (err) {
+				dev_err(dev, "failed to add opp: %d\n", err);
+				return err;
+			}
+			dvfsrc->freq_table[index] = rate;
+		}
+		return 0;
+	}
 
 	dvfsrc->freq_count = res.a1;
 	if (dvfsrc->freq_count <= 0 || dvfsrc->freq_count > MAX_FREQ_COUNT)
