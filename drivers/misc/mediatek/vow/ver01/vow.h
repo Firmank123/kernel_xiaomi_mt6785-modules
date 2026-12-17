@@ -79,8 +79,10 @@
 #define VOW_RECOGDATA_OFFSET        (VOW_VOICEDATA_OFFSET + VOW_VOICEDATA_SIZE)
 #endif
 #define VOW_RECOGDATA_SIZE             0x2800
+#define VOW_EXTRA_DATA_OFFSET          (VOW_RECOGDATA_OFFSET + VOW_RECOGDATA_SIZE)
 
 #define VOW_PCM_DUMP_BYTE_SIZE         0xA00 /* 320 * 8 */
+#define VOW_EXTRA_DATA_SIZE            0x100 /* 256 */
 #define VOW_ENGINE_INFO_LENGTH_BYTE    40
 
 /* below is control message */
