@@ -35,6 +35,11 @@
 #include <soc/mediatek/smi.h>
 #if IS_ENABLED(CONFIG_MTK_IOMMU_MISC_DBG)
 #include <../misc/mediatek/iommu/iommu_debug.h>
+#else
+#include <../misc/mediatek/iommu/mtk-iommu-util.h>
+#ifndef IOMMU_BRING_UP
+#define IOMMU_BRING_UP	(0)
+#endif
 #endif
 #if IS_ENABLED(CONFIG_MTK_IOMMU_MISC_SECURE)
 #include <../misc/mediatek/iommu/iommu_secure.h>
@@ -328,6 +333,14 @@ struct mtk_iommu_iova_region {
 
 static const struct mtk_iommu_iova_region single_domain[] = {
 	{.iova_base = 0,		.size = SZ_4G},
+};
+
+static const struct mtk_iommu_iova_region mt6785_dom[] = {
+	{ .iova_base = 0,		.size = SZ_4G},
+#if IS_ENABLED(CONFIG_MTK_VPU_MT6785)
+	/* Reserve VPU 3.0 fixed MVA window (0x7DA00000 - 0x82600000) */
+	{ .iova_base = 0x7DA00000,	.size = 0x04C00000},
+#endif
 };
 
 static const struct mtk_iommu_iova_region mt8192_multi_dom[] = {
@@ -2351,7 +2364,6 @@ static int mtk_iommu_pm_status_update(u32 type, u32 id, bool pm_sta)
 {
 	struct mtk_iommu_data *data;
 	unsigned long flags;
-	int iommu_ids;
 
 	/* Only support APU IOMMU */
 	if (type != APU_IOMMU)
@@ -2369,10 +2381,14 @@ static int mtk_iommu_pm_status_update(u32 type, u32 id, bool pm_sta)
 	spin_unlock_irqrestore(&data->tlb_lock, flags);
 
 #if IS_ENABLED(CONFIG_MTK_IOMMU_MISC_DBG)
-	iommu_ids = MTK_IOMMU_ID_FLAG(data->plat_data->iommu_type,
-				      data->plat_data->iommu_id);
-	mtk_iommu_pm_trace((pm_sta ? IOMMU_POWER_ON : IOMMU_POWER_OFF),
-			   iommu_ids, apu_pm_sta[id], pm_sta, NULL);
+	{
+		int iommu_ids;
+
+		iommu_ids = MTK_IOMMU_ID_FLAG(data->plat_data->iommu_type,
+					      data->plat_data->iommu_id);
+		mtk_iommu_pm_trace((pm_sta ? IOMMU_POWER_ON : IOMMU_POWER_OFF),
+				   iommu_ids, apu_pm_sta[id], pm_sta, NULL);
+	}
 #endif
 
 	return 0;
@@ -3030,8 +3046,11 @@ out:
 		disp_power_on |= of_property_read_bool(larbnode, "init-power-on");
 
 		plarbdev = of_find_device_by_node(larbnode);
-		if (!plarbdev) {
-			dev_err(dev, "%s, can't find larb dev:%d !\n", __func__, i);
+		if (!plarbdev || !device_is_bound(&plarbdev->dev)) {
+			if (!plarbdev)
+				dev_err(dev, "%s, can't find larb dev:%d !\n", __func__, i);
+			else
+				platform_device_put(plarbdev);
 			of_node_put(larbnode);
 			return -EPROBE_DEFER;
 		}
@@ -3083,8 +3102,12 @@ repeat:
 		}
 	}
 	pcommdev = of_find_device_by_node(smicomm_node);
-	if (!pcommdev)
-		return -ENODEV;
+	if (!pcommdev || !device_is_bound(&pcommdev->dev)) {
+		if (pcommdev)
+			platform_device_put(pcommdev);
+		of_node_put(smicomm_node);
+		return -EPROBE_DEFER;
+	}
 	of_node_put(smicomm_node);
 	data->smicomm_dev = &pcommdev->dev;
 	pr_info("%s, smi_common:%s, iommu_dev:%s\n", __func__,
@@ -3622,6 +3645,31 @@ static const struct mtk_iommu_plat_data mt6781_data = {
 	.iova_region_nr = ARRAY_SIZE(mt6873_multi_dom),
 	.larbid_remap = {{0}, {1}, {4, 5}, {7}, {2}, {9, 11, 19, 20},
 			 {0, 14, 16}, {0, 13, 18, 17}},
+};
+
+static const struct mtk_iommu_plat_data mt6785_data = {
+	.m4u_plat      = M4U_MT6785,
+	.flags         = HAS_SUB_COMM | OUT_ORDER_WR_EN | WR_THROT_EN |
+			 NOT_STD_AXI_MODE | SHARE_PGTABLE | PGTABLE_PA_35_EN,
+	.inv_sel_reg   = REG_MMU_INV_SEL_GEN2,
+	.iova_region   = mt6785_dom,
+	.iova_region_nr = ARRAY_SIZE(mt6785_dom),
+	.iommu_id      = DISP_IOMMU,
+	.iommu_type    = MM_IOMMU,
+	.larbid_remap  = {{0}, {1}, {2}, {3}, {5}, {MTK_LARB_NR_MAX},
+			  {MTK_LARB_NR_MAX}, {6}},
+};
+
+static const struct mtk_iommu_plat_data mt6785_data_apu = {
+	.m4u_plat      = M4U_MT6785,
+	.flags         = OUT_ORDER_WR_EN | WR_THROT_EN | NOT_STD_AXI_MODE |
+			 SHARE_PGTABLE | PGTABLE_PA_35_EN | GET_DOM_ID_LEGACY,
+	.inv_sel_reg   = REG_MMU_INV_SEL_GEN2,
+	.iommu_id      = APU_IOMMU0,
+	.iommu_type    = APU_IOMMU,
+	.hw_list       = &apu_iommu_list,
+	.iova_region   = mt6785_dom,
+	.iova_region_nr = ARRAY_SIZE(mt6785_dom),
 };
 
 /* use the same data as mt6873 */
@@ -4253,6 +4301,8 @@ static const struct of_device_id mtk_iommu_of_ids[] = {
 	{ .compatible = "mediatek,mt6768-m4u", .data = &mt6768_data},
 	{ .compatible = "mediatek,mt6779-m4u", .data = &mt6779_data},
 	{ .compatible = "mediatek,mt6781-m4u", .data = &mt6781_data},
+	{ .compatible = "mediatek,mt6785-m4u", .data = &mt6785_data},
+	{ .compatible = "mediatek,mt6785-vpu-iommu", .data = &mt6785_data_apu},
 	{ .compatible = "mediatek,mt6833-m4u", .data = &mt6833_data},
 	{ .compatible = "mediatek,mt6853-m4u", .data = &mt6853_data},
 	{ .compatible = "mediatek,mt6853-apu-iommu", .data = &mt6853_data_apu},

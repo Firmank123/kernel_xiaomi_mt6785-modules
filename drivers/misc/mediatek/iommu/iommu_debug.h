@@ -66,12 +66,26 @@ void report_iommu_mau_fault(
 	u32 assert_id, u32 falut_id, char *port_name,
 	u32 assert_addr, u32 assert_b32);
 
+#if IS_ENABLED(CONFIG_MTK_IOMMU_MISC_DBG)
 int mtk_iommu_register_fault_callback(int port,
 	mtk_iommu_fault_callback_t fn,
 	void *cb_data, bool is_vpu);
 
 /* port: comes from "include/dt-binding/memort/mtxxx-larb-port.h" */
 int mtk_iommu_unregister_fault_callback(int port, bool is_vpu);
+#else
+static inline int mtk_iommu_register_fault_callback(int port,
+	mtk_iommu_fault_callback_t fn,
+	void *cb_data, bool is_vpu)
+{
+	return 0;
+}
+
+static inline int mtk_iommu_unregister_fault_callback(int port, bool is_vpu)
+{
+	return 0;
+}
+#endif
 void mtk_iova_map(u64 tab_id, u64 iova, size_t size);
 void mtk_iova_unmap(u64 tab_id, u64 iova, size_t size);
 int mtk_iova_map_dump(u64 iova, u64 tab_id);
