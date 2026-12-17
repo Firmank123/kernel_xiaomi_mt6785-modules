@@ -278,6 +278,8 @@ struct ufs_mtk_mcq_intr_info {
 	u8 qid;
 };
 
+struct icc_path;
+
 struct ufs_mtk_host {
 	struct phy *mphy;
 	void __iomem *mphy_base;
@@ -307,6 +309,8 @@ struct ufs_mtk_host {
 	struct ufs_mtk_clk mclk;
 	bool pm_qos_init;
 	struct pm_qos_request pm_qos_req;
+	struct icc_path *icc_path;
+	bool icc_bw_voted;
 	bool qos_allowed;
 	bool qos_enabled;
 	bool boot_device;

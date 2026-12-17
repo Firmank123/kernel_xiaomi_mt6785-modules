@@ -12,6 +12,7 @@
 #include <linux/clk.h>
 #include <linux/cpumask.h>
 #include <linux/delay.h>
+#include <linux/interconnect.h>
 #include <linux/of_address.h>
 #include <linux/of.h>
 #include <linux/of_platform.h>
@@ -758,6 +759,36 @@ disable_caps:
 	return;
 }
 
+static void ufs_mtk_init_icc(struct ufs_hba *hba)
+{
+	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
+	struct icc_path *path;
+
+	path = devm_of_icc_get(hba->dev, "ufs-bw");
+	if (IS_ERR(path)) {
+		dev_info(hba->dev, "failed to get ufs-bw icc path: %ld\n",
+			 PTR_ERR(path));
+		return;
+	}
+
+	host->icc_path = path;
+}
+
+static void ufs_mtk_vote_icc_bw(struct ufs_hba *hba, bool active)
+{
+	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
+	u32 peak_bw;
+	int ret;
+
+	if (!host->icc_path || host->icc_bw_voted == active)
+		return;
+
+	peak_bw = active ? 10200000 : 0;
+	ret = icc_set_bw(host->icc_path, 0, peak_bw);
+	if (!ret)
+		host->icc_bw_voted = active;
+}
+
 static void ufs_mtk_init_va09_pwr_ctrl(struct ufs_hba *hba)
 {
 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
@@ -912,6 +943,7 @@ static int ufs_mtk_setup_clocks(struct ufs_hba *hba, bool on,
 			if (!ufshcd_is_clkscaling_supported(hba) ||
 			    !hba->clk_scaling.is_enabled)
 				ufs_mtk_pm_qos(hba, on);
+			ufs_mtk_vote_icc_bw(hba, on);
 			ufs_mtk_boost_crypt(hba, on);
 			ufs_mtk_setup_ref_clk(hba, on);
 			phy_power_off(host->mphy);
@@ -921,6 +953,7 @@ static int ufs_mtk_setup_clocks(struct ufs_hba *hba, bool on,
 		phy_power_on(host->mphy);
 		ufs_mtk_setup_ref_clk(hba, on);
 		ufs_mtk_boost_crypt(hba, on);
+		ufs_mtk_vote_icc_bw(hba, on);
 		if (!ufshcd_is_clkscaling_supported(hba) ||
 		    !hba->clk_scaling.is_enabled)
 			ufs_mtk_pm_qos(hba, on);
@@ -1385,6 +1418,13 @@ static void ufs_mtk_setup_clk_gating(struct ufs_hba *hba)
 					  hba->ahit);
 			if (ah_scale <= 5)
 				ah_ms = ah_timer * scale_us[ah_scale] / 1000;
+		} else if (!ufshcd_is_auto_hibern8_supported(hba)) {
+			/*
+			 * When HW Auto-Hibern8 is disabled, clock gating runs
+			 * SW Hibern8 + crypto/DVFSRC teardown. Keep a 100 ms
+			 * hysteresis to avoid thrashing between I/O bursts.
+			 */
+			ah_ms = 100;
 		}
 
 		spin_lock_irqsave(hba->host->host_lock, flags);
@@ -1631,6 +1671,7 @@ static int ufs_mtk_init(struct ufs_hba *hba)
 
 	/* Initialize host capability */
 	ufs_mtk_init_host_caps(hba);
+	ufs_mtk_init_icc(hba);
 
 	ufs_mtk_init_mcq_irq(hba);
 
