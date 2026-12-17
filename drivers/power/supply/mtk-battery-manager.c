@@ -1070,12 +1070,25 @@ static int bm_update_psy_property(struct mtk_battery *gm, enum bm_psy_prop prop)
 	case TEMP:
 		ret_val = battery_get_int_property(gm, BAT_PROP_TEMPERATURE);
 		break;
-	case QMAX_DESIGN:
-		if (gm->battery_id < 0 || gm->battery_id >= TOTAL_BATTERY_NUMBER)
-			ret_val = gm->fg_table_cust_data.fg_profile[0].q_max * 10;
-		else
-			ret_val = gm->fg_table_cust_data.fg_profile[gm->battery_id].q_max * 10;
+	case QMAX_DESIGN: {
+		int i, best = 0;
+		int best_diff = INT_MAX;
+		int count = gm->fg_table_cust_data.active_table_number;
+
+		if (count <= 0 || count > MAX_TABLE)
+			count = 1;
+		for (i = 0; i < count; i++) {
+			int diff = abs(gm->fg_table_cust_data.fg_profile[i].temperature - 25);
+
+			if (diff < best_diff &&
+			    gm->fg_table_cust_data.fg_profile[i].q_max > 0) {
+				best_diff = diff;
+				best = i;
+			}
+		}
+		ret_val = gm->fg_table_cust_data.fg_profile[best].q_max * 10;
 		break;
+	}
 	case QMAX:
 		ret_val = gm->daemon_data.qmxa_t_0ma;
 		break;
@@ -1083,6 +1096,14 @@ static int bm_update_psy_property(struct mtk_battery *gm, enum bm_psy_prop prop)
 		break;
 	}
 	return ret_val;
+}
+
+static int bm_get_effective_qmax(struct mtk_battery *gm)
+{
+	if (gm->algo.active && gm->algo_qmax > 0)
+		return gm->algo_qmax;
+
+	return bm_update_psy_property(gm, QMAX_DESIGN);
 }
 
 static int bs_psy_get_property(struct power_supply *psy,
@@ -1210,7 +1231,7 @@ static int bs_psy_get_property(struct power_supply *psy,
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 				qmax += bm->gm1->algo_qmax;
 #else
-				qmax += bm_update_psy_property(bm->gm1, QMAX_DESIGN);
+				qmax += bm_get_effective_qmax(bm->gm1);
 #endif
 /* TN End modified by jirui.li/860702 20241025 CR/EKLAMU-9381 */
 		if (bm->gm2 != NULL)
@@ -1219,7 +1240,7 @@ static int bs_psy_get_property(struct power_supply *psy,
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 				qmax += bm->gm2->algo_qmax;
 #else
-				qmax += bm_update_psy_property(bm->gm2, QMAX_DESIGN);
+				qmax += bm_get_effective_qmax(bm->gm2);
 #endif
 /* TN End modified by jirui.li/860702 20241025 CR/EKLAMU-9381 */
 
@@ -1234,7 +1255,7 @@ static int bs_psy_get_property(struct power_supply *psy,
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 				qmax += bm->gm1->algo_qmax;
 #else
-				qmax += bm_update_psy_property(bm->gm1, QMAX_DESIGN);
+				qmax += bm_get_effective_qmax(bm->gm1);
 #endif
 /* TN End modified by xinjun.lu/860715 20240921 CR/EKLAMU-5295 */
 
@@ -1244,7 +1265,7 @@ static int bs_psy_get_property(struct power_supply *psy,
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 				qmax += bm->gm2->algo_qmax;
 #else
-				qmax += bm_update_psy_property(bm->gm2, QMAX_DESIGN);
+				qmax += bm_get_effective_qmax(bm->gm2);
 #endif
 /* TN End modified by xinjun.lu/860715 20240921 CR/EKLAMU-5295 */
 
@@ -1304,7 +1325,7 @@ static int bs_psy_get_property(struct power_supply *psy,
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 				qmax += bm->gm1->algo_qmax;
 #else
-				qmax += bm_update_psy_property(bm->gm1, QMAX_DESIGN);
+				qmax += bm_get_effective_qmax(bm->gm1);
 #endif
 /* TN End modified by jirui.li/860702 20241025 CR/EKLAMU-9381 */
 			}
@@ -1315,7 +1336,7 @@ static int bs_psy_get_property(struct power_supply *psy,
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 				qmax += bm->gm2->algo_qmax;
 #else
-				qmax += bm_update_psy_property(bm->gm2, QMAX_DESIGN);
+				qmax += bm_get_effective_qmax(bm->gm2);
 #endif
 /* TN End modified by jirui.li/860702 20241025 CR/EKLAMU-9381 */
 			}
@@ -1549,8 +1570,9 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 			bm_send_cmd(bm, MANAGER_NOTIFY_CHR_FULL, 0);
 			pr_err("GAUGE_PROP_BAT_EOC done\n");
 			bm->b_EOC = true;
-		} else
+		} else if (status.intval != POWER_SUPPLY_STATUS_FULL) {
 			bm->b_EOC = false;
+		}
 
 /* TN Begin modified by xinjun.lu/860715 20241119 CR/EKLAMU-9710 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
@@ -1569,8 +1591,10 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 		cur_chr_type = prop_type.intval;
 
 		if (cur_chr_type == POWER_SUPPLY_TYPE_UNKNOWN) {
-			if (bm->chr_type != POWER_SUPPLY_TYPE_UNKNOWN)
+			if (bm->chr_type != POWER_SUPPLY_TYPE_UNKNOWN) {
 				pr_err("%s chr plug out\n", __func__);
+				bm_send_cmd(bm, MANAGER_WAKE_UP_ALGO, FG_INTR_CHARGER_OUT);
+			}
 		} else {
 			if (bm->chr_type == POWER_SUPPLY_TYPE_UNKNOWN)
 				bm_send_cmd(bm, MANAGER_WAKE_UP_ALGO, FG_INTR_CHARGER_IN);
