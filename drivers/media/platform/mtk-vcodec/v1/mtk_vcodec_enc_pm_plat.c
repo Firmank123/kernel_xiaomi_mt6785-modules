@@ -723,7 +723,10 @@ void mtk_venc_pmqos_monitor_deinit(struct mtk_vcodec_dev *dev)
 {
 	struct vcodec_dev_qos *qos = &dev->venc_qos;
 
-	mtk_v4l2_debug(0, "[VQOS] deinit pmqos monitor\n");
+	if (unlikely(!qos->need_smi_monitor))
+		return;
+
+	mtk_v4l2_debug(4, "[VQOS] deinit pmqos monitor\n");
 	qos->monitor_ring_frame_cnt = 0;
 	qos->apply_monitor_config = false;
 };
@@ -733,7 +736,7 @@ void mtk_venc_pmqos_monitor_reset(struct mtk_vcodec_dev *dev)
 	struct vcodec_dev_qos *qos = &dev->venc_qos;
 
 	if (unlikely(!qos->need_smi_monitor || !venc_smi_monitor_mode)) {
-		mtk_v4l2_debug(0, "[VQOS] no smi monitor:(%d, %d)",
+		mtk_v4l2_debug(4, "[VQOS] no smi monitor:(%d, %d)",
 			qos->need_smi_monitor, venc_smi_monitor_mode);
 		return;
 	}
