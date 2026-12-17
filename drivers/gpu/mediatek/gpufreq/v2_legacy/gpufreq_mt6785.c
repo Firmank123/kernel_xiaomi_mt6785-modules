@@ -28,6 +28,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/pm_domain.h>
 #include <linux/random.h>
+#include <linux/interconnect.h>
 
 #include <gpufreq_v2_legacy.h>
 #include <gpufreq_debug_legacy.h>
@@ -178,6 +179,41 @@ static int (*mt_gpufreq_wrap_fp)(void);
 static enum gpufreq_dvfs_state g_dvfs_state;
 static DEFINE_MUTEX(gpufreq_lock);
 static DEFINE_MUTEX(ptpod_lock);
+static DEFINE_MUTEX(gpu_bw_lock);
+static struct icc_path *g_gpu_icc_path;
+static u32 g_gpu_cur_bw;
+
+static u32 __gpufreq_calc_dram_bw_kbps(unsigned int freq_khz)
+{
+	if (freq_khz >= 700000)
+		return 11900000;
+	if (freq_khz >= 550000)
+		return 10200000;
+	if (freq_khz >= 420000)
+		return 7600000;
+	if (freq_khz >= 320000)
+		return 5100000;
+	return 2500000;
+}
+
+static void __gpufreq_update_dram_bw(bool power_on, unsigned int freq_khz)
+{
+	u32 target_bw;
+	int ret;
+
+	if (!g_gpu_icc_path)
+		return;
+
+	target_bw = power_on ? __gpufreq_calc_dram_bw_kbps(freq_khz) : 0;
+
+	mutex_lock(&gpu_bw_lock);
+	if (g_gpu_cur_bw != target_bw) {
+		ret = icc_set_bw(g_gpu_icc_path, 0, target_bw);
+		if (!ret)
+			g_gpu_cur_bw = target_bw;
+	}
+	mutex_unlock(&gpu_bw_lock);
+}
 
 struct gpufreq_opp_info *g_default_gpu;
 
@@ -1465,10 +1501,18 @@ static int __gpufreq_freq_scale_gpu(unsigned int freq_old, unsigned int freq_new
 		parking = true;
 	else
 		parking = false;
-
 #else
 	/* force parking if FHCTL isn't ready */
 	parking = true;
+#endif
+
+#if (GPUFREQ_FHCTL_ENABLE && IS_ENABLED(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING))
+	if (!parking) {
+		if (unlikely(!mtk_fhctl_set_rate(MFG_PLL_NAME, pcw, -1))) {
+			GPUFREQ_LOGW("fhctl unavailable for pcw 0x%x, fallback to parking", pcw);
+			parking = true;
+		}
+	}
 #endif
 
 	if (parking) {
@@ -1484,20 +1528,6 @@ static int __gpufreq_freq_scale_gpu(unsigned int freq_old, unsigned int freq_new
 		/* mainpll_d5(218.4MHz) to mfgpll_ck */
 		__gpufreq_switch_clksrc(CLOCK_MAIN);
 		clk_disable_unprepare(g_clk->clk_main_parent);
-	} else {
-#if (GPUFREQ_FHCTL_ENABLE && IS_ENABLED(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING))
-		if (unlikely(!mtk_fh_set_rate)) {
-			__gpufreq_abort("null hopping fp");
-			ret = GPUFREQ_ENOENT;
-			goto done;
-		}
-
-		ret = mtk_fh_set_rate(MFG_PLL_NAME, pcw, target_posdiv);
-		if (unlikely(!ret)) {
-			__gpufreq_abort("fail to hopping pcw: 0x%x (%d)", pcw, ret);
-			goto done;
-		}
-#endif
 	}
 
 	g_gpu.cur_freq = __gpufreq_get_real_fgpu();
@@ -2169,7 +2199,14 @@ int __gpufreq_generic_commit_gpu(int target_oppidx, enum gpufreq_dvfs_state key)
 	__gpufreq_kick_pbm(1);
 
 done_unlock:
-	mutex_unlock(&gpufreq_lock);
+	{
+		bool pwr_on = g_gpu.power_count > 0;
+		unsigned int bw_freq = g_gpu.cur_freq;
+
+		mutex_unlock(&gpufreq_lock);
+		if (!ret && pwr_on)
+			__gpufreq_update_dram_bw(true, bw_freq);
+	}
 
 done:
 	GPUFREQ_TRACE_END();
@@ -2694,7 +2731,13 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 done_unlock:
 	GPUFREQ_LOGD("PWR_STATUS DONE");
 
-	mutex_unlock(&gpufreq_lock);
+	{
+		bool pwr_on = g_gpu.power_count > 0;
+		unsigned int bw_freq = g_gpu.cur_freq;
+
+		mutex_unlock(&gpufreq_lock);
+		__gpufreq_update_dram_bw(pwr_on, bw_freq);
+	}
 
 	GPUFREQ_TRACE_END();
 
@@ -3074,6 +3117,17 @@ static int __gpufreq_pdrv_probe(struct platform_device *pdev)
 	if (unlikely(ret)) {
 		GPUFREQ_LOGE("fail to init mtcmos (%d)", ret);
 		goto done;
+	}
+
+	g_gpu_icc_path = devm_of_icc_get(&pdev->dev, "gpu-bw");
+	if (IS_ERR(g_gpu_icc_path)) {
+		if (PTR_ERR(g_gpu_icc_path) == -EPROBE_DEFER) {
+			g_gpu_icc_path = NULL;
+			return -EPROBE_DEFER;
+		}
+		GPUFREQ_LOGI("fail to get gpu-bw icc path (%ld)",
+			     PTR_ERR(g_gpu_icc_path));
+		g_gpu_icc_path = NULL;
 	}
 
 	/* init segment id */

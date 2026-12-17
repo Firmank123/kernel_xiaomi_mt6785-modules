@@ -48,7 +48,7 @@
 
 #endif /* GED_DVFS_TIMER_TIMEOUT */
 
-static u64 g_fallback_time_out = 20000000;
+static u64 g_fallback_time_out = 16000000;
 
 static struct hrtimer g_HT_hwvsync_emu;
 

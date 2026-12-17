@@ -53,11 +53,8 @@
 /**************************************************
  * Frequency Hopping Setting
  **************************************************/
- //todo disable until CONFIG_COMMON_CLK_MTK_FREQ_HOPPING ready
-#define GPUFREQ_FHCTL_ENABLE            (0)
-#define MFG_PLL_NAME                    "mfgpll1"
-//TODO:MFG_PLL_NAME should be FH_PLL4 same as K419 ?
-//Currently not working as GPUFREQ_FHCTL_ENABLE is 0
+#define GPUFREQ_FHCTL_ENABLE            (1)
+#define MFG_PLL_NAME                    "mfgpll"
 
 /**************************************************
  * Power Domain Setting
