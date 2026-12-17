@@ -314,7 +314,7 @@ int mtk_enter_idle_state(int mode)
 	int cpu;
 	int ret = 1;
 
-	if (!mtk_cpuidle_initialized)
+	if (!mtk_cpuidle_initialized || !enter)
 		return -EOPNOTSUPP;
 
 	cpu = smp_processor_id();

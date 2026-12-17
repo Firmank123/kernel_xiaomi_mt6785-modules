@@ -59,4 +59,9 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mcdi/plat_k6765/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/spm/common_v0/
 mcdi-y += plat_k6765/mtk_mcdi_plat.o
 mcdi-y += plat_k6765/mtk_mcdi_state.o
+else ifneq ($(strip $(CONFIG_MTK_PLAT_POWER_6785)),)
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mcdi/plat_k6785/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/spm/common_v1/
+mcdi-y += plat_k6785/mtk_mcdi_plat.o
+mcdi-y += plat_k6785/mtk_mcdi_state.o
 endif

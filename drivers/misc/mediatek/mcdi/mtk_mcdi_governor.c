@@ -474,6 +474,8 @@ int any_core_deepidle_sodi_check(int cpu)
 #if IS_ENABLED(CONFIG_MTK_SPM) || IS_ENABLED(CONFIG_MTK_SPM_V0)
 	/* Check other deepidle/SODI criteria */
 	mtk_idle_state = mtk_idle_select(cpu);
+#else
+	mtk_idle_state = IDLE_TYPE_RG;
 #endif
 	state = mcdi_get_mcdi_idle_state(mtk_idle_state);
 
@@ -730,6 +732,11 @@ void set_mcdi_s_state(int state)
 	if (!(state >= MCDI_STATE_CPU_OFF && state <= MCDI_STATE_SODI3))
 		return;
 
+#if !IS_ENABLED(CONFIG_MTK_SPM) && !IS_ENABLED(CONFIG_MTK_SPM_V0)
+	if (state > MCDI_STATE_CLUSTER_OFF)
+		state = MCDI_STATE_CLUSTER_OFF;
+#endif
+
 	switch (state) {
 	case MCDI_STATE_CPU_OFF:
 		cluster_off = false;
@@ -807,7 +814,11 @@ void mcdi_governor_init(void)
 
 	mcdi_status_init();
 
+#if IS_ENABLED(CONFIG_MTK_SPM) || IS_ENABLED(CONFIG_MTK_SPM_V0)
 	set_mcdi_s_state(MCDI_STATE_SODI3);
+#else
+	set_mcdi_s_state(MCDI_STATE_CLUSTER_OFF);
+#endif
 
 	/* Note: [DVT] Select mcdi state w/o mcdi enable
 	 * Include mtk_idle.h for MTK_IDLE_DVT_TEST_ONLY
