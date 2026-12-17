@@ -1025,7 +1025,8 @@ static void mtk_rdma_config(struct mtk_ddp_comp *comp,
 
 	/* always set disp RDMA 10bit, no by panel(8bit/10bit) */
 	/* dither setting will set by panel */
-	if (priv->data->mmsys_id == MMSYS_MT6877)
+	if (priv->data->mmsys_id == MMSYS_MT6877 ||
+	    priv->data->mmsys_id == MMSYS_MT6785)
 		mtk_ddp_write_mask(comp, 0,
 				DISP_REG_RDMA_GLOBAL_CON, RDMA_RG_PIXEL_10_BIT,
 				handle);
@@ -2111,6 +2112,8 @@ static const struct of_device_id mtk_disp_rdma_driver_dt_match[] = {
 	 .data = &mt6768_rdma_driver_data},
 	{.compatible = "mediatek,mt6779-disp-rdma",
 	 .data = &mt6779_rdma_driver_data},
+	{.compatible = "mediatek,mt6785-disp-rdma",
+	 .data = &mt6785_rdma_driver_data},
 	{.compatible = "mediatek,mt8173-disp-rdma",
 	 .data = &mt8173_rdma_driver_data},
 	{.compatible = "mediatek,mt6885-disp-rdma",

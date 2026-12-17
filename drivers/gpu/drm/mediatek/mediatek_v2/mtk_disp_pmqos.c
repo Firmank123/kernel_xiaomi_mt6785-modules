@@ -21,8 +21,8 @@
 #include <soc/mediatek/mmdvfs_v3.h>
 #include "mtk_disp_oddmr/mtk_disp_oddmr.h"
 
-#ifdef CONFIG_MTK_FB_MMDVFS_SUPPORT
 #include <linux/interconnect.h>
+#ifdef CONFIG_MTK_FB_MMDVFS_SUPPORT
 #include "mtk_disp_bdg.h"
 extern u32 *disp_perfs;
 #endif
@@ -1002,7 +1002,9 @@ int mtk_disp_set_hrt_bw(struct mtk_drm_crtc *mtk_crtc, unsigned int bw)
 		mtk_disp_hrt_mmclk_request_mt6765(mtk_crtc, tmp);
 #else
 	if (!IS_ERR_OR_NULL(priv->hrt_bw_request)) {
-		if ((priv->data->mmsys_id == MMSYS_MT6897) &&
+		if (priv->data->mmsys_id == MMSYS_MT6785)
+			icc_set_bw(priv->hrt_bw_request, MBps_to_icc(total), 0);
+		else if ((priv->data->mmsys_id == MMSYS_MT6897) &&
 			(mtk_disp_check_segment(mtk_crtc, priv) == false))
 			mtk_icc_set_bw(priv->hrt_bw_request, 0, MBps_to_icc(1));
 		else

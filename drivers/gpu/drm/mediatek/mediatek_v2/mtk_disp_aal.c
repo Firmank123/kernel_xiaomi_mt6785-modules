@@ -4024,6 +4024,7 @@ static const struct of_device_id mtk_disp_aal_driver_dt_match[] = {
 	{ .compatible = "mediatek,mt6897-disp-aal", .data = &mt6897_aal_driver_data},
 	{ .compatible = "mediatek,mt6886-disp-aal", .data = &mt6886_aal_driver_data},
 	{ .compatible = "mediatek,mt6835-disp-aal", .data = &mt6835_aal_driver_data},
+	{ .compatible = "mediatek,mt6785-disp-aal", .data = &mt6785_aal_driver_data},
 	{ .compatible = "mediatek,mt6989-disp-aal", .data = &mt6989_aal_driver_data},
 	{ .compatible = "mediatek,mt6878-disp-aal", .data = &mt6878_aal_driver_data},
 	{ .compatible = "mediatek,mt6991-disp-aal", .data = &mt6991_aal_driver_data},

@@ -136,7 +136,6 @@ static unsigned int cmdq_client_num;
 
 struct timespec64 atomic_flush_tval;
 struct timespec64 rdma_sof_tval;
-static void mmqos_hrt_dump(void);
 
 bool hdr_en;
 static const char * const crtc_gce_client_str[] = {
@@ -830,6 +829,7 @@ void mtk_drm_crtc_mini_dump(struct drm_crtc *crtc)
 	case MMSYS_MT2712:
 	case MMSYS_MT8173:
 	case MMSYS_MT6779:
+	case MMSYS_MT6785:
 		break;
 	case MMSYS_MT6885:
 		mmsys_config_dump_reg_mt6885(mtk_crtc->config_regs);
@@ -1012,6 +1012,7 @@ void mtk_drm_crtc_dump(struct drm_crtc *crtc)
 	case MMSYS_MT8173:
 		break;
 	case MMSYS_MT6779:
+	case MMSYS_MT6785:
 		break;
 	case MMSYS_MT6885:
 		mmsys_config_dump_reg_mt6885(mtk_crtc->config_regs);
@@ -1739,6 +1740,10 @@ void mtk_drm_crtc_analysis(struct drm_crtc *crtc)
 	case MMSYS_MT6835:
 		mmsys_config_dump_analysis_mt6835(mtk_crtc->config_regs);
 		mutex_dump_analysis_mt6835(mtk_crtc->mutex[0]);
+		break;
+	case MMSYS_MT6785:
+		mmsys_config_dump_analysis_mt6785(mtk_crtc->config_regs);
+		mutex_dump_analysis_mt6785(mtk_crtc->mutex[0]);
 		break;
 	default:
 		DDPPR_ERR("%s mtk drm not support mmsys id %d\n",
@@ -5878,7 +5883,7 @@ static void mtk_crtc_update_hrt_state(struct drm_crtc *crtc,
 
 	if (mtk_crtc->path_data->is_discrete_path &&
 		priv->data->mmsys_id != MMSYS_MT6991) {
-		if (opt_mmqos)
+		if (opt_mmqos || priv->data->mmsys_id == MMSYS_MT6785)
 			mtk_disp_set_hrt_bw(mtk_crtc, bw);
 		return;
 	}
@@ -5945,7 +5950,7 @@ static void mtk_crtc_update_hrt_state(struct drm_crtc *crtc,
 
 	/* Only update HRT information on path with HRT comp */
 	if (bw > mtk_crtc->qos_ctx->last_hrt_req) {
-		if (opt_mmqos)
+		if (opt_mmqos || priv->data->mmsys_id == MMSYS_MT6785)
 			mtk_disp_set_hrt_bw(mtk_crtc, bw);
 
 		cmdq_pkt_write(cmdq_handle, mtk_crtc->gce_obj.base,
@@ -6989,7 +6994,8 @@ static void mtk_crtc_frame_buffer_release(struct drm_crtc *crtc,
 		priv->data->mmsys_id == MMSYS_MT6833 ||
 		priv->data->mmsys_id == MMSYS_MT6765 ||
 		priv->data->mmsys_id == MMSYS_MT6761 ||
-		priv->data->mmsys_id == MMSYS_MT6853) {
+		priv->data->mmsys_id == MMSYS_MT6853 ||
+		priv->data->mmsys_id == MMSYS_MT6785) {
 		DDPINFO("To do workaround:%s():%d\n", __func__, __LINE__);
 		return;
 	}
@@ -7513,6 +7519,8 @@ bool mtk_crtc_with_sodi_loop(struct drm_crtc *crtc)
 	struct mtk_drm_private *priv = NULL;
 
 	priv = mtk_crtc->base.dev->dev_private;
+	if (!mtk_drm_helper_get_opt(priv->helper_opt, MTK_DRM_OPT_SODI_SUPPORT))
+		return false;
 	if (mtk_crtc->gce_obj.client[CLIENT_SODI_LOOP])
 		return true;
 	return false;
@@ -8250,7 +8258,8 @@ static void mtk_crtc_update_hrt_qos(struct drm_crtc *crtc,
 			crtc_idx, cur_hrt_bw, mtk_crtc->qos_ctx->last_hrt_req,
 			mtk_crtc->qos_ctx->last_hrt_req);
 		if (mtk_drm_helper_get_opt(priv->helper_opt,
-				MTK_DRM_OPT_MMQOS_SUPPORT))
+				MTK_DRM_OPT_MMQOS_SUPPORT) ||
+			priv->data->mmsys_id == MMSYS_MT6785)
 			mtk_disp_set_hrt_bw(mtk_crtc,
 					mtk_crtc->qos_ctx->last_hrt_req);
 
@@ -12915,7 +12924,8 @@ skip:
 
 	/* 5. Set HRT BW to 0 */
 	if (mtk_drm_helper_get_opt(priv->helper_opt,
-			MTK_DRM_OPT_MMQOS_SUPPORT))
+			MTK_DRM_OPT_MMQOS_SUPPORT) ||
+		priv->data->mmsys_id == MMSYS_MT6785)
 		mtk_disp_set_hrt_bw(mtk_crtc, 0);
 
 	if (mtk_drm_helper_get_opt(priv->helper_opt, MTK_DRM_OPT_MAX_CHANNEL_HRT)) {
@@ -14305,6 +14315,24 @@ void mtk_crtc_first_enable_ddp_config(struct mtk_drm_crtc *mtk_crtc)
 
 	/*1. Show LK logo only */
 	mtk_crtc_all_layer_off(mtk_crtc, cmdq_handle);
+
+	if (priv->data->mmsys_id == MMSYS_MT6785 &&
+	    drm_crtc_index(crtc) == 0) {
+		struct mtk_ddp_comp *ovl0_2l = priv->ddp_comp[DDP_COMPONENT_OVL0_2L];
+		struct mtk_ddp_comp *ovl0 = priv->ddp_comp[DDP_COMPONENT_OVL0];
+
+		mtk_ddp_add_comp_to_path_with_cmdq(mtk_crtc,
+			DDP_COMPONENT_OVL0_2L, DDP_COMPONENT_ID_MAX,
+			DDP_COMPONENT_OVL0, cmdq_handle);
+		mtk_disp_mutex_remove_comp_with_cmdq(mtk_crtc,
+			DDP_COMPONENT_RSZ0, cmdq_handle, 0);
+		if (ovl0_2l && ovl0_2l->funcs && ovl0_2l->funcs->connect)
+			ovl0_2l->funcs->connect(ovl0_2l, cmdq_handle,
+				DDP_COMPONENT_ID_MAX, DDP_COMPONENT_OVL0);
+		if (ovl0 && ovl0->funcs && ovl0->funcs->connect)
+			ovl0->funcs->connect(ovl0, cmdq_handle,
+				DDP_COMPONENT_OVL0_2L, DDP_COMPONENT_RDMA0);
+	}
 
 	/*2. Load Round Corner */
 	mtk_crtc_load_round_corner_pattern(&mtk_crtc->base, cmdq_handle);

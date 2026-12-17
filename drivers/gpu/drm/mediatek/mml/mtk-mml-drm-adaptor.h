@@ -7,6 +7,7 @@
 #ifndef __MTK_MML_DRM_ADAPTOR_H__
 #define __MTK_MML_DRM_ADAPTOR_H__
 
+#include <linux/errno.h>
 #include <linux/platform_device.h>
 #include <linux/types.h>
 
@@ -83,6 +84,7 @@ struct mml_drm_param {
  *
  * Return:	Query success or not.
  */
+#if IS_ENABLED(CONFIG_MTK_MML) || IS_ENABLED(CONFIG_MTK_MML_LEGACY)
 int mml_drm_get_hw_caps(u32 *mode_caps, u32 *pq_caps);
 
 /*
@@ -278,5 +280,107 @@ const struct mml_topology_path *mml_drm_query_dl_path(struct mml_drm_ctx *dctx,
  *
  */
 void mml_drm_submit_timeout(void);
+#else
+static inline int mml_drm_get_hw_caps(u32 *mode_caps, u32 *pq_caps)
+{
+	return -ENODEV;
+}
+
+static inline bool mml_drm_query_hw_support(const struct mml_frame_info *info)
+{
+	return false;
+}
+
+static inline enum mml_mode mml_drm_query_cap(struct mml_drm_ctx *dctx,
+					      struct mml_frame_info *info)
+{
+	return MML_MODE_NOT_SUPPORT;
+}
+
+static inline int mml_drm_query_multi_layer(struct mml_drm_ctx *dctx,
+	struct mml_frame_info *infos, u32 cnt, u32 duration_us)
+{
+	return 0;
+}
+
+static inline void mml_drm_try_frame(struct mml_drm_ctx *dctx,
+				     struct mml_frame_info *info)
+{
+}
+
+static inline struct mml_drm_ctx *mml_drm_get_context(struct platform_device *pdev,
+	struct mml_drm_param *disp)
+{
+	return NULL;
+}
+
+static inline bool mml_drm_ctx_idle(struct mml_drm_ctx *dctx)
+{
+	return true;
+}
+
+static inline void mml_drm_put_context(struct mml_drm_ctx *dctx)
+{
+}
+
+static inline void mml_drm_kick_done(struct mml_drm_ctx *dctx)
+{
+}
+
+static inline void mml_drm_set_panel_pixel(struct mml_drm_ctx *dctx,
+					   u32 panel_width, u32 panel_height)
+{
+}
+
+static inline s32 mml_drm_racing_config_sync(struct mml_drm_ctx *dctx,
+					     struct cmdq_pkt *pkt)
+{
+	return -ENODEV;
+}
+
+static inline s32 mml_drm_racing_stop_sync(struct mml_drm_ctx *dctx,
+					   struct cmdq_pkt *pkt)
+{
+	return -ENODEV;
+}
+
+static inline void mml_drm_split_info(struct mml_submit *submit,
+				      struct mml_submit *submit_pq)
+{
+}
+
+static inline s32 mml_drm_submit(struct mml_drm_ctx *dctx,
+				 struct mml_submit *submit, void *cb_param)
+{
+	return -ENODEV;
+}
+
+static inline s32 mml_drm_stop(struct mml_drm_ctx *dctx,
+			       struct mml_submit *submit, bool force)
+{
+	return -ENODEV;
+}
+
+static inline void mml_drm_config_rdone(struct mml_drm_ctx *dctx,
+					struct mml_submit *submit,
+					struct cmdq_pkt *pkt)
+{
+}
+
+static inline void mml_drm_dump(struct mml_drm_ctx *dctx,
+				struct mml_submit *submit)
+{
+}
+
+static inline const struct mml_topology_path *mml_drm_query_dl_path(
+	struct mml_drm_ctx *dctx, struct mml_submit *submit, u32 pipe)
+{
+	return NULL;
+}
+
+static inline void mml_drm_submit_timeout(void)
+{
+}
+#endif
 
 #endif	/* __MTK_MML_DRM_ADAPTOR_H__ */

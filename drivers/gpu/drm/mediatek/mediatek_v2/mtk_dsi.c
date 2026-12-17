@@ -750,6 +750,7 @@ static void mtk_dsi_dphy_timconfig_v2(struct mtk_dsi *dsi, void *handle)
 		case MMSYS_MT6877:
 		case MMSYS_MT6833:
 		case MMSYS_MT6781:
+		case MMSYS_MT6785:
 			ui = 1000 / dsi->data_rate + 1;
 			cycle_time = 8000 / dsi->data_rate + 1;
 
@@ -842,6 +843,7 @@ CONFIG_REG:
 		case MMSYS_MT6877:
 		case MMSYS_MT6833:
 		case MMSYS_MT6781:
+		case MMSYS_MT6785:
 			break;
 		default:
 			//N4/5 must add this constraint, N6 is option, so we use the same
@@ -1000,6 +1002,7 @@ static void mtk_dsi_dphy_timconfig_v1(struct mtk_dsi *dsi, void *handle)
 		case MMSYS_MT6877:
 		case MMSYS_MT6833:
 		case MMSYS_MT6781:
+		case MMSYS_MT6785:
 			ui = 1000 / dsi->data_rate + 1;
 			cycle_time = 8000 / dsi->data_rate + 1;
 
@@ -1106,6 +1109,7 @@ CONFIG_REG:
 		case MMSYS_MT6877:
 		case MMSYS_MT6833:
 		case MMSYS_MT6781:
+		case MMSYS_MT6785:
 			break;
 		default:
 			//N4/5/6/7/8/9/10/11 must add this constraint, N6 is option, so we use the same
@@ -2680,7 +2684,8 @@ static void mtk_dsi_ps_control_vact(struct mtk_dsi *dsi)
 					priv->data->mmsys_id == MMSYS_MT6833 ||
 					priv->data->mmsys_id == MMSYS_MT6885 ||
 					priv->data->mmsys_id == MMSYS_MT6853 ||
-					priv->data->mmsys_id == MMSYS_MT6781))
+					priv->data->mmsys_id == MMSYS_MT6781 ||
+					priv->data->mmsys_id == MMSYS_MT6785))
 				SET_VAL_MASK(value, mask, ps_wc * line_back_to_LP, DSI_PS_WC);
 			else
 				SET_VAL_MASK(value, mask, ps_wc, DSI_PS_WC);
@@ -14914,6 +14919,7 @@ static const struct of_device_id mtk_dsi_of_match[] = {
 	{.compatible = "mediatek,mt6879-dsi", .data = &mt6879_dsi_driver_data},
 	{.compatible = "mediatek,mt6855-dsi", .data = &mt6855_dsi_driver_data},
 	{.compatible = "mediatek,mt6835-dsi", .data = &mt6835_dsi_driver_data},
+	{.compatible = "mediatek,mt6785-dsi", .data = &mt6785_dsi_driver_data},
 	{},
 };
 
@@ -15023,18 +15029,6 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 			goto error;
 	}
 
-	dev_info(dev, "DSI_STATE_DGB6-9[0x%x 0x%x 0x%x 0x%x]\n",
-		readl(dsi->regs + DSI_STATE_DBG6(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG7(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG8(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG9(dsi->driver_data)));
-
-	dev_info(dev, "DSI DEBUG log [0x%x 0x%x 0x%x 0x%x]\n",
-		readl(dsi->regs + DSI_INTSTA),
-		readl(dsi->regs + DSI_INTEN),
-		readl(dsi->regs + DSI_MODE_CTRL(dsi->driver_data)),
-		readl(dsi->regs + dsi->driver_data->reg_cmdq0_ofs));
-
 	dsi->phy = devm_phy_get(dev, "dphy");
 	if (IS_ERR(dsi->phy)) {
 		ret = PTR_ERR(dsi->phy);
@@ -15059,8 +15053,24 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	/* init wq */
 	init_dsi_wq(dsi);
-	writel(0, dsi->regs + DSI_INTSTA);
-	writel(0, dsi->regs + DSI_INTEN);
+	if (!IS_ERR(dsi->regs)) {
+		dev_info(dev, "DSI_STATE_DGB6-9[0x%x 0x%x 0x%x 0x%x]\n",
+			readl(dsi->regs + DSI_STATE_DBG6(dsi->driver_data)),
+			readl(dsi->regs + DSI_STATE_DBG7(dsi->driver_data)),
+			readl(dsi->regs + DSI_STATE_DBG8(dsi->driver_data)),
+			readl(dsi->regs + DSI_STATE_DBG9(dsi->driver_data)));
+
+		dev_info(dev, "DSI DEBUG log [0x%x 0x%x 0x%x 0x%x]\n",
+			readl(dsi->regs + DSI_INTSTA),
+			readl(dsi->regs + DSI_INTEN),
+			readl(dsi->regs + DSI_MODE_CTRL(dsi->driver_data)),
+			readl(dsi->regs + dsi->driver_data->reg_cmdq0_ofs));
+
+		writel(0, dsi->regs + DSI_INTEN);
+		dsb(sy);
+		writel(0, dsi->regs + DSI_INTSTA);
+		dsb(sy);
+	}
 
 	num_irqs = platform_irq_count(pdev);
 
@@ -15073,8 +15083,8 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 			goto error;
 		}
 
-
-		irq_set_status_flags(irq, IRQ_TYPE_LEVEL_HIGH);
+		if (irq_get_trigger_type(irq) == IRQ_TYPE_NONE)
+			irq_set_status_flags(irq, IRQ_TYPE_LEVEL_HIGH);
 		ret = devm_request_irq(
 			&pdev->dev, irq, dsi->driver_data->irq_handler,
 			IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(&pdev->dev), dsi);

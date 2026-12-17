@@ -60,6 +60,7 @@ mediatek-drm-y := mtk_drm_drv.o \
 		  mtk_mmlsys_bypass_mode.o \
 		  mtk_lease.o \
 		  platform/mtk_drm_6835.o \
+		  platform/mtk_drm_6785.o \
 		  mtk_disp_pq_helper.o \
 		  mtk_disp_vidle.o \
 		  mtk_disp_r2y0.o \
@@ -150,16 +151,16 @@ endif
 
 obj-$(CONFIG_DRM_MEDIATEK_HDMI) += mediatek-drm-hdmi.o
 
-mediatek-drm-$(CONFIG_DRM_FBDEV_EMULATION) += mtk_drm_fbdev.o
-
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mediatek-drm.o
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_sync.o
 
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_panel_ext.o
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_disp_notify.o
 
+ifneq ($(filter y m,$(CONFIG_MTK_TINYSYS_SCP_SUPPORT)),)
 ifneq ($(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT), y)
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_aod_scp.o
+endif
 endif
 
 ifneq ($(filter y m, $(CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM)),)

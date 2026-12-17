@@ -14,6 +14,7 @@
 #include <drm/drm_fourcc.h>
 #include <drm/drm_framebuffer.h>
 #include <drm/drm_drv.h>
+#include <drm/drm_fbdev_generic.h>
 #include <drm/drm_vblank.h>
 #include <linux/delay.h>
 #include <linux/component.h>
@@ -74,8 +75,8 @@
 #include <soc/mediatek/mmdvfs_v3.h>
 #endif
 
-#ifdef CONFIG_MTK_FB_MMDVFS_SUPPORT
 #include <linux/interconnect.h>
+#ifdef CONFIG_MTK_FB_MMDVFS_SUPPORT
 #include "dvfsrc-exp.h"
 #endif
 #include "mtk_dsi.h"
@@ -9305,6 +9306,8 @@ static void mtk_drm_kms_lateinit(struct kthread_work *work)
 
 	if (is_bdg_supported())
 		bdg_first_init();
+
+	drm_fbdev_generic_setup(drm, 32);
 }
 
 static int mtk_drm_kms_init(struct drm_device *drm)
@@ -9327,14 +9330,36 @@ static int mtk_drm_kms_init(struct drm_device *drm)
 	DDPINFO("%s+\n", __func__);
 
 	pdev = of_find_device_by_node(private->mutex_node);
-	if (!pdev) {
-		dev_err(drm->dev, "Waiting for disp-mutex device %s\n",
-			private->mutex_node->full_name);
+	if (!pdev || !device_is_bound(&pdev->dev)) {
+		if (!pdev)
+			dev_err(drm->dev, "Waiting for disp-mutex device %s\n",
+				private->mutex_node->full_name);
+		else
+			platform_device_put(pdev);
 		of_node_put(private->mutex_node);
 		return -EPROBE_DEFER;
 	}
 
 	private->mutex_dev = &pdev->dev;
+
+	if (mtk_drm_helper_get_opt(private->helper_opt, MTK_DRM_OPT_USE_CMDQ)) {
+		struct device_node *gce_node =
+			of_parse_phandle(drm->dev->of_node, "mboxes", 0);
+
+		if (gce_node) {
+			struct platform_device *gce_pdev =
+				of_find_device_by_node(gce_node);
+
+			of_node_put(gce_node);
+			if (!gce_pdev || !platform_get_drvdata(gce_pdev)) {
+				if (gce_pdev)
+					platform_device_put(gce_pdev);
+				dev_info(drm->dev, "Waiting for gce mailbox device\n");
+				return -EPROBE_DEFER;
+			}
+			platform_device_put(gce_pdev);
+		}
+	}
 
 	drm_mode_config_init(drm);
 
@@ -10036,6 +10061,12 @@ static int mtk_drm_mml_ctrl_caps(struct mtk_drm_mml_caps_info *mml_caps, struct 
 		return -EINVAL;
 	}
 
+	if (priv->data->mmsys_id == MMSYS_MT6785) {
+		mml_caps->mode_caps = 0;
+		mml_caps->hw_caps = 0;
+		return 0;
+	}
+
 	if (priv->data->mmsys_id == MMSYS_MT6768 ||
 		priv->data->mmsys_id == MMSYS_MT6765 ||
 		priv->data->mmsys_id == MMSYS_MT6761 ||
@@ -10424,6 +10455,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	 .data = (void *)MTK_DISP_OVL},
 	{.compatible = "mediatek,mt6835-disp-ovl",
 	 .data = (void *)MTK_DISP_OVL},
+	{.compatible = "mediatek,mt6785-disp-ovl",
+	 .data = (void *)MTK_DISP_OVL},
 	{.compatible = "mediatek,mt8173-disp-ovl",
 	 .data = (void *)MTK_DISP_OVL},
 	{.compatible = "mediatek,mt6885-disp-ovl",
@@ -10467,6 +10500,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	{.compatible = "mediatek,mt6855-disp-rdma",
 	 .data = (void *)MTK_DISP_RDMA},
 	{.compatible = "mediatek,mt6835-disp-rdma",
+	 .data = (void *)MTK_DISP_RDMA},
+	{.compatible = "mediatek,mt6785-disp-rdma",
 	 .data = (void *)MTK_DISP_RDMA},
 	{.compatible = "mediatek,mt8173-disp-rdma",
 	 .data = (void *)MTK_DISP_RDMA},
@@ -10516,6 +10551,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	 .data = (void *)MTK_DISP_WDMA},
 	{.compatible = "mediatek,mt6835-disp-wdma",
 	 .data = (void *)MTK_DISP_WDMA},
+	{.compatible = "mediatek,mt6785-disp-wdma",
+	 .data = (void *)MTK_DISP_WDMA},
 	{.compatible = "mediatek,mt6983-disp-wdma",
 	 .data = (void *)MTK_DISP_WDMA},
 	{.compatible = "mediatek,mt6985-disp-wdma",
@@ -10563,6 +10600,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	{.compatible = "mediatek,mt6855-disp-ccorr",
 	 .data = (void *)MTK_DISP_CCORR},
 	{.compatible = "mediatek,mt6835-disp-ccorr",
+	 .data = (void *)MTK_DISP_CCORR},
+	{.compatible = "mediatek,mt6785-disp-ccorr",
 	 .data = (void *)MTK_DISP_CCORR},
 	{.compatible = "mediatek,mt6873-disp-ccorr",
 	 .data = (void *)MTK_DISP_CCORR},
@@ -10664,6 +10703,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	 .data = (void *)MTK_DISP_COLOR},
 	{.compatible = "mediatek,mt6835-disp-color",
 	 .data = (void *)MTK_DISP_COLOR},
+	{.compatible = "mediatek,mt6785-disp-color",
+	 .data = (void *)MTK_DISP_COLOR},
 	{.compatible = "mediatek,mt6833-disp-color",
 	 .data = (void *)MTK_DISP_COLOR},
 	{.compatible = "mediatek,mt6877-disp-color",
@@ -10718,6 +10759,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	 .data = (void *)MTK_DISP_AAL},
 	{.compatible = "mediatek,mt6835-disp-aal",
 	 .data = (void *)MTK_DISP_AAL},
+	{.compatible = "mediatek,mt6785-disp-aal",
+	 .data = (void *)MTK_DISP_AAL},
 	{.compatible = "mediatek,mt6779-disp-gamma",
 	 .data = (void *)MTK_DISP_GAMMA},
 	{.compatible = "mediatek,mt6761-disp-gamma",
@@ -10762,6 +10805,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	 .data = (void *)MTK_DISP_GAMMA},
 	{.compatible = "mediatek,mt6835-disp-gamma",
 	 .data = (void *)MTK_DISP_GAMMA},
+	{.compatible = "mediatek,mt6785-disp-gamma",
+	 .data = (void *)MTK_DISP_GAMMA},
 	{.compatible = "mediatek,mt6779-disp-dither",
 	 .data = (void *)MTK_DISP_DITHER},
 	{.compatible = "mediatek,mt6761-disp-dither",
@@ -10793,6 +10838,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	{.compatible = "mediatek,mt6855-disp-dither",
 	 .data = (void *)MTK_DISP_DITHER},
 	{.compatible = "mediatek,mt6835-disp-dither",
+	 .data = (void *)MTK_DISP_DITHER},
+	{.compatible = "mediatek,mt6785-disp-dither",
 	 .data = (void *)MTK_DISP_DITHER},
 	{.compatible = "mediatek,mt6873-disp-dither",
 	 .data = (void *)MTK_DISP_DITHER},
@@ -10870,6 +10917,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	 .data = (void *)MTK_DSI},
 	{.compatible = "mediatek,mt6835-dsi",
 	 .data = (void *)MTK_DSI},
+	{.compatible = "mediatek,mt6785-dsi",
+	 .data = (void *)MTK_DSI},
 	{.compatible = "mediatek,mt2712-dpi",
 	 .data = (void *)MTK_DPI},
 	{.compatible = "mediatek,mt6779-dpi",
@@ -10924,6 +10973,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	 .data = (void *)MTK_DISP_MUTEX},
 	{.compatible = "mediatek,mt6835-disp-mutex",
 	 .data = (void *)MTK_DISP_MUTEX},
+	{.compatible = "mediatek,mt6785-disp-mutex",
+	 .data = (void *)MTK_DISP_MUTEX},
 	{.compatible = "mediatek,mt2701-disp-pwm",
 	 .data = (void *)MTK_DISP_BLS},
 	{.compatible = "mediatek,mt6779-disp-pwm",
@@ -10970,6 +11021,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	 .data = (void *)MTK_DISP_PWM},
 	{.compatible = "mediatek,mt6835-disp-pwm",
 	 .data = (void *)MTK_DISP_PWM},
+	{.compatible = "mediatek,mt6785-disp-pwm",
+	 .data = (void *)MTK_DISP_PWM},
 	{.compatible = "mediatek,mt8173-disp-od",
 	 .data = (void *)MTK_DISP_OD},
 	{.compatible = "mediatek,mt6779-disp-rsz",
@@ -10995,6 +11048,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	{.compatible = "mediatek,mt6879-disp-rsz",
 	 .data = (void *)MTK_DISP_RSZ},
 	{.compatible = "mediatek,mt6835-disp-rsz",
+	 .data = (void *)MTK_DISP_RSZ},
+	{.compatible = "mediatek,mt6785-disp-rsz",
 	 .data = (void *)MTK_DISP_RSZ},
 	{.compatible = "mediatek,mt6855-disp-rsz",
 	 .data = (void *)MTK_DISP_RSZ},
@@ -11049,6 +11104,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
 	{.compatible = "mediatek,mt6855-disp-postmask",
 	 .data = (void *)MTK_DISP_POSTMASK},
 	{.compatible = "mediatek,mt6835-disp-postmask",
+	 .data = (void *)MTK_DISP_POSTMASK},
+	{.compatible = "mediatek,mt6785-disp-postmask",
 	 .data = (void *)MTK_DISP_POSTMASK},
 	{.compatible = "mediatek,mt6873-disp-postmask",
 	 .data = (void *)MTK_DISP_POSTMASK},
@@ -11845,6 +11902,17 @@ SKIP_OVLSYS_CONFIG:
 			private->dp_hrt_by_larb  =
 				of_mtk_icc_get(dev, "disp_dp_hrt_by_larb");
 		}
+	} else if (private->data->mmsys_id == MMSYS_MT6785) {
+		private->hrt_bw_request =
+			of_icc_get(dev, "disp_hrt_qos");
+		if (IS_ERR(private->hrt_bw_request)) {
+			ret = PTR_ERR(private->hrt_bw_request);
+			private->hrt_bw_request = NULL;
+			if (ret == -EPROBE_DEFER)
+				goto err_node;
+			DDPPR_ERR("%s get disp_hrt_qos icc failed: %d\n",
+				  __func__, ret);
+		}
 	}
 #endif
 	/* Iterate over sibling DISP function blocks */
@@ -12185,6 +12253,8 @@ static const struct of_device_id mtk_drm_of_ids[] = {
 	 .data = &mt6855_mmsys_driver_data},
 	{.compatible = "mediatek,mt6835-mmsys",
 	 .data = &mt6835_mmsys_driver_data},
+	{.compatible = "mediatek,mt6785-mmsys",
+	 .data = &mt6785_mmsys_driver_data},
 	{} };
 
 static struct platform_driver mtk_drm_platform_driver = {
@@ -12288,8 +12358,12 @@ static void __exit mtk_drm_exit(void)
 	for (i = ARRAY_SIZE(mtk_drm_drivers) - 1; i >= 0; i--)
 		platform_driver_unregister(mtk_drm_drivers[i]);
 }
+#ifdef MODULE
 module_init(mtk_drm_init);
 module_exit(mtk_drm_exit);
+#else
+late_initcall(mtk_drm_init);
+#endif
 
 #if (IS_ENABLED(CONFIG_DRM_MEDIATEK_EDPTX_AUTO_SUPPORT) && IS_ENABLED(CONFIG_DRM_MEDIATEK_AUTO))
 MODULE_SOFTDEP("pre: mtk-drm-edp panel-serdes-max96789");

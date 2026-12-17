@@ -1290,6 +1290,8 @@ static const struct of_device_id mtk_disp_postmask_driver_dt_match[] = {
 	  .data = &mt6897_postmask_driver_data},
 	{ .compatible = "mediatek,mt6835-disp-postmask",
 	  .data = &mt6835_postmask_driver_data},
+	{ .compatible = "mediatek,mt6785-disp-postmask",
+	  .data = &mt6785_postmask_driver_data},
 	{ .compatible = "mediatek,mt6991-disp-postmask",
 	  .data = &mt6991_postmask_driver_data},
 	{},
