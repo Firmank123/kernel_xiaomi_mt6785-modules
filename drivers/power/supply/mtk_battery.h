@@ -871,6 +871,10 @@ struct mtk_battery_algo {
 	int ht_gap;
 	int lt_gap;
 	int low_tracking_enable;
+	int full_tracking_enable;
+	bool aging_ref_valid;
+	int aging_ref_dod;
+	int aging_ref_car;
 	int fg_vbat2_lt;
 	int fg_vbat2_ht;
 

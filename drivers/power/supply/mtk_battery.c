@@ -29,6 +29,7 @@
 #include <net/sock.h>		/* netlink */
 #include <linux/suspend.h>
 #include "mtk_battery.h"
+#include "mtk_rosemary_direct_charge.h"
 #include "mtk_battery_table.h"
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 #include <mt-plat/aee.h>
@@ -183,10 +184,15 @@ int find_battery_id(const char *target)
 }
 void fgauge_set_profile_id(struct mtk_battery *gm)
 {
+#if IS_ENABLED(CONFIG_OEM_DEVINFO)
 	const char *bat_info = NULL;
 	int bat_info_index;
 
 	bat_info = oem_battery_sn();
+	if (!bat_info) {
+		gm->battery_id = 0;
+		return;
+	}
 	bat_info_index = find_battery_sn(bat_info);
 	if (bat_info_index < 0) {
 		bat_info_index = find_battery_id(bat_info);
@@ -222,6 +228,9 @@ void fgauge_set_profile_id(struct mtk_battery *gm)
 			break;
 	}
 	bm_err(gm, "battery profile id: %d, index: %d\n", gm->battery_id, bat_info_index);
+#else
+	gm->battery_id = 0;
+#endif
 }
 int fgauge_get_profile_id(struct mtk_battery *gm)
 {
@@ -688,7 +697,15 @@ int adc_battemp(struct mtk_battery *gm, int res)
 	if (res >= ptable[0].TemperatureR) {
 		tbatt_value = -40;
 /* TN Begin modified by jirui.li/860702 20241007 CR/EKLAMU-4669 */
-#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
+#if (BAT_NTC_100 == 1)
+	} else if (res <= ptable[22].TemperatureR) {
+		tbatt_value = 70;
+	} else {
+		res1 = ptable[0].TemperatureR;
+		tmp1 = ptable[0].BatteryTemp;
+
+		for (i = 0; i <= 22; i++) {
+#elif IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 	} else if (res <= ptable[24].TemperatureR) {
 		tbatt_value = 80;
 	} else {
@@ -774,7 +791,7 @@ int volttotemp(struct mtk_battery *gm, int dwVolt, int volt_cali)
 	return sbattmp;
 }
 
-int force_get_tbat_internal(struct mtk_battery *gm)
+static int battery_sample_tbat(struct mtk_battery *gm, bool require_fresh)
 {
 	int bat_temperature_volt = 2;
 	int bat_temperature_val = 0;
@@ -792,8 +809,10 @@ int force_get_tbat_internal(struct mtk_battery *gm)
 	ret = gauge_get_property(gm, GAUGE_PROP_BATTERY_TEMPERATURE_ADC,
 		&bat_temperature_volt);
 
-	if (ret == -EHOSTDOWN)
+	if (ret < 0 && (require_fresh || ret == -EHOSTDOWN))
 		return ret;
+	if (require_fresh && bat_temperature_volt <= 0)
+		return -ENODATA;
 
 	gm->baton = bat_temperature_volt;
 
@@ -805,8 +824,10 @@ int force_get_tbat_internal(struct mtk_battery *gm)
 		else
 			fg_meter_res_value = 0;
 
-		gauge_get_property_control(gm, GAUGE_PROP_BATTERY_CURRENT,
-			&fg_current_temp, 0);
+		ret = gauge_get_property_control(gm, GAUGE_PROP_BATTERY_CURRENT,
+						 &fg_current_temp, 0);
+		if (require_fresh && ret < 0)
+			return ret;
 
 		gm->ibat = fg_current_temp;
 
@@ -925,6 +946,22 @@ int force_get_tbat_internal(struct mtk_battery *gm)
 
 	return bat_temperature_val;
 }
+
+int force_get_tbat_internal(struct mtk_battery *gm)
+{
+	return battery_sample_tbat(gm, false);
+}
+
+#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+int mtk_battery_get_fresh_temp(void)
+{
+	struct mtk_battery *gm = get_mtk_battery();
+
+	if (!gm || !gm->is_probe_done || gm->fixed_bat_tmp != 0xffff)
+		return -ENODATA;
+	return battery_sample_tbat(gm, true);
+}
+#endif
 
 int force_get_tbat(struct mtk_battery *gm, bool update)
 {
@@ -1476,10 +1513,13 @@ void fg_custom_init_from_header(struct mtk_battery *gm)
 	gm->rbat.rbat_pull_up_volt = RBAT_PULL_UP_VOLT;
 	gm->rbat.bif_ntc_r = BIF_NTC_R;
 
-	if (IS_ENABLED(BAT_NTC_47)) {
-		gm->rbat.type = 47;
-		gm->rbat.rbat_pull_up_r = RBAT_PULL_UP_R;
-	}
+#if (BAT_NTC_47 == 1)
+	gm->rbat.type = 47;
+	gm->rbat.rbat_pull_up_r = RBAT_PULL_UP_R;
+#elif (BAT_NTC_100 == 1)
+	gm->rbat.type = 100;
+	gm->rbat.rbat_pull_up_r = RBAT_PULL_UP_R;
+#endif
 }
 
 void fg_convert_prop_tolower(char *s)
@@ -3499,13 +3539,10 @@ int battery_init(struct platform_device *pdev)
 	b_recovery_mode = is_recovery_mode(gm);
 	gm->is_probe_done = true;
 
-	if (ret == 0 && b_recovery_mode == 0)
-		bm_err(gm, "[%s]: daemon mode DONE\n", __func__);
-	else {
-		gm->algo.active = true;
-		battery_algo_init(gm);
-		bm_err(gm, "[%s]: enable Kernel mode Gauge\n", __func__);
-	}
+	gm->algo.active = true;
+	battery_algo_init(gm);
+	bm_err(gm, "[%s]: enable Kernel mode Gauge (ret=%d, recovery=%d)\n",
+		__func__, ret, b_recovery_mode);
 
 	return 0;
 }
