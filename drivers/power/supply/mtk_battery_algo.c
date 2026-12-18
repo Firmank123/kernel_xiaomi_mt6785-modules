@@ -920,7 +920,7 @@ void fgr_update_uisoc_threshold(struct mtk_battery *gm)
 		int ui_remain = 10000 - algo->ui_soc;
 
 		algo->ht_gap =
-			remain_chg * gm->fg_cust_data.diff_soc_setting / ui_remain;
+			remain_chg * UNIT_TRANS_100 / ui_remain;
 		if (algo->ht_gap > max_gap)
 			algo->ht_gap = max_gap;
 	} else if (algo->ui_soc < 10000 && algo->soc >= 10000) {
@@ -942,8 +942,7 @@ void fgr_update_uisoc_threshold(struct mtk_battery *gm)
 	D_Remain = algo->soc * algo->quse_tb1 / 10000;
 	if (algo->ui_soc > 0)
 		algo->lt_gap =
-			D_Remain * gm->fg_cust_data.diff_soc_setting
-			/ algo->ui_soc;
+			D_Remain * UNIT_TRANS_100 / algo->ui_soc;
 	else
 		algo->lt_gap = algo->quse_tb1 / 100;
 
@@ -1605,11 +1604,7 @@ void fgr_bat_int2_l_handler(struct mtk_battery *gm)
 	if (algo->lt_gap <= 0)
 		algo->lt_gap = CAR_MIN_GAP;
 
-	if (algo->ui_soc > algo->soc && algo->soc >= 100) {
-		ui_gap_lt = delta_car_bat0 * UNIT_TRANS_100 / algo->lt_gap;
-		ui_gap_lt = ui_gap_lt * algo->ui_soc / algo->soc;
-	} else
-		ui_gap_lt = delta_car_bat0 * UNIT_TRANS_100 / algo->lt_gap;
+	ui_gap_lt = delta_car_bat0 * UNIT_TRANS_100 / algo->lt_gap;
 
 	bm_debug(gm, "[%s][IN]ui_soc %d, lt_gap[%d %d] _car[%d %d %d]\n",
 		__func__,
