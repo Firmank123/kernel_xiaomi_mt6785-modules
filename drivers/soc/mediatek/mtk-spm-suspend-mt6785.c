@@ -165,6 +165,7 @@ static inline int mt6785_spm_sspm_notify(u32 cmd)
 #define PCM_REG13_DATA				0x0110
 #define SPM_IRQ_STA				0x0130
 #define SPM_WAKEUP_STA				0x0140
+#define SPM_SW_DEBUG				0x0604
 #define SPM_SW_RSV_0				0x0608
 #define SPM_SW_RSV_5				0x061c
 #define SPM_SW_RSV_6				0x0620
@@ -217,10 +218,6 @@ static irqreturn_t mt6785_spm_irq0_handler(int irq, void *dev_id)
 static int mt6785_spm_suspend_valid(suspend_state_t state)
 {
 	return state == PM_SUSPEND_MEM;
-	mt6785_spm_smc(MTK_SIP_KERNEL_SPM_ARGS,
-		       SPM_ARGS_SUSPEND_CALLBACK,
-		       SUSPEND_CALLBACK_USER_ADSP,
-		       RESUME_CALLBACK, 0);
 }
 
 void spm_adsp_mem_protect(void)
@@ -245,7 +242,7 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 {
 	bool (*mcdi_pause_fn)(bool) = READ_ONCE(mt6785_mcdi_task_pause_fn);
 	bool mcdi_paused = false;
-	u32 r12, raw_sta, wake_misc, timer_out, r13;
+	u32 r12, raw_sta, wake_misc, timer_out, r13, dbg;
 	int ret;
 
 	if (state != PM_SUSPEND_MEM)
@@ -293,9 +290,10 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 	wake_misc = readl(mt6785_spm_base + SPM_SW_RSV_5);
 	timer_out = readl(mt6785_spm_base + SPM_SW_RSV_6);
 	r13 = readl(mt6785_spm_base + PCM_REG13_DATA);
+	dbg = readl(mt6785_spm_base + SPM_SW_DEBUG);
 
-	pr_info("resume: ret=%d r12=0x%x raw=0x%x misc=0x%x ticks=%u r13=0x%x\n",
-		ret, r12, raw_sta, wake_misc, timer_out, r13);
+	pr_info("resume: ret=%d r12=0x%x raw=0x%x misc=0x%x ticks=%u r13=0x%x dbg=0x%x\n",
+		ret, r12, raw_sta, wake_misc, timer_out, r13, dbg);
 
 	return ret;
 }
