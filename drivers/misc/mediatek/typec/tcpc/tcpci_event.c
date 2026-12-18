@@ -1034,11 +1034,22 @@ void pd_notify_pe_transit_to_default(struct pd_port *pd_port)
 void pd_notify_pe_hard_reset_completed(struct pd_port *pd_port)
 {
 	struct tcpc_device *tcpc = pd_port->tcpc;
+	bool was_waiting;
 
 	mutex_lock(&tcpc->access_lock);
+	was_waiting = tcpc->pd_wait_hard_reset_complete;
 	tcpci_notify_hard_reset_state(
 		tcpc, TCP_HRESET_RESULT_DONE);
 	mutex_unlock(&tcpc->access_lock);
+
+	/*
+	 * VBUS absent events are suppressed while pd_wait_hard_reset_complete
+	 * is set and CC != OPEN. If VBUS already dropped before Hard Reset
+	 * completed, arm PDDebounce so the Type-C state machine re-evaluates
+	 * attach/VBUS state under typec_lock.
+	 */
+	if (was_waiting && !tcpci_check_vbus_valid(tcpc))
+		tcpc_enable_timer(tcpc, TYPEC_TIMER_PDDEBOUNCE);
 }
 
 void pd_notify_pe_send_hard_reset(struct pd_port *pd_port)
