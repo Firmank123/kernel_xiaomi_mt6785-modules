@@ -2451,29 +2451,27 @@ static void __gpufreq_external_cg_control(void)
 	val |= (1UL << 25);
 	writel(val, g_MFG_base + 0x20);
 
-	/* [D] MFG_GLOBAL_CON 0x13FB_F0B0 [10] GPU_CLK_FREE_RUN = 0x0 */
-	/* [D] MFG_GLOBAL_CON 0x13FB_F0B0 [9] MFG_SOC_OUT_AXI_FREE_RUN = 0x0 */
-	val = readl(g_MFG_base + 0xB0);
-	val &= ~(1UL << 10);
-	val &= ~(1UL << 9);
-	writel(val, g_MFG_base + 0xB0);
-
 	/* [D] MFG_QCHANNEL_CON 0x13FB_F0B4 [4] QCHANNEL_ENABLE = 0x1 */
 	val = readl(g_MFG_base + 0xB4);
 	val |= (1UL << 4);
 	writel(val, g_MFG_base + 0xB4);
 
-	/* [E] MFG_GLOBAL_CON 0x13FB_F0B0 [19] PWR_CG_FREE_RUN = 0x0 */
-	/* [P] MFG_GLOBAL_CON 0x13FB_F0B0 [8] MFG_SOC_IN_AXI_FREE_RUN = 0x0 */
-	val = readl(g_MFG_base + 0xB0);
-	val &= ~(1UL << 19);
-	val &= ~(1UL << 8);
-	writel(val, g_MFG_base + 0xB0);
-
 	/* [O] MFG_ASYNC_CON_1 0x13FB_F024 [0] FAXI_CK_SOC_IN_EN_ENABLE = 0x1 */
 	val = readl(g_MFG_base + 0x24);
 	val |= (1UL << 0);
 	writel(val, g_MFG_base + 0x24);
+
+	/*
+	 * Clear FREE_RUN bits in MFG_GLOBAL_CON (0x13FB_F0B0) last so the
+	 * MFG register bus remains clocked while configuring 0xB4 and 0x24.
+	 * [19] PWR_CG_FREE_RUN = 0x0
+	 * [10] GPU_CLK_FREE_RUN = 0x0
+	 * [9]  MFG_SOC_OUT_AXI_FREE_RUN = 0x0
+	 * [8]  MFG_SOC_IN_AXI_FREE_RUN = 0x0
+	 */
+	val = readl(g_MFG_base + 0xB0);
+	val &= ~((1UL << 19) | (1UL << 10) | (1UL << 9) | (1UL << 8));
+	writel(val, g_MFG_base + 0xB0);
 }
 
 static int __gpufreq_buck_control(enum gpufreq_power_state power)
@@ -2653,6 +2651,7 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 		ret = __gpufreq_buck_control(GPU_PWR_ON);
 		if (unlikely(ret)) {
 			GPUFREQ_LOGE("fail to control Buck: On (%d)", ret);
+			g_gpu.power_count--;
 			ret = GPUFREQ_EINVAL;
 			goto done_unlock;
 		}
@@ -2662,6 +2661,8 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 		ret = __gpufreq_mtcmos_control(GPU_PWR_ON);
 		if (unlikely(ret < 0)) {
 			GPUFREQ_LOGE("fail to control MTCMOS: On (%d)", ret);
+			__gpufreq_buck_control(GPU_PWR_OFF);
+			g_gpu.power_count--;
 			ret = GPUFREQ_EINVAL;
 			goto done_unlock;
 		}
@@ -2671,6 +2672,9 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 		ret = __gpufreq_clock_control(GPU_PWR_ON);
 		if (unlikely(ret)) {
 			GPUFREQ_LOGE("fail to control CLOCK: On (%d)", ret);
+			__gpufreq_mtcmos_control(GPU_PWR_OFF);
+			__gpufreq_buck_control(GPU_PWR_OFF);
+			g_gpu.power_count--;
 			ret = GPUFREQ_EINVAL;
 			goto done_unlock;
 		}

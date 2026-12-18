@@ -65,6 +65,35 @@ DEFINE_MUTEX(g_mfg_lock);
 //FIXME
 static int g_curFreqID;
 static int g_is_suspend;
+static bool g_irqs_disabled;
+
+static void mtk_mali_disable_irqs_nolock(struct kbase_device *kbdev)
+{
+	unsigned int i;
+
+	if (g_irqs_disabled)
+		return;
+
+	for (i = 0; i < ARRAY_SIZE(kbdev->irqs); i++) {
+		if (kbdev->irqs[i].irq)
+			disable_irq(kbdev->irqs[i].irq);
+	}
+	g_irqs_disabled = true;
+}
+
+static void mtk_mali_enable_irqs_nolock(struct kbase_device *kbdev)
+{
+	unsigned int i;
+
+	if (!g_irqs_disabled)
+		return;
+
+	for (i = 0; i < ARRAY_SIZE(kbdev->irqs); i++) {
+		if (kbdev->irqs[i].irq)
+			enable_irq(kbdev->irqs[i].irq);
+	}
+	g_irqs_disabled = false;
+}
 
 enum gpu_dvfs_status_step {
 	GPU_DVFS_STATUS_STEP_1 = 0x1,
@@ -149,6 +178,8 @@ static int pm_callback_power_on_nolock(struct kbase_device *kbdev)
 	mt_gpufreq_power_control(POWER_ON, CG_ON, MTCMOS_ON, BUCK_ON);
 #endif /* CONFIG_MTK_GPUFREQ_V2 */
 
+	mtk_mali_enable_irqs_nolock(kbdev);
+
 	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_2);
 
 #if defined(CONFIG_MTK_GPUFREQ_V2)
@@ -222,9 +253,13 @@ static void pm_callback_power_off_nolock(struct kbase_device *kbdev)
 
 	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_A);
 
+	/* Disable Mali GIC IRQs before cutting MFG power to avoid level-low IRQ storms */
+	mtk_mali_disable_irqs_nolock(kbdev);
+
 	/* on,off/ SWCG(BG3D)/ MTCMOS/ BUCK */
 #if defined(CONFIG_MTK_GPUFREQ_V2)
 	if (gpufreq_power_control(GPU_PWR_OFF) < 0) {
+		mtk_mali_enable_irqs_nolock(kbdev);
 		KBASE_PLATFORM_LOGE("Power Off Failed");
 		return;
 	}
@@ -486,27 +521,11 @@ static void pm_callback_runtime_off(struct kbase_device *kbdev)
 	dev_dbg(kbdev->dev, "%s\n", __func__);
 }
 
-static void pm_callback_resume(struct kbase_device *kbdev)
-{
-	KBASE_PLATFORM_LOGI("%s", __func__);
-	mutex_lock(&g_mfg_lock);
-	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_F);
-	mutex_unlock(&g_mfg_lock);
-}
-
-static void pm_callback_suspend(struct kbase_device *kbdev)
-{
-	KBASE_PLATFORM_LOGI("%s", __func__);
-	mutex_lock(&g_mfg_lock);
-	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_E);
-	mutex_unlock(&g_mfg_lock);
-}
-
 struct kbase_pm_callback_conf pm_callbacks = {
 	.power_on_callback = pm_callback_power_on,
 	.power_off_callback = pm_callback_power_off,
-	.power_suspend_callback = pm_callback_suspend,
-	.power_resume_callback = pm_callback_resume,
+	.power_suspend_callback = pm_callback_power_suspend,
+	.power_resume_callback = pm_callback_power_resume,
 	.power_runtime_init_callback = NULL,
 	.power_runtime_term_callback = NULL,
 	.power_runtime_on_callback = NULL,
