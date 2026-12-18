@@ -822,6 +822,19 @@ static int mcdi_sysram_init(void)
 
 
 
+#if IS_ENABLED(CONFIG_MTK_SPM_SUSPEND_MT6785)
+static bool mcdi_mt6785_suspend_pause(bool paused)
+{
+	/*
+	 * Pause MCDI on the AP side only. Calling mcdi_task_pause(true) pins
+	 * the SSPM MCDI task in a non-yielding busy-wait loop; if SPM does not
+	 * clock-gate SSPM during deep sleep, SSPM hits its 30s hardware WDT.
+	 */
+	mcdi_state_pause(MCDI_PAUSE_BY_SUSPEND, paused);
+	return paused;
+}
+#endif
+
 #if !IS_ENABLED(CONFIG_MTK_SPM) && !IS_ENABLED(CONFIG_MTK_SPM_V0) && \
 	!IS_ENABLED(CONFIG_MTK_SPM_SUSPEND_MT6785)
 static bool mcdi_syscore_paused;
@@ -872,7 +885,7 @@ static int mcdi_init(void)
 #if IS_ENABLED(CONFIG_MTK_SPM) || IS_ENABLED(CONFIG_MTK_SPM_V0)
 	mcdi_task_pause_fun_register(mcdi_task_pause);
 #elif IS_ENABLED(CONFIG_MTK_SPM_SUSPEND_MT6785)
-	mt6785_spm_register_mcdi_pause(mcdi_task_pause);
+	mt6785_spm_register_mcdi_pause(mcdi_mt6785_suspend_pause);
 #else
 	register_syscore_ops(&mcdi_syscore_ops);
 #endif

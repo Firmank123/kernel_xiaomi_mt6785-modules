@@ -71,6 +71,8 @@
 
 #define MTK_SPM_SSPM_CMD_SUSPEND		0
 #define MTK_SPM_SSPM_CMD_RESUME			1
+#define MTK_SPM_SSPM_CMD_SUSPEND_PREPARE	8
+#define MTK_SPM_SSPM_CMD_POST_SUSPEND		9
 #define MTK_SPM_SSPM_DATA_LEN			8
 
 struct mt6785_spm_sspm_data {
@@ -89,7 +91,8 @@ static int mt6785_spm_sspm_notify(u32 cmd)
 	int ack_data = 0;
 	int ret;
 
-	if (cmd == MTK_SPM_SSPM_CMD_SUSPEND) {
+	if (cmd == MTK_SPM_SSPM_CMD_SUSPEND ||
+	    cmd == MTK_SPM_SSPM_CMD_RESUME) {
 		u64 ts = sched_clock();
 		u64 clk = arch_timer_read_counter();
 
@@ -112,6 +115,31 @@ static int mt6785_spm_sspm_notify(u32 cmd)
 	}
 	return 0;
 }
+
+static int mt6785_spm_pm_notifier(struct notifier_block *nb,
+				  unsigned long event, void *unused)
+{
+	int ret;
+
+	switch (event) {
+	case PM_SUSPEND_PREPARE:
+		ret = mt6785_spm_sspm_notify(MTK_SPM_SSPM_CMD_SUSPEND_PREPARE);
+		if (ret < 0)
+			return NOTIFY_BAD;
+		break;
+	case PM_POST_SUSPEND:
+		mt6785_spm_sspm_notify(MTK_SPM_SSPM_CMD_POST_SUSPEND);
+		break;
+	default:
+		break;
+	}
+
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block mt6785_spm_pm_nb = {
+	.notifier_call = mt6785_spm_pm_notifier,
+};
 #else
 #define MTK_SPM_SUSPEND_PCM_FLAGS \
 	(SPM_FLAG_DISABLE_SSPM_SRAM_SLEEP | \
@@ -334,6 +362,10 @@ static int __init mt6785_spm_suspend_init(void)
 		spm_irq_0, wake_src);
 
 	suspend_set_ops(&mt6785_spm_suspend_ops);
+#if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_SUPPORT) && \
+	IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_V1)
+	register_pm_notifier(&mt6785_spm_pm_nb);
+#endif
 
 	return 0;
 }
