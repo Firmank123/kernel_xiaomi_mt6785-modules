@@ -891,6 +891,13 @@ up_rate_limit_us_store(struct gov_attr_set *attr_set, const char *buf, size_t co
 	if (kstrtouint(buf, 10, &rate_limit_us))
 		return -EINVAL;
 
+	list_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {
+		unsigned int min_us = sg_policy->policy->transition_delay_us;
+
+		if (min_us && rate_limit_us < min_us)
+			rate_limit_us = min_us;
+	}
+
 	tunables->up_rate_limit_us = rate_limit_us;
 
 	list_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {
