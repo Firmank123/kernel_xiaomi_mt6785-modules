@@ -7,7 +7,7 @@
 #define __MTK_SPM_SLEEP_H__
 
 #include <linux/kernel.h>
-#include <mtk_spm.h>
+#include "mtk_spm.h"
 
 /*
  * for suspend
@@ -31,4 +31,5 @@ extern u32 spm_get_last_wakeup_src(void);
 extern u32 spm_get_last_wakeup_misc(void);
 
 extern int RegisterConditionEnterSuspend(bool (*cb)(void));
+extern void mt6785_spm_register_mcdi_pause(bool (*fn)(bool paused));
 #endif /* __MTK_SPM_SLEEP_H__ */
