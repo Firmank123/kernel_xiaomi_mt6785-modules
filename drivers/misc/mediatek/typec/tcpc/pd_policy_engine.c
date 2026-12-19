@@ -1240,16 +1240,29 @@ static inline bool pd_check_tx_ready(struct pd_port *pd_port)
 
 static inline uint8_t pd_try_get_deferred_tcp_event(struct pd_port *pd_port)
 {
-	if (!pd_get_deferred_tcp_event(
-		pd_port->tcpc, &pd_port->tcp_event))
-		return DPM_READY_REACTION_BUSY;
+	struct tcpc_device *tcpc = pd_port->tcpc;
+	struct tcp_dpm_event *event = &pd_port->tcp_event;
+
+	while (pd_get_deferred_tcp_event(tcpc, event)) {
+#if CONFIG_USB_PD_BLOCK_TCPM
+		if (event->bk_cookie &&
+		    (pd_port->tcpm_bk_cookie != event->bk_cookie ||
+		     pd_port->tcpm_bk_event_id != event->event_id))
+			continue;
+#endif
+		if (tcpc_pd_session_matches(tcpc, event->pd_session)) {
 
 #if CONFIG_USB_PD_TCPM_CB_2ND
-	pd_port->tcp_event_drop_reset_once = true;
+			pd_port->tcp_event_drop_reset_once = true;
 #endif	/* CONFIG_USB_PD_TCPM_CB_2ND */
 
-	pd_port->tcp_event_id_1st = pd_port->tcp_event.event_id;
-	return pd_port->tcp_event_id_1st;
+			pd_port->tcp_event_id_1st = event->event_id;
+			return event->event_id;
+		}
+		if (event->event_cb)
+			event->event_cb(tcpc, TCP_DPM_RET_DROP_CC_DETACH, event);
+	}
+	return DPM_READY_REACTION_BUSY;
 }
 
 /**

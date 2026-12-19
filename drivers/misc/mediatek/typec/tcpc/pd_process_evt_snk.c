@@ -269,6 +269,9 @@ static inline bool pd_process_dpm_msg(
 	case PD_DPM_ACK:
 		return PE_MAKE_STATE_TRANSIT_SINGLE(
 			PE_SNK_EVALUATE_CAPABILITY, PE_SNK_SELECT_CAPABILITY);
+	case PD_DPM_NAK:
+		return pd_port->bound_power_request && PE_MAKE_STATE_TRANSIT_SINGLE(
+			PE_SNK_EVALUATE_CAPABILITY, PE_SNK_HARD_RESET);
 
 	default:
 		return false;
@@ -406,7 +409,7 @@ static inline bool pd_process_timer_msg(
 
 	switch (pd_event->msg) {
 	case PD_TIMER_SINK_REQUEST:
-		return PE_MAKE_STATE_TRANSIT_SINGLE(
+		return !pd_port->bound_power_request && PE_MAKE_STATE_TRANSIT_SINGLE(
 			PE_SNK_READY, PE_SNK_SELECT_CAPABILITY);
 	case PD_TIMER_SINK_WAIT_CAP:
 	case PD_TIMER_PS_TRANSITION:
@@ -454,6 +457,8 @@ static inline bool pd_process_timer_msg(
 #endif	/* CONFIG_USB_PD_REV30_SNK_FLOW_DELAY_STARTUP */
 #if CONFIG_USB_PD_REV30_PPS_SINK
 	case PD_TIMER_PPS_REQUEST:
+		if (pd_port->bound_power_request)
+			break;
 		if (pd_port->request_apdo) {
 			pd_put_deferred_tcp_event(tcpc, &tcp_event);
 			pd_restart_timer(pd_port, PD_TIMER_PPS_REQUEST);

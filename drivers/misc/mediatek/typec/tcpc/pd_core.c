@@ -979,6 +979,7 @@ int pd_reset_local_hw(struct pd_port *pd_port)
 
 	pd_notify_pe_transit_to_default(pd_port);
 
+	pd_port->bound_power_request = false;
 	pd_reset_pe_timer(pd_port);
 	pd_set_rx_enable(pd_port, PD_RX_CAP_PE_HARDRESET);
 

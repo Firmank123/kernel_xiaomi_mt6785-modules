@@ -684,11 +684,14 @@ int tcpci_notify_typec_state(struct tcpc_device *tcpc)
 {
 	struct tcp_notify tcp_noti;
 
+	if (tcpc->typec_attach_old != tcpc->typec_attach_new)
+		atomic_inc(&tcpc->pd_session);
 	tcp_noti.typec_state.rp_level = tcpc->typec_remote_rp_level;
 	tcp_noti.typec_state.local_rp_level = tcpc->typec_local_rp_level;
 	tcp_noti.typec_state.polarity = tcpc->typec_polarity;
 	tcp_noti.typec_state.old_state = tcpc->typec_attach_old;
 	tcp_noti.typec_state.new_state = tcpc->typec_attach_new;
+	tcp_noti.typec_state.pd_session = tcpc_pd_session_id(tcpc);
 
 	return tcpc_check_notify_time(tcpc, &tcp_noti,
 		TCP_NOTIFY_IDX_USB, TCP_NOTIFY_TYPEC_STATE);
@@ -700,6 +703,8 @@ int tcpci_notify_role_swap(
 {
 	struct tcp_notify tcp_noti;
 
+	if (event == TCP_NOTIFY_PR_SWAP)
+		atomic_inc(&tcpc->pd_session);
 	tcp_noti.swap_state.new_role = role;
 	return tcpc_check_notify_time(tcpc, &tcp_noti,
 		TCP_NOTIFY_IDX_MISC, event);
@@ -720,7 +725,17 @@ int tcpci_notify_pd_state(struct tcpc_device *tcpc, uint8_t connect)
 {
 	struct tcp_notify tcp_noti;
 
+	switch (connect) {
+	case PD_CONNECT_NONE:
+	case PD_CONNECT_HARD_RESET:
+	case PD_CONNECT_SOFT_RESET:
+	case PD_CONNECT_PE_READY_SRC:
+	case PD_CONNECT_PE_READY_SRC_PD30:
+		atomic_inc(&tcpc->pd_session);
+		break;
+	}
 	tcp_noti.pd_state.connected = connect;
+	tcp_noti.pd_state.pd_session = tcpc_pd_session_id(tcpc);
 	return tcpc_check_notify_time(tcpc, &tcp_noti,
 		TCP_NOTIFY_IDX_USB, TCP_NOTIFY_PD_STATE);
 }

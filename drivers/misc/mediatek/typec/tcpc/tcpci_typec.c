@@ -977,6 +977,30 @@ static inline bool typec_attached_snk_cc_change(struct tcpc_device *tcpc)
 	return true;
 }
 
+static inline bool typec_attached_snk_vbus_absent_should_detach(
+		struct tcpc_device *tcpc)
+{
+	if (tcpci_check_vbus_valid(tcpc))
+		return false;
+
+#if IS_ENABLED(CONFIG_USB_POWER_DELIVERY)
+	if (tcpc->pd_wait_pr_swap_complete)
+		return false;
+#if CONFIG_USB_PD_DIRECT_CHARGE
+	if (tcpc->pd_during_direct_charge && !tcpci_check_vsafe0v(tcpc))
+		return false;
+#endif	/* CONFIG_USB_PD_DIRECT_CHARGE */
+	if (tcpc->pd_wait_hard_reset_complete &&
+	    typec_get_cc_res() != TYPEC_CC_VOLT_OPEN)
+		return false;
+	if (tcpc->pd_port.pe_data.pd_prev_connected &&
+	    tcpc->pd_exit_attached_snk_via_cc)
+		return false;
+#endif	/* CONFIG_USB_POWER_DELIVERY */
+
+	return true;
+}
+
 static inline bool typec_cc_change_sink_entry(struct tcpc_device *tcpc)
 {
 	bool snk_remove = false;
@@ -986,13 +1010,15 @@ static inline bool typec_cc_change_sink_entry(struct tcpc_device *tcpc)
 #if CONFIG_TYPEC_CAP_DBGACC_SNK
 	case typec_attached_dbgacc_snk:
 #endif	/* CONFIG_TYPEC_CAP_DBGACC_SNK */
-		if (typec_get_cc_res() == TYPEC_CC_VOLT_OPEN)
+		if (typec_get_cc_res() == TYPEC_CC_VOLT_OPEN ||
+		    typec_attached_snk_vbus_absent_should_detach(tcpc))
 			snk_remove = true;
 		else
 			typec_attached_snk_cc_change(tcpc);
 		break;
 	case typec_attached_custom_src:
-		if (typec_check_cc_any(TYPEC_CC_VOLT_OPEN))
+		if (typec_check_cc_any(TYPEC_CC_VOLT_OPEN) ||
+		    typec_attached_snk_vbus_absent_should_detach(tcpc))
 			snk_remove = true;
 		else
 			typec_attached_snk_cc_change(tcpc);
@@ -1182,6 +1208,9 @@ static inline int typec_attached_snk_cc_detach(struct tcpc_device *tcpc)
 		tcpc_enable_timer(tcpc, TYPEC_TIMER_PDDEBOUNCE);
 	} else if (tcpc->pd_port.pe_data.pd_prev_connected) {
 		TYPEC_INFO("Detach_CC (PD)\n");
+		tcpc_enable_timer(tcpc, TYPEC_TIMER_PDDEBOUNCE);
+	} else if (!tcpci_check_vbus_valid(tcpc)) {
+		TYPEC_INFO("Detach_CC (VBUS absent)\n");
 		tcpc_enable_timer(tcpc, TYPEC_TIMER_PDDEBOUNCE);
 	}
 #endif	/* CONFIG_USB_POWER_DELIVERY */
