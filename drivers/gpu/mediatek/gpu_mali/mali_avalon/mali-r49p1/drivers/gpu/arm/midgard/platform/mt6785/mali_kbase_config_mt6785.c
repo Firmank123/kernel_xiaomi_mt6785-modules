@@ -65,34 +65,34 @@ DEFINE_MUTEX(g_mfg_lock);
 //FIXME
 static int g_curFreqID;
 static int g_is_suspend;
-static bool g_irqs_disabled;
+static u32 g_disabled_irqs_mask;
+
+#if defined(CONFIG_MTK_GPUFREQ_V2)
+extern void gpufreq_mt6785_arm_resume_diag(void);
+#endif
 
 static void mtk_mali_disable_irqs_nolock(struct kbase_device *kbdev)
 {
 	unsigned int i;
 
-	if (g_irqs_disabled)
-		return;
-
 	for (i = 0; i < ARRAY_SIZE(kbdev->irqs); i++) {
-		if (kbdev->irqs[i].irq)
+		if (kbdev->irqs[i].irq && !(g_disabled_irqs_mask & BIT(i))) {
 			disable_irq(kbdev->irqs[i].irq);
+			g_disabled_irqs_mask |= BIT(i);
+		}
 	}
-	g_irqs_disabled = true;
 }
 
 static void mtk_mali_enable_irqs_nolock(struct kbase_device *kbdev)
 {
 	unsigned int i;
 
-	if (!g_irqs_disabled)
-		return;
-
 	for (i = 0; i < ARRAY_SIZE(kbdev->irqs); i++) {
-		if (kbdev->irqs[i].irq)
+		if (kbdev->irqs[i].irq && (g_disabled_irqs_mask & BIT(i))) {
 			enable_irq(kbdev->irqs[i].irq);
+			g_disabled_irqs_mask &= ~BIT(i);
+		}
 	}
-	g_irqs_disabled = false;
 }
 
 enum gpu_dvfs_status_step {
@@ -314,6 +314,9 @@ static void pm_callback_power_resume(struct kbase_device *kbdev)
 {
 	mutex_lock(&g_mfg_lock);
 
+#if defined(CONFIG_MTK_GPUFREQ_V2)
+	gpufreq_mt6785_arm_resume_diag();
+#endif
 	g_is_suspend = 0;
 	KBASE_PLATFORM_LOGI("%s, GPU resume", __func__);
 
