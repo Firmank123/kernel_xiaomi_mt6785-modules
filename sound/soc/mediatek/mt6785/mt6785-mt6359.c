@@ -1836,6 +1836,7 @@ static struct snd_soc_dai_link mt6785_mt6359_dai_links[] = {
 	{
 		.name = "SCP_ULTRA_Playback",
 		.stream_name = "SCP_ULTRA_Playback",
+		.nonatomic = 1,
 		SND_SOC_DAILINK_REG(mt6785_link_68),
 	},
 #endif

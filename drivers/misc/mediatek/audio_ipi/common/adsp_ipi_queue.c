@@ -564,9 +564,9 @@ int dsp_send_msg_to_queue(
 	}
 
 
-	/* NEVER sleep in ISR */
-	if (in_interrupt() && wait_ms != 0) {
-		pr_info("in_interrupt()!! wait_ms %u => 0!!", wait_ms);
+	/* NEVER sleep in ISR or atomic/irq-disabled context */
+	if ((in_interrupt() || in_atomic() || irqs_disabled()) && wait_ms != 0) {
+		pr_info("atomic context!! wait_ms %u => 0!!", wait_ms);
 		wait_ms = 0;
 	}
 
