@@ -993,10 +993,12 @@
 	memory_ssmr_features: memory-ssmr-features {
 		compatible = "mediatek,memory-ssmr-features";
 		svp-region-based-size = <0 0x10000000>;
+		svp-page-based-size = <0 0x10000000>;
 		iris-recognition-size = <0 0x10000000>;
 		2d_fr-size = <0 0x8000000>;
 		tui-size = <0 0x4000000>;
 		wfd-size = <0 0x4000000>;
+		wfd-region-based-size = <0 0x4000000>;
 		prot-region-based-size = <0 0x8000000>;
 		ta-elf-size = <0 0x1000000>;
 		ta-stack-heap-size = <0 0x6000000>;
@@ -1007,6 +1009,52 @@
 	ssmr {
 		compatible = "mediatek,trusted_mem";
 		memory-region = <&ssmr_cma_mem>;
+	};
+
+	svp: SecureVideoPath {
+		compatible = "mediatek,mtk_sec_video_path_support";
+	};
+
+	drm_wv: drm_wv {
+		compatible = "mediatek,drm_wv";
+	};
+
+	mtkheap-region-prot {
+		compatible = "mediatek,dmaheap-mtk-sec-region";
+		heap-name = "mtk_prot_region";
+		trusted-mem-type = <1>;
+		region-heap-align-name = "mtk_prot_region-aligned";
+		iommus = <&iommu M4U_PORT_DISP_OVL0>;
+	};
+
+	mtkheap_region_svp: mtkheap-region-svp {
+		compatible = "mediatek,dmaheap-mtk-sec-region";
+		heap-name = "mtk_svp_region";
+		trusted-mem-type = <0>;
+		region-heap-align-name = "mtk_svp_region-aligned";
+		iommus = <&iommu M4U_PORT_DISP_OVL0>;
+	};
+
+	mtkheap_region_wfd: mtkheap-region-wfd {
+		compatible = "mediatek,dmaheap-mtk-sec-region";
+		heap-name = "mtk_wfd_region";
+		trusted-mem-type = <2>;
+		region-heap-align-name = "mtk_wfd_region-aligned";
+		iommus = <&iommu M4U_PORT_DISP_OVL0>;
+	};
+
+	mtkheap_region_tui: mtkheap-region-tui {
+		compatible = "mediatek,dmaheap-mtk-sec-region";
+		heap-name = "mtk_tui_region";
+		trusted-mem-type = <8>;
+		region-heap-align-name = "mtk_tui_region-aligned";
+		iommus = <&iommu M4U_PORT_DISP_OVL0>;
+	};
+
+	mtkheap_page_svp: mtkheap-page-svp {
+		compatible = "mediatek,dmaheap-mtk-sec-page";
+		heap-name = "mtk_svp_page-uncached";
+		trusted-mem-type = <9>;
 	};
 
 	mtkfb: mtkfb {
