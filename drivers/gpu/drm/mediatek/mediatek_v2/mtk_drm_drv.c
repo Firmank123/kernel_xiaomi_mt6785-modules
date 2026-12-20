@@ -10062,7 +10062,7 @@ static int mtk_drm_mml_ctrl_caps(struct mtk_drm_mml_caps_info *mml_caps, struct 
 	}
 
 	if (priv->data->mmsys_id == MMSYS_MT6785) {
-		mml_caps->mode_caps = 0;
+		mml_caps->mode_caps = MTK_MML_DISP_MDP_LAYER;
 		mml_caps->hw_caps = MML_HW_PQ_HDR10 | MML_HW_PQ_HDR10P |
 				    MML_HW_PQ_HLG;
 		return 0;
