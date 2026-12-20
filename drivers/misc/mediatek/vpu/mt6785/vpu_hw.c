@@ -4492,8 +4492,13 @@ int vpu_boot_up(int core_s, bool secure)
 		ret = vpu_hw_boot_sequence(core);
 		if (ret) {
 			void __iomem *mmu_base = ioremap(0x1024f000, 0x200);
+			void __iomem *mm_mmu_base = ioremap(0x10220000, 0x200);
+			void __iomem *mmsys_base = ioremap(0x14000000, 0x200);
+			struct iommu_domain *dom =
+				(vpu_dev && vpu_dev->dev[0]) ?
+				iommu_get_domain_for_dev(vpu_dev->dev[0]) : NULL;
 
-			LOG_ERR("[vpu_%d]fail to do boot sequence (smc=0x%lx cg=0x%x ctrl=0x%x rst=0x%x rv=0x%x axi=0x%x/0x%x dbg=0x%x/0x%x/0x%x/0x%x)\n",
+			LOG_ERR("[vpu_%d]fail to do boot sequence (smc=0x%lx cg=0x%x ctrl=0x%x rst=0x%x rv=0x%x axi=0x%x/0x%x axi23=0x%x/0x%x cab=0x%x dbg=0x%x/0x%x/0x%x/0x%x dbg0=0x%x)\n",
 				core, res.a0,
 				vpu_read_reg32(vpu_service_cores[core].vpu_base,
 					CTRL_BASE_OFFSET + 0x0),
@@ -4507,25 +4512,96 @@ int vpu_boot_up(int core_s, bool secure)
 				vpu_read_reg32(vpu_service_cores[core].vpu_base,
 					CTRL_BASE_OFFSET + 0x140),
 				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x144),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x148),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x14C),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
 					CTRL_BASE_OFFSET + 0x1D4),
 				vpu_read_reg32(vpu_service_cores[core].vpu_base,
 					CTRL_BASE_OFFSET + 0x1E4),
 				vpu_read_reg32(vpu_service_cores[core].vpu_base,
 					CTRL_BASE_OFFSET + 0x1E8),
 				vpu_read_reg32(vpu_service_cores[core].vpu_base,
-					CTRL_BASE_OFFSET + 0x1EC));
+					CTRL_BASE_OFFSET + 0x1EC),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x1D0));
+			LOG_ERR("[vpu_%d] clk_rate: dsp=%lu dsp1=%lu ipu_if=%lu\n",
+				core,
+				clk_top_dsp_sel ? clk_get_rate(clk_top_dsp_sel) : 0,
+				clk_top_dsp1_sel ? clk_get_rate(clk_top_dsp1_sel) : 0,
+				clk_top_ipu_if_sel ? clk_get_rate(clk_top_ipu_if_sel) : 0);
 			if (mmu_base) {
-				LOG_ERR("[vpu_%d] vpu_iommu(1024f000): pt=0x%x misc=0x%x wr_len=0x%x ctrl=0x%x ivrp=0x%x flt=0x%x/0x%x va=0x%x\n",
+				LOG_ERR("[vpu_%d] vpu_iommu(1024f000): pt=0x%x sta=0x%x misc=0x%x dcm=0x%x wr_len=0x%x ctrl=0x%x ivrp=0x%x int=0x%x/0x%x flt=0x%x/0x%x va=0x%x\n",
 					core,
 					readl_relaxed(mmu_base + 0x000),
+					readl_relaxed(mmu_base + 0x008),
 					readl_relaxed(mmu_base + 0x048),
+					readl_relaxed(mmu_base + 0x050),
 					readl_relaxed(mmu_base + 0x054),
 					readl_relaxed(mmu_base + 0x110),
 					readl_relaxed(mmu_base + 0x114),
+					readl_relaxed(mmu_base + 0x120),
+					readl_relaxed(mmu_base + 0x124),
 					readl_relaxed(mmu_base + 0x130),
 					readl_relaxed(mmu_base + 0x134),
 					readl_relaxed(mmu_base + 0x138));
+				LOG_ERR("[vpu_%d] vpu_iommu dbg(060..074): 0x%x 0x%x 0x%x 0x%x 0x%x 0x%x\n",
+					core,
+					readl_relaxed(mmu_base + 0x060),
+					readl_relaxed(mmu_base + 0x064),
+					readl_relaxed(mmu_base + 0x068),
+					readl_relaxed(mmu_base + 0x06C),
+					readl_relaxed(mmu_base + 0x070),
+					readl_relaxed(mmu_base + 0x074));
 				iounmap(mmu_base);
+			}
+			if (mm_mmu_base) {
+				LOG_ERR("[vpu_%d] mm_iommu(10220000): pt=0x%x sta=0x%x misc=0x%x dcm=0x%x wr_len=0x%x ctrl=0x%x ivrp=0x%x int=0x%x/0x%x flt=0x%x/0x%x va=0x%x\n",
+					core,
+					readl_relaxed(mm_mmu_base + 0x000),
+					readl_relaxed(mm_mmu_base + 0x008),
+					readl_relaxed(mm_mmu_base + 0x048),
+					readl_relaxed(mm_mmu_base + 0x050),
+					readl_relaxed(mm_mmu_base + 0x054),
+					readl_relaxed(mm_mmu_base + 0x110),
+					readl_relaxed(mm_mmu_base + 0x114),
+					readl_relaxed(mm_mmu_base + 0x120),
+					readl_relaxed(mm_mmu_base + 0x124),
+					readl_relaxed(mm_mmu_base + 0x130),
+					readl_relaxed(mm_mmu_base + 0x134),
+					readl_relaxed(mm_mmu_base + 0x138));
+				iounmap(mm_mmu_base);
+			}
+			if (mmsys_base) {
+				LOG_ERR("[vpu_%d] mmsys_cg(14000100): con0=0x%x con1=0x%x\n",
+					core,
+					readl_relaxed(mmsys_base + 0x100),
+					readl_relaxed(mmsys_base + 0x110));
+				iounmap(mmsys_base);
+			}
+			if (dom) {
+				phys_addr_t pa_rv = iommu_iova_to_phys(dom, VPU_MVA_RESET_VECTOR);
+				phys_addr_t pa_main = iommu_iova_to_phys(dom, VPU_MVA_MAIN_PROGRAM);
+				phys_addr_t pa_bss = iommu_iova_to_phys(dom, 0x7db13840);
+				phys_addr_t pa_algo = iommu_iova_to_phys(dom, VPU_MVA_ALGO_DATA);
+				phys_addr_t pa_iram = iommu_iova_to_phys(dom, VPU_MVA_IRAM_CORE0);
+
+				LOG_ERR("[vpu_%d] iova2pa: rv=%pa main=%pa bss=%pa algo=%pa iram=%pa\n",
+					core, &pa_rv, &pa_main, &pa_bss, &pa_algo, &pa_iram);
+			}
+			if (vpu_service_cores[core].bin_base) {
+				void __iomem *b = (void __iomem *)(uintptr_t)
+					vpu_service_cores[core].bin_base;
+
+				LOG_ERR("[vpu_%d] bin_words: rv=0x%x pc=0x%x bss=0x%x/0x%x/0x%x\n",
+					core,
+					readl_relaxed(b),
+					readl_relaxed(b + VPU_OFFSET_MAIN_PROGRAM + 0x1a5c),
+					readl_relaxed(b + VPU_OFFSET_MAIN_PROGRAM + 0x13840),
+					readl_relaxed(b + VPU_OFFSET_MAIN_PROGRAM + 0x13844),
+					readl_relaxed(b + VPU_OFFSET_MAIN_PROGRAM + 0x13848));
 			}
 			goto out;
 		}
