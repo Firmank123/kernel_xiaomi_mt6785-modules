@@ -11,6 +11,8 @@
  * Header Files
  *****************************************************************************/
 #include <linux/delay.h>
+#include <linux/irqflags.h>
+#include <linux/preempt.h>
 #include "ultra_ipi.h"
 #include <linux/atomic.h>
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_SUPPORT)
@@ -154,6 +156,10 @@ bool ultra_ipi_send_msg(unsigned int msg_id,
 	uint8_t ack_type = need_ack ? AUDIO_IPI_MSG_NEED_ACK : AUDIO_IPI_MSG_BYPASS_ACK;
 	uint32_t param1 = sizeof(unsigned int) * payload_len;
 	uint32_t param2 = param;
+
+	/* Never enter the blocking audio_ipi queue from atomic trigger context. */
+	if (polling_mode && (in_atomic() || irqs_disabled()))
+		ack_type = AUDIO_IPI_MSG_DIRECT_SEND;
 
 	if (!ultra_check_scp_status()) {
 		pr_err("SCP is off, bypass send ipi id(%d)\n", msg_id);
