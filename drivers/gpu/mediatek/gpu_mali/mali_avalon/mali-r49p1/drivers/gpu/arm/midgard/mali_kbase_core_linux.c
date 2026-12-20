@@ -145,9 +145,9 @@
 #include <linux/memory_group_manager.h>
 #endif
 
-#if defined(CONFIG_MALI_MTK_GPU_BM_CSF)
+#if defined(CONFIG_MALI_MTK_GPU_BM_CSF) || defined(CONFIG_MALI_MTK_GPU_BM_JM)
 #include <ged_gpu_bm.h>
-#endif /* CONFIG_MALI_MTK_GPU_BM_CSF */
+#endif /* CONFIG_MALI_MTK_GPU_BM_CSF || CONFIG_MALI_MTK_GPU_BM_JM */
 
 #if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
 	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY) && \
@@ -158,6 +158,10 @@
 #if IS_ENABLED(CONFIG_MALI_MTK_CROSS_QUEUE_SYNC_RECOVERY)
 #include <platform/mtk_platform_common/mtk_platform_qinspect_recovery.h>
 #endif /* CONFIG_MALI_MTK_CROSS_QUEUE_SYNC_RECOVERY */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_COMMON)
+#include <mtk_gpufreq.h>
+#endif
 
 #if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
 #include <ged_mali_event.h>
@@ -6230,6 +6234,20 @@ static int kbase_platform_device_probe(struct platform_device *pdev)
 	struct kbase_device *kbdev;
 	int err = 0;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_COMMON)
+#if defined(CONFIG_MTK_GPUFREQ_V2)
+	if (gpufreq_get_opp_num(TARGET_DEFAULT) <= 0) {
+		dev_info(&pdev->dev, "Deferring probe until gpufreq is ready\n");
+		return -EPROBE_DEFER;
+	}
+#else
+	if (mt_gpufreq_not_ready()) {
+		dev_info(&pdev->dev, "Deferring probe until gpufreq is ready\n");
+		return -EPROBE_DEFER;
+	}
+#endif
+#endif
+
 	mali_kbase_print_cs_experimental();
 
 	kbdev = kbase_device_alloc();
@@ -6265,11 +6283,11 @@ static int kbase_platform_device_probe(struct platform_device *pdev)
 #endif
 	} else {
 
-#if defined(CONFIG_MALI_MTK_GPU_BM_CSF)
+#if defined(CONFIG_MALI_MTK_GPU_BM_CSF) || defined(CONFIG_MALI_MTK_GPU_BM_JM)
 		err = mtk_bandwidth_resource_init();
 		if (err)
-			pr_info("@%s: GPU BM init failed (CSF)\n", __func__);
-#endif /* CONFIG_MALI_MTK_GPU_BM_CSF */
+			pr_info("@%s: GPU BM init failed\n", __func__);
+#endif /* CONFIG_MALI_MTK_GPU_BM_CSF || CONFIG_MALI_MTK_GPU_BM_JM */
 #if (KERNEL_VERSION(6, 1, 0) <= LINUX_VERSION_CODE)
 		/* Since upstream is not exporting mmap_min_addr, kbase at the
 		 * moment is unable to track possible kernel changes via sysfs.
@@ -6568,8 +6586,12 @@ static void __exit kbase_driver_exit(void)
 #endif
 }
 
+#ifdef MODULE
 module_init(kbase_driver_init);
 module_exit(kbase_driver_exit);
+#else
+late_initcall(kbase_driver_init);
+#endif
 #endif
 MODULE_LICENSE("GPL");
 MODULE_VERSION(MALI_RELEASE_NAME " (UK version " __stringify(BASE_UK_VERSION_MAJOR) "." __stringify(

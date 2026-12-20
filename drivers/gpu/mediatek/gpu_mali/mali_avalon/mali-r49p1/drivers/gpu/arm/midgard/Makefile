@@ -34,6 +34,25 @@ ifeq ($(BUILD_RULE),OOT)
         CONFIG_MALI_MTK_PROC_FS := y
         CONFIG_MTK_GPU_SWPM_SUPPORT :=y
     endif
+
+    ifeq ($(MTK_PLATFORM_VERSION),mt6785)
+        MTK_GPU_VERSION := $(LOCAL_MTK_GPU_VERSION)
+        MTK_PLATFORM := $(MTK_PLATFORM_VERSION)
+        CONFIG_MALI_REAL_HW := y
+        CONFIG_MALI_DEBUG := n
+        CONFIG_MALI_KUTF := n
+        CONFIG_MALI_MIDGARD_DVFS := y
+        CONFIG_MALI_DEVFREQ := y
+        CONFIG_LARGE_PAGE_SUPPORT := y
+        # *** MTK CONFIG ***
+        CONFIG_MALI_MTK_BRINGUP := n
+        CONFIG_MALI_MTK_MEMTRACK := n
+        CONFIG_MALI_MTK_DEVFREQ_GOVERNOR := y
+        CONFIG_MALI_MTK_DEVFREQ_THERMAL := y
+        CONFIG_MALI_MTK_GPU_BM_2 := y
+        CONFIG_MALI_MTK_PROC_FS := y
+        CONFIG_MTK_GPU_SWPM_SUPPORT := n
+    endif
 endif
 
 ifeq ($(BUILD_RULE),OOT)
