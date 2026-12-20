@@ -15,6 +15,7 @@
 #include <linux/dma-buf.h>
 #include <linux/dma-mapping.h>
 #include <linux/iommu.h>
+#include <linux/io.h>
 #include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/pm_domain.h>
@@ -243,6 +244,8 @@ static void vpu_pd_unprepare(void)
 	}
 }
 
+static int vpu_iommu_refcnt;
+
 static void vpu_pd_enable(bool on)
 {
 	int i, ret;
@@ -257,15 +260,8 @@ static void vpu_pd_enable(bool on)
 				LOG_ERR("fail to enable pd %s: %d\n",
 					vpu_pd_names[i], ret);
 		}
-		if (vpu_iommu_dev) {
-			ret = pm_runtime_resume_and_get(vpu_iommu_dev);
-			if (ret < 0)
-				LOG_ERR("fail to resume vpu_iommu: %d\n", ret);
-		}
 		vpu_pd_refcnt++;
 	} else {
-		if (vpu_iommu_dev)
-			pm_runtime_put_sync(vpu_iommu_dev);
 		for (i = ARRAY_SIZE(vpu_pd_devs) - 1; i >= 0; i--) {
 			if (!vpu_pd_devs[i])
 				continue;
@@ -273,6 +269,28 @@ static void vpu_pd_enable(bool on)
 		}
 		if (vpu_pd_refcnt > 0)
 			vpu_pd_refcnt--;
+	}
+	mutex_unlock(&vpu_pd_lock);
+}
+
+static void vpu_iommu_enable(bool on)
+{
+	int ret;
+
+	mutex_lock(&vpu_pd_lock);
+	if (!vpu_iommu_dev) {
+		mutex_unlock(&vpu_pd_lock);
+		return;
+	}
+	if (on) {
+		ret = pm_runtime_resume_and_get(vpu_iommu_dev);
+		if (ret < 0)
+			LOG_ERR("fail to resume vpu_iommu: %d\n", ret);
+		else
+			vpu_iommu_refcnt++;
+	} else if (vpu_iommu_refcnt > 0) {
+		pm_runtime_put_sync(vpu_iommu_dev);
+		vpu_iommu_refcnt--;
 	}
 	mutex_unlock(&vpu_pd_lock);
 }
@@ -1867,6 +1885,11 @@ clk_on:
 	ENABLE_VPU_CLK(clk_apu_vcore_qos_cg);
 	/*move vcore cg ctl to atf*/
 	vcore_cg_ctl(1);
+	/*
+	 * Resume vpu_iommu only after APU_VCORE CGs and vcore_cg_ctl(1) are
+	 * ungated so mtk_iommu_hw_resume() writes to 1024f000.iommu latch.
+	 */
+	vpu_iommu_enable(true);
 	switch (core) {
 	case 0:
 	default:
@@ -2033,6 +2056,8 @@ static int vpu_disable_regulator_and_clock(int core)
 	DISABLE_VPU_CLK(clk_apu_conn_img_adl_cg);
 	DISABLE_VPU_CLK(clk_apu_conn_emi_26m_cg);
 	DISABLE_VPU_CLK(clk_apu_conn_vpu_udi_cg);
+	/* Save vpu_iommu state before gating APU_VCORE clocks. */
+	vpu_iommu_enable(false);
 	DISABLE_VPU_CLK(clk_apu_vcore_ahb_cg);
 	DISABLE_VPU_CLK(clk_apu_vcore_axi_cg);
 	DISABLE_VPU_CLK(clk_apu_vcore_adl_cg);
@@ -4466,7 +4491,42 @@ int vpu_boot_up(int core_s, bool secure)
 
 		ret = vpu_hw_boot_sequence(core);
 		if (ret) {
-			LOG_ERR("[vpu_%d]fail to do boot sequence\n", core);
+			void __iomem *mmu_base = ioremap(0x1024f000, 0x200);
+
+			LOG_ERR("[vpu_%d]fail to do boot sequence (smc=0x%lx cg=0x%x ctrl=0x%x rst=0x%x rv=0x%x axi=0x%x/0x%x dbg=0x%x/0x%x/0x%x/0x%x)\n",
+				core, res.a0,
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x0),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x110),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x0C),
+				vpu_read_field(core, FLD_CORE_XTENSA_ALTRESETVEC),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x13C),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x140),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x1D4),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x1E4),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x1E8),
+				vpu_read_reg32(vpu_service_cores[core].vpu_base,
+					CTRL_BASE_OFFSET + 0x1EC));
+			if (mmu_base) {
+				LOG_ERR("[vpu_%d] vpu_iommu(1024f000): pt=0x%x misc=0x%x wr_len=0x%x ctrl=0x%x ivrp=0x%x flt=0x%x/0x%x va=0x%x\n",
+					core,
+					readl_relaxed(mmu_base + 0x000),
+					readl_relaxed(mmu_base + 0x048),
+					readl_relaxed(mmu_base + 0x054),
+					readl_relaxed(mmu_base + 0x110),
+					readl_relaxed(mmu_base + 0x114),
+					readl_relaxed(mmu_base + 0x130),
+					readl_relaxed(mmu_base + 0x134),
+					readl_relaxed(mmu_base + 0x138));
+				iounmap(mmu_base);
+			}
 			goto out;
 		}
 
