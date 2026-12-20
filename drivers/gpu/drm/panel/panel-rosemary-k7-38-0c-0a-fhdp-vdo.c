@@ -390,6 +390,10 @@ static int rosemary_enable(struct drm_panel *panel)
 	.physical_width_um = (_wum), \
 	.physical_height_um = (_hum), \
 	.output_mode = MTK_PANEL_SINGLE_PORT, \
+	.lcm_color_mode = MTK_DRM_COLOR_MODE_DISPLAY_P3, \
+	.min_luminance = 2, \
+	.average_luminance = 450, \
+	.max_luminance = 1100, \
 }
 
 static const struct rosemary_panel_desc rosemary_k7_38_0c_0a_desc = {
