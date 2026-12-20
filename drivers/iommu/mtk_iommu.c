@@ -2194,6 +2194,14 @@ static int mtk_iommu_hw_init(const struct mtk_iommu_data *data)
 	u32 regval;
 	int i;
 
+	if (data->plat_data->iommu_type == APU_IOMMU)
+		pr_info("%s: apu(%d) reset misc=0x%x wr_len=0x%x ctrl=0x%x rng=0x%x\n",
+			__func__, data->plat_data->iommu_id,
+			readl_relaxed(data->base + REG_MMU_MISC_CTRL),
+			readl_relaxed(data->base + REG_MMU_WR_LEN_CTRL),
+			readl_relaxed(data->base + REG_MMU_CTRL_REG),
+			readl_relaxed(data->base + REG_MMU_VLD_PA_RNG));
+
 	if (data->plat_data->m4u_plat == M4U_MT8173) {
 		regval = F_MMU_PREFETCH_RT_REPLACE_MOD |
 			 F_MMU_TF_PROT_TO_PROGRAM_ADDR_MT8173;
@@ -3662,8 +3670,7 @@ static const struct mtk_iommu_plat_data mt6785_data = {
 
 static const struct mtk_iommu_plat_data mt6785_data_apu = {
 	.m4u_plat      = M4U_MT6785,
-	.flags         = OUT_ORDER_WR_EN | WR_THROT_EN | NOT_STD_AXI_MODE |
-			 SHARE_PGTABLE | PGTABLE_PA_35_EN | GET_DOM_ID_LEGACY,
+	.flags         = SHARE_PGTABLE | PGTABLE_PA_35_EN | GET_DOM_ID_LEGACY,
 	.inv_sel_reg   = REG_MMU_INV_SEL_GEN2,
 	.iommu_id      = APU_IOMMU0,
 	.iommu_type    = APU_IOMMU,

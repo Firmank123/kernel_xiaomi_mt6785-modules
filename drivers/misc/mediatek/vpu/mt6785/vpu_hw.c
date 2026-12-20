@@ -4527,11 +4527,12 @@ int vpu_boot_up(int core_s, bool secure)
 					CTRL_BASE_OFFSET + 0x1EC),
 				vpu_read_reg32(vpu_service_cores[core].vpu_base,
 					CTRL_BASE_OFFSET + 0x1D0));
-			LOG_ERR("[vpu_%d] clk_rate: dsp=%lu dsp1=%lu ipu_if=%lu\n",
+			LOG_ERR("[vpu_%d] clk_rate: dsp=%lu dsp1=%lu ipu_if=%lu vvpu=%d\n",
 				core,
 				clk_top_dsp_sel ? clk_get_rate(clk_top_dsp_sel) : 0,
 				clk_top_dsp1_sel ? clk_get_rate(clk_top_dsp1_sel) : 0,
-				clk_top_ipu_if_sel ? clk_get_rate(clk_top_ipu_if_sel) : 0);
+				clk_top_ipu_if_sel ? clk_get_rate(clk_top_ipu_if_sel) : 0,
+				vvpu_reg_id ? regulator_get_voltage(vvpu_reg_id) : -1);
 			if (mmu_base) {
 				LOG_ERR("[vpu_%d] vpu_iommu(1024f000): pt=0x%x sta=0x%x misc=0x%x dcm=0x%x wr_len=0x%x ctrl=0x%x ivrp=0x%x int=0x%x/0x%x flt=0x%x/0x%x va=0x%x\n",
 					core,
