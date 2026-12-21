@@ -7,13 +7,14 @@
 
 #include <linux/bitfield.h>
 #include <linux/i2c.h>
+#include <linux/minmax.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/power_supply.h>
 #include <linux/property.h>
 #include <linux/regmap.h>
 
-#include "mtk_rosemary_direct_charge.h"
+#include "mtk_cp_direct_charge.h"
 
 #define LN8000_DEVICE_ID		0x00
 #define LN8000_ID			0x42
@@ -21,6 +22,9 @@
 #define LN8000_SYS_STS			0x03
 #define LN8000_SWITCHING		BIT(2)
 #define LN8000_BYPASS			BIT(3)
+#define LN8000_STANDBY			BIT(1)
+#define LN8000_SHUTDOWN			BIT(0)
+#define LN8000_FAULT1_STS		0x05
 #define LN8000_TEMP_MAX			BIT(6)
 #define LN8000_NTC_SHUTDOWN		BIT(3)
 #define LN8000_WDT_EXPIRED		BIT(7)
@@ -55,7 +59,7 @@
 #define LN8000_ADC_SHUTDOWN		2
 #define LN8000_ADC_HIB_4S		3
 #define LN8000_ADC_CFG			0x24
-#define LN8000_ADC_ROSEMARY_CHANNELS	GENMASK(5, 1)
+#define LN8000_ADC_CP_CHANNELS		GENMASK(5, 1)
 #define LN8000_RECOVERY_CTRL		0x25
 #define LN8000_AUTO_RECOVERY		GENMASK(7, 4)
 #define LN8000_NTC_MONITORS		GENMASK(1, 0)
@@ -74,6 +78,14 @@
 #define LN8000_IIN_MIN_UA		500000
 #define LN8000_IIN_MAX_UA		5000000
 #define LN8000_IIN_STEP_UA		50000
+
+/*
+ * 4.19 set_ln8000_load_flag(): true once this driver has probed the chip
+ * successfully, so the charge-pump policy can tell which pump is fitted
+ * instead of trusting devicetree nodes that exist on every unit.
+ */
+bool ln8000_probed;
+EXPORT_SYMBOL_GPL(ln8000_probed);
 
 struct ln8000 {
 	struct regmap *regmap;
@@ -168,7 +180,7 @@ static int ln8000_init(struct device *dev, struct ln8000 *ln)
 	if (ret)
 		return ret;
 
-	/* Rosemary uses the system battery thermistor instead of the pump's NTC monitors. */
+	/* MT6785 uses the system battery thermistor instead of the pump's NTC monitors. */
 	ret = regmap_clear_bits(regmap, LN8000_RECOVERY_CTRL,
 				LN8000_NTC_MONITORS | LN8000_AUTO_RECOVERY);
 	if (ret)
@@ -185,7 +197,7 @@ static int ln8000_init(struct device *dev, struct ln8000 *ln)
 				 FIELD_PREP(LN8000_ADC_HIB_DELAY, LN8000_ADC_HIB_4S));
 	if (ret)
 		return ret;
-	ret = regmap_write(regmap, LN8000_ADC_CFG, LN8000_ADC_ROSEMARY_CHANNELS);
+	ret = regmap_write(regmap, LN8000_ADC_CFG, LN8000_ADC_CP_CHANNELS);
 	if (ret)
 		return ret;
 	return regmap_clear_bits(regmap, LN8000_ADC_CTRL, LN8000_ADC_MODE);
@@ -353,8 +365,11 @@ static int ln8000_probe(struct i2c_client *client)
 	cfg.drv_data = ln;
 	cfg.of_node = dev->of_node;
 	psy = devm_power_supply_register(dev, &ln8000_psy_desc, &cfg);
+	if (IS_ERR(psy))
+		return PTR_ERR(psy);
 
-	return PTR_ERR_OR_ZERO(psy);
+	WRITE_ONCE(ln8000_probed, true);
+	return 0;
 }
 
 static void ln8000_stop(struct i2c_client *client)
@@ -372,7 +387,9 @@ static void ln8000_stop(struct i2c_client *client)
 		dev_err(&client->dev, "failed to enter standby: %d\n", ret);
 }
 
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
+static struct i2c_driver ln8000_driver;
+
 static struct ln8000 *ln8000_direct_lock(struct i2c_client *client)
 {
 	struct ln8000 *ln;
@@ -381,7 +398,7 @@ static struct ln8000 *ln8000_direct_lock(struct i2c_client *client)
 		return NULL;
 	device_lock(&client->dev);
 	ln = i2c_get_clientdata(client);
-	if (!ln || ln->stopping) {
+	if (client->dev.driver != &ln8000_driver.driver || !ln || ln->stopping) {
 		device_unlock(&client->dev);
 		return NULL;
 	}
@@ -394,6 +411,52 @@ static void ln8000_direct_unlock(struct i2c_client *client, struct ln8000 *ln)
 	mutex_unlock(&ln->lock);
 	device_unlock(&client->dev);
 }
+
+int ln8000_set_vfloat(struct i2c_client *client, int uv)
+{
+	struct ln8000 *ln = ln8000_direct_lock(client);
+	unsigned int code, read;
+	int ret = -EBUSY;
+
+	if (!ln)
+		return -ENODEV;
+	if (!ln->owned)
+		goto out;
+	uv = clamp(uv, LN8000_VFLOAT_MIN_UV, LN8000_VFLOAT_MAX_UV);
+	code = (uv - LN8000_VFLOAT_MIN_UV) / LN8000_VFLOAT_STEP_UV;
+	ret = regmap_write(ln->regmap, LN8000_VFLOAT_CTRL, code);
+	if (!ret)
+		ret = regmap_read(ln->regmap, LN8000_VFLOAT_CTRL, &read);
+	if (!ret && read != code)
+		ret = -EIO;
+out:
+	ln8000_direct_unlock(client, ln);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(ln8000_set_vfloat);
+
+int ln8000_set_iin(struct i2c_client *client, int ua)
+{
+	struct ln8000 *ln = ln8000_direct_lock(client);
+	unsigned int code, read;
+	int ret = -EBUSY;
+
+	if (!ln)
+		return -ENODEV;
+	if (!ln->owned)
+		goto out;
+	ua = clamp(ua, LN8000_IIN_MIN_UA, LN8000_IIN_MAX_UA);
+	code = ua / LN8000_IIN_STEP_UA;
+	ret = regmap_update_bits(ln->regmap, LN8000_IIN_CTRL, LN8000_IIN_LIMIT, code);
+	if (!ret)
+		ret = regmap_read(ln->regmap, LN8000_IIN_CTRL, &read);
+	if (!ret && (read & LN8000_IIN_LIMIT) != code)
+		ret = -EIO;
+out:
+	ln8000_direct_unlock(client, ln);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(ln8000_set_iin);
 
 static int ln8000_clear_latch(struct ln8000 *ln)
 {
@@ -418,23 +481,25 @@ static int ln8000_kick_wdt(struct ln8000 *ln)
 int ln8000_direct_prepare(struct i2c_client *client)
 {
 	struct ln8000 *ln = ln8000_direct_lock(client);
-	int ret;
+	int ret = -EBUSY;
 
 	if (!ln)
 		return -ENODEV;
+	if (ln->owned)
+		goto out;
 
-	ret = regmap_clear_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_WDT_EN);
-	if (!ret)
-		ret = ln8000_standby(ln);
+	ret = ln8000_init(&client->dev, ln);
 	if (!ret)
 		ret = ln8000_clear_latch(ln);
 	if (!ret)
 		ln->owned = true;
+out:
 	ln8000_direct_unlock(client, ln);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(ln8000_direct_prepare);
 
-int ln8000_direct_sample(struct i2c_client *client, struct bq25968_sample *sample)
+int ln8000_direct_sample(struct i2c_client *client, struct cp_reading *sample)
 {
 	struct ln8000 *ln = ln8000_direct_lock(client);
 	u8 status[LN8000_STATUS_COUNT];
@@ -462,10 +527,12 @@ int ln8000_direct_sample(struct i2c_client *client, struct bq25968_sample *sampl
 	if (ret)
 		goto out;
 
+	/* ln8000 has no battery-current ADC; a 2:1 pump doubles IIN at VBAT. */
 	sample->ibat_ua = sample->ibus_ua * 2;
 	sample->present = !(status[LN8000_FAULT1] & LN8000_VAC_UNPLUG);
 	sample->health = ln8000_health(status);
-	sample->enabled = !(ctrl & LN8000_STANDBY_EN);
+	sample->enabled = !(ctrl & LN8000_STANDBY_EN) &&
+			  !(status[LN8000_SYS] & (LN8000_STANDBY | LN8000_SHUTDOWN));
 	sample->switching = !!(status[LN8000_SYS] & LN8000_SWITCHING);
 	sample->bus_low = false;
 	sample->bus_high = false;
@@ -473,12 +540,14 @@ out:
 	ln8000_direct_unlock(client, ln);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(ln8000_direct_sample);
 
 int ln8000_direct_start(struct i2c_client *client)
 {
 	struct ln8000 *ln = ln8000_direct_lock(client);
 	const unsigned int active = LN8000_REV_IIN_DET;
 	const unsigned int mask = LN8000_STANDBY_EN | LN8000_REV_IIN_DET | LN8000_EN_1TO1;
+	unsigned int ctrl, fault1;
 	int ret = -EBUSY;
 
 	if (!ln)
@@ -495,26 +564,46 @@ int ln8000_direct_start(struct i2c_client *client)
 		ret = ln8000_kick_wdt(ln);
 	if (!ret)
 		ret = regmap_update_bits(ln->regmap, LN8000_SYS_CTRL, mask, active);
+	if (!ret)
+		ret = regmap_read(ln->regmap, LN8000_SYS_CTRL, &ctrl);
+	if (!ret && (ctrl & (LN8000_STANDBY_EN | LN8000_EN_1TO1)))
+		ret = -EIO;
+	if (!ret)
+		ret = regmap_read(ln->regmap, LN8000_FAULT1_STS, &fault1);
+	if (!ret && (fault1 & LN8000_WDT_EXPIRED))
+		ret = -ETIMEDOUT;
 out:
 	ln8000_direct_unlock(client, ln);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(ln8000_direct_start);
 
 int ln8000_direct_stop(struct i2c_client *client)
 {
 	struct ln8000 *ln = ln8000_direct_lock(client);
-	int ret;
+	unsigned int sts;
+	int ret = 0;
 
 	if (!ln)
 		return -ENODEV;
+	if (!ln->owned)
+		goto out;
 
 	ret = ln8000_standby(ln);
-	regmap_clear_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_WDT_EN);
+	if (!ret)
+		ret = regmap_clear_bits(ln->regmap, LN8000_TIMER_CTRL, LN8000_WDT_EN);
+	if (!ret) {
+		ret = regmap_read(ln->regmap, LN8000_SYS_STS, &sts);
+		if (!ret && !(sts & (LN8000_STANDBY | LN8000_SHUTDOWN)))
+			ret = -EAGAIN;
+	}
 	if (!ret)
 		ln->owned = false;
+out:
 	ln8000_direct_unlock(client, ln);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(ln8000_direct_stop);
 #endif
 
 static const struct of_device_id ln8000_of_match[] = {

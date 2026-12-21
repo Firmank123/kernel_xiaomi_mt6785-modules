@@ -8,13 +8,15 @@
 #include <linux/bits.h>
 #include <linux/i2c.h>
 #include <linux/jiffies.h>
+#include <linux/math.h>
+#include <linux/minmax.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/power_supply.h>
 #include <linux/property.h>
 #include <linux/regmap.h>
 
-#include "mtk_rosemary_direct_charge.h"
+#include "mtk_cp_direct_charge.h"
 
 #define BQ2597X_BAT_OVP			0x00
 #define BQ2597X_BAT_OCP			0x02
@@ -82,13 +84,21 @@
 #define SC8551_ADC_CTRL			0x34
 #define SC8551_ADC_OPTIMIZE		BIT(0)
 
+/*
+ * 4.19 set_bq2597x_load_flag(): true once this driver has probed a supported
+ * direct-charge pump successfully, so the charge-pump policy can tell which
+ * pump is fitted instead of trusting devicetree nodes that exist on every unit.
+ */
+bool bq2597x_probed;
+EXPORT_SYMBOL_GPL(bq2597x_probed);
+
 struct bq2597x {
 	struct regmap *regmap;
 	const char *model;
 	u8 id;
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
 	struct mutex direct_lock;
-	struct bq25968_sample sample;
+	struct cp_reading sample;
 	unsigned long quiet_until;
 	bool owned;
 	bool sample_valid;
@@ -324,11 +334,11 @@ static int bq2597x_read_property(struct power_supply *psy, enum power_supply_pro
 	}
 }
 
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
 static int bq25968_cached_property(struct bq2597x *bq, enum power_supply_property prop,
 				   union power_supply_propval *val)
 {
-	const struct bq25968_sample *s = &bq->sample;
+	const struct cp_reading *s = &bq->sample;
 
 	if (!bq->sample_valid)
 		return -EAGAIN;
@@ -362,7 +372,7 @@ static int bq25968_cached_property(struct bq2597x *bq, enum power_supply_propert
 static int bq2597x_get_property(struct power_supply *psy, enum power_supply_property prop,
 				union power_supply_propval *val)
 {
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
 	struct bq2597x *bq = power_supply_get_drvdata(psy);
 	int ret;
 
@@ -402,7 +412,7 @@ static const struct regmap_config bq2597x_regmap_config = {
 	.reg_bits = 8,
 	.val_bits = 8,
 	.max_register = SC8551_ADC_CTRL,
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
 	/* direct_lock serializes I2C; regmap debugfs must not reload the watchdog. */
 	.disable_locking = true,
 	.can_sleep = true,
@@ -425,7 +435,7 @@ static int bq2597x_standby(struct bq2597x *bq)
 	return ret ?: -EIO;
 }
 
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
 static struct i2c_driver bq2597x_driver;
 
 static struct bq2597x *bq25968_direct_lock(struct i2c_client *client)
@@ -448,11 +458,73 @@ static void bq25968_direct_unlock(struct i2c_client *client, struct bq2597x *bq)
 	device_unlock(&client->dev);
 }
 
+/*
+ * The BQ25968 has no VFLOAT/IIN regulation loop: its output follows the
+ * 2:1 ratio and the adapter PPS contract. Map the policy setters onto the
+ * protection thresholds, keeping the 4.19 margins:
+ *   BAT_OVP = VFLOAT + 65 mV (4.525 V at the 4.46 V FFC CV)
+ *   BUS_OCP = IIN + 750 mA (3.75 A at the 2.98 A input target)
+ */
+#define BQ25968_VFLOAT_MARGIN_MV	65
+#define BQ25968_IIN_MARGIN_MA		750
+
+int bq25968_set_vfloat(struct i2c_client *client, int uv)
+{
+	struct bq2597x *bq = bq25968_direct_lock(client);
+	unsigned int mv, ovp_code, ovp_read;
+	int ret;
+
+	if (!bq)
+		return -ENODEV;
+	if (!bq->owned || bq->quiet) {
+		ret = -EBUSY;
+		goto out;
+	}
+	mv = clamp((uv / 1000) + BQ25968_VFLOAT_MARGIN_MV, 3475, 5050);
+	/* Round up so the threshold is never below the requested margin. */
+	ovp_code = DIV_ROUND_UP(mv - 3475, 25);
+	/* Threshold is bits 5:0; bit 7 keeps BAT_OVP enabled. */
+	ret = regmap_update_bits(bq->regmap, BQ2597X_BAT_OVP, 0x3f, ovp_code);
+	if (!ret)
+		ret = regmap_read(bq->regmap, BQ2597X_BAT_OVP, &ovp_read);
+	if (!ret && (ovp_read & 0x3f) != ovp_code)
+		ret = -EIO;
+out:
+	bq25968_direct_unlock(client, bq);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(bq25968_set_vfloat);
+
+int bq25968_set_iin(struct i2c_client *client, int ua)
+{
+	struct bq2597x *bq = bq25968_direct_lock(client);
+	unsigned int ma, ocp_code, ocp_read;
+	int ret;
+
+	if (!bq)
+		return -ENODEV;
+	if (!bq->owned || bq->quiet) {
+		ret = -EBUSY;
+		goto out;
+	}
+	ma = clamp((ua / 1000) + BQ25968_IIN_MARGIN_MA, 1000, 4750);
+	ocp_code = DIV_ROUND_UP(ma - 1000, 250);
+	ret = regmap_update_bits(bq->regmap, BQ2597X_BUS_OCP, 0x0f, ocp_code);
+	if (!ret)
+		ret = regmap_read(bq->regmap, BQ2597X_BUS_OCP, &ocp_read);
+	if (!ret && (ocp_read & 0x0f) != ocp_code)
+		ret = -EIO;
+out:
+	bq25968_direct_unlock(client, bq);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(bq25968_set_iin);
+
 int bq25968_direct_prepare(struct i2c_client *client)
 {
 	struct bq2597x *bq = bq25968_direct_lock(client);
 	/* BAT_OCP starts at 2 A in 100 mA steps. */
-	const unsigned int ocp_code = (ROSEMARY_BQ_MAX_BAT_UA - 2000000) / 100000;
+	const unsigned int ocp_code = (CP_BQ_MAX_BAT_UA - 2000000) / 100000;
 	unsigned int ocp, faults;
 	int ret = -EBUSY;
 
@@ -492,8 +564,9 @@ out:
 	bq25968_direct_unlock(client, bq);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(bq25968_direct_prepare);
 
-int bq25968_direct_sample(struct i2c_client *client, struct bq25968_sample *sample)
+int bq25968_direct_sample(struct i2c_client *client, struct cp_reading *sample)
 {
 	struct bq2597x *bq = bq25968_direct_lock(client);
 	unsigned int ctrl, conv, status, ac, faults;
@@ -545,6 +618,7 @@ out:
 	bq25968_direct_unlock(client, bq);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(bq25968_direct_sample);
 
 int bq25968_direct_start(struct i2c_client *client)
 {
@@ -582,6 +656,7 @@ out:
 	bq25968_direct_unlock(client, bq);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(bq25968_direct_start);
 
 static int bq25968_standby_locked(struct bq2597x *bq, struct device *dev)
 {
@@ -599,7 +674,7 @@ static int bq25968_standby_locked(struct bq2597x *bq, struct device *dev)
 	if (ret || (conv & BQ2597X_SWITCHING)) {
 		bq->sample_valid = false;
 		bq->quiet = true;
-		bq->quiet_until = jiffies + msecs_to_jiffies(ROSEMARY_BQ_QUIET_MS);
+		bq->quiet_until = jiffies + msecs_to_jiffies(CP_BQ_QUIET_MS);
 		return -EAGAIN;
 	}
 
@@ -643,6 +718,7 @@ int bq25968_direct_stop(struct i2c_client *client)
 	bq25968_direct_unlock(client, bq);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(bq25968_direct_stop);
 #endif
 
 static int bq2597x_probe(struct i2c_client *client)
@@ -678,7 +754,7 @@ static int bq2597x_probe(struct i2c_client *client)
 		return -ENODEV;
 	}
 	bq->id = id;
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
 	mutex_init(&bq->direct_lock);
 #endif
 
@@ -699,8 +775,12 @@ static int bq2597x_probe(struct i2c_client *client)
 	cfg.drv_data = bq;
 	cfg.of_node = dev->of_node;
 	psy = devm_power_supply_register(dev, &bq2597x_psy_desc, &cfg);
+	if (IS_ERR(psy))
+		return PTR_ERR(psy);
 
-	return PTR_ERR_OR_ZERO(psy);
+	if (bq->id == BQ25968_ID)
+		WRITE_ONCE(bq2597x_probed, true);
+	return 0;
 }
 
 static void bq2597x_stop(struct i2c_client *client)
@@ -708,7 +788,7 @@ static void bq2597x_stop(struct i2c_client *client)
 	struct bq2597x *bq = i2c_get_clientdata(client);
 	int ret;
 
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
 	mutex_lock(&bq->direct_lock);
 	ret = bq->owned ? bq25968_standby_locked(bq, &client->dev) : bq2597x_standby(bq);
 	mutex_unlock(&bq->direct_lock);

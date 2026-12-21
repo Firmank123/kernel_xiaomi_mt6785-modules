@@ -136,16 +136,16 @@ config CHARGER_LN8000
 	  pump in standby with reverse-current protection enabled and exposes
 	  its state and ADC measurements through the power supply class.
 
-config MTK_ROSEMARY_BQ_DIRECT_CHARGE
-	bool "Rosemary BQ25968 direct charging"
+config MTK_CP_DIRECT_CHARGE
+	bool "MTK charge-pump direct charging"
 	depends on MTK_CHARGER = y && MTK_XIAOMI_PD_AUTH = y && CHARGER_BQ2597X = y
 	depends on BATTERY_MT6359P = y
 	help
-	  Enable bounded USB PD PPS direct charging with the BQ25968 on
-	  rosemary. After Xiaomi adapter verification, the charger manager
-	  uses a 3 A PPS request ceiling, a 2.75 A pump input limit, a 5.0 A
-	  battery regulation target, and a 5.2 A battery overcurrent cutoff,
-	  returning to fixed PD at the end of the 120-second session.
+	  Enable USB PD PPS and QC3 direct charging through the BQ25968 or
+	  LN8000 switched-capacitor charge pump on MT6785. Uses 4.19-parity
+	  limits (3 A PPS bus ceiling, 2.98 A input target, 6 A battery target,
+	  4.8 A cap for unverified PPS adapters), continuous servo regulation,
+	  CP JEITA protection, and taper exit back to switch charging.
 	  Requires the standalone pump and authentication nodes in devicetree.
 
 config CURRENT_SELECTOR_MAX17332

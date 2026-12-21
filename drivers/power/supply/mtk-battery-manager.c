@@ -1106,6 +1106,44 @@ static int bm_get_effective_qmax(struct mtk_battery *gm)
 	return bm_update_psy_property(gm, QMAX_DESIGN);
 }
 
+static bool bm_is_chg_psy_charging(struct power_supply *chg_psy)
+{
+	union power_supply_propval online = { 0 }, st = { 0 };
+
+	if (IS_ERR_OR_NULL(chg_psy))
+		return false;
+	if (power_supply_get_property(chg_psy, POWER_SUPPLY_PROP_ONLINE,
+				      &online) || !online.intval)
+		return false;
+	if (power_supply_get_property(chg_psy, POWER_SUPPLY_PROP_STATUS, &st))
+		return false;
+	return st.intval == POWER_SUPPLY_STATUS_CHARGING;
+}
+
+static bool bm_is_cp_charging(void)
+{
+	static const char * const names[] = { "bq2597x-standalone", "ln8000" };
+	struct power_supply *cp_psy;
+	union power_supply_propval st = { 0 };
+	bool charging = false;
+	int i, ret;
+
+	for (i = 0; i < ARRAY_SIZE(names); i++) {
+		cp_psy = power_supply_get_by_name(names[i]);
+		if (!cp_psy)
+			continue;
+		ret = power_supply_get_property(cp_psy,
+			POWER_SUPPLY_PROP_STATUS, &st);
+		power_supply_put(cp_psy);
+		if (!ret && st.intval == POWER_SUPPLY_STATUS_CHARGING) {
+			charging = true;
+			break;
+		}
+	}
+
+	return charging;
+}
+
 static int bs_psy_get_property(struct power_supply *psy,
 	enum power_supply_property psp,
 	union power_supply_propval *val)
@@ -1129,7 +1167,12 @@ static int bs_psy_get_property(struct power_supply *psy,
 	/* to avoid i2c suspend but query by other module */
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
-		val->intval = bs_data->bat_status;
+		if (bs_data->bat_status == POWER_SUPPLY_STATUS_NOT_CHARGING &&
+		    (bm_is_cp_charging() ||
+		     bm_is_chg_psy_charging(READ_ONCE(bs_data->chg_psy))))
+			val->intval = POWER_SUPPLY_STATUS_CHARGING;
+		else
+			val->intval = bs_data->bat_status;
 		break;
 	case POWER_SUPPLY_PROP_HEALTH:
 		val->intval = bs_data->bat_health;
@@ -1402,7 +1445,7 @@ static int bs_psy_get_property(struct power_supply *psy,
 			ret = power_supply_get_property(bs_data->chg_psy,
 				POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE, val);
 			if (ret < 0) {
-				pr_err("get CV property fail\n");
+				pr_debug("get CV property fail\n");
 				ret = 4350;
 			}
 		}
@@ -1543,6 +1586,18 @@ static void mtk_battery_external_power_changed(struct power_supply *psy)
 							POWER_SUPPLY_STATUS_CHARGING;
 					}
 					power_supply_put(dv2_chg_psy);
+				}
+				if (status.intval != POWER_SUPPLY_STATUS_CHARGING &&
+				    bm_is_cp_charging()) {
+#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
+					bat_status_temp =
+						POWER_SUPPLY_STATUS_CHARGING;
+#else
+					bs_data->bat_status =
+						POWER_SUPPLY_STATUS_CHARGING;
+#endif
+					status.intval =
+						POWER_SUPPLY_STATUS_CHARGING;
 				}
 /* TN Begin modified by xinjun.lu/860715 20241021 CR/EKLAMU-8210 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)

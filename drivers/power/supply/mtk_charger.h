@@ -52,7 +52,7 @@ do {								\
 
 struct mtk_charger;
 struct charger_data;
-struct rosemary_bq_direct;
+struct cp_direct;
 #define BATTERY_CV 4350000
 #define V_CHARGER_MAX 6500000 /* 6.5 V */
 #define V_CHARGER_MIN 4600000 /* 4.6 V */
@@ -525,7 +525,10 @@ struct pe50_params {
 
 struct mtk_charger {
 	struct platform_device *pdev;
-	struct rosemary_bq_direct *rosemary_bq;
+	struct cp_direct *cp;
+	/* 4.19: thermal level >= 13 forces the main charger to 800 mA and
+	 * takes the direct-charge (BQ/LN) path out of service. */
+	bool cp_exit;
 	struct charger_device *chg1_dev;
 	struct notifier_block chg1_nb;
 	struct charger_device *chg2_dev;
