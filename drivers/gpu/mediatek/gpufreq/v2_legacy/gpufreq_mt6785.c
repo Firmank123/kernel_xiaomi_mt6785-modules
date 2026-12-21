@@ -123,8 +123,8 @@ static unsigned int __gpufreq_get_vsram_by_vgpu(unsigned int vgpu);
 static enum gpufreq_posdiv __gpufreq_get_real_posdiv_gpu(void);
 static enum gpufreq_posdiv __gpufreq_get_posdiv_by_freq(unsigned int freq);
 /* power control function */
-static void __gpufreq_external_cg_control(bool diag);
-static int __gpufreq_clock_control(enum gpufreq_power_state power, bool diag);
+static void __gpufreq_external_cg_control(void);
+static int __gpufreq_clock_control(enum gpufreq_power_state power);
 static int __gpufreq_mtcmos_control(enum gpufreq_power_state power);
 static int __gpufreq_buck_control(enum gpufreq_power_state power);
 /* bringup function*/
@@ -162,11 +162,9 @@ static void __iomem *g_apmixed_base;
 static void __iomem *g_MFG_base;
 static void __iomem *g_infracfg_base;
 static void __iomem *g_infracfg_ao;
-static void __iomem *g_topckgen_base;
 static void __iomem *g_sleep;
 static void __iomem *g_toprgu;
 static struct regmap *g_pmic_regmap;
-static atomic_t g_resume_diag = ATOMIC_INIT(0);
 
 static unsigned int g_aging_load;
 static unsigned int g_mcl50_load;
@@ -2455,12 +2453,6 @@ void __gpufreq_check_bus_idle(void)
 }
 
 
-void gpufreq_mt6785_arm_resume_diag(void)
-{
-	atomic_set(&g_resume_diag, 1);
-}
-EXPORT_SYMBOL_GPL(gpufreq_mt6785_arm_resume_diag);
-
 static int __gpufreq_wait_pmic_buck_en(const char *name, u32 da_en_addr)
 {
 	unsigned int val = 0;
@@ -2486,46 +2478,7 @@ static int __gpufreq_wait_pmic_buck_en(const char *name, u32 da_en_addr)
 	return -ETIMEDOUT;
 }
 
-static void __gpufreq_dump_resume_diag(const char *stage)
-{
-	unsigned int vpu_con = 0, vpu_en = 0, vpu_vsel = 0;
-	unsigned int vgpu_con = 0, vgpu_en = 0, vgpu_vsel = 0;
-
-	if (g_pmic_regmap) {
-		regmap_read(g_pmic_regmap, MT6359P_BUCK_VPU_CON0, &vpu_con);
-		regmap_read(g_pmic_regmap, MT6359P_DA_VPU_EN_ADDR, &vpu_en);
-		regmap_read(g_pmic_regmap, MT6359P_DA_VPU_VOSEL_ADDR, &vpu_vsel);
-		regmap_read(g_pmic_regmap, MT6359P_BUCK_VGPU11_CON0, &vgpu_con);
-		regmap_read(g_pmic_regmap, MT6359P_DA_VGPU11_EN_ADDR, &vgpu_en);
-		regmap_read(g_pmic_regmap, MT6359P_DA_VGPU11_VOSEL_ADDR, &vgpu_vsel);
-	}
-
-	pr_info("[GPUFREQ_DIAG] %s opp=%d f=%u v=%u/%u vpu=%x/%x/%x vgpu=%x/%x/%x\n",
-		stage, g_gpu.cur_oppidx, g_gpu.cur_freq,
-		g_gpu.cur_volt, g_gpu.cur_vsram,
-		vpu_con, vpu_en, vpu_vsel,
-		vgpu_con, vgpu_en, vgpu_vsel);
-
-	if (g_sleep)
-		pr_info("[GPUFREQ_DIAG] spm sta=%x/%x mfg=%x,%x,%x,%x,%x,%x\n",
-			readl(g_sleep + 0x160), readl(g_sleep + 0x164),
-			readl(g_sleep + 0x328), readl(g_sleep + 0x32c),
-			readl(g_sleep + 0x330), readl(g_sleep + 0x334),
-			readl(g_sleep + 0x338), readl(g_sleep + 0x350));
-
-	if (g_infracfg_ao || g_topckgen_base || g_apmixed_base)
-		pr_info("[GPUFREQ_DIAG] prot=%x/%x prot1=%x/%x ck3=%x pll=%x/%x/%x\n",
-			g_infracfg_ao ? readl(g_infracfg_ao + 0x220) : 0,
-			g_infracfg_ao ? readl(g_infracfg_ao + 0x228) : 0,
-			g_infracfg_ao ? readl(g_infracfg_ao + 0x250) : 0,
-			g_infracfg_ao ? readl(g_infracfg_ao + 0x258) : 0,
-			g_topckgen_base ? readl(g_topckgen_base + 0x50) : 0,
-			g_apmixed_base ? readl(g_apmixed_base + 0x250) : 0,
-			g_apmixed_base ? readl(g_apmixed_base + 0x254) : 0,
-			g_apmixed_base ? readl(g_apmixed_base + 0x25c) : 0);
-}
-
-static void __gpufreq_external_cg_control(bool diag)
+static void __gpufreq_external_cg_control(void)
 {
 	u32 val;
 
@@ -2537,16 +2490,12 @@ static void __gpufreq_external_cg_control(bool diag)
 	 */
 	/* [H] MFG_ASYNC_CON 0x13FB_F020 [23] MEM0_SLV_CG_ENABLE = 0x1 */
 	/* [I] MFG_ASYNC_CON 0x13FB_F020 [25] MEM1_SLV_CG_ENABLE = 0x1 */
-	if (diag)
-		pr_info("[GPUFREQ_DIAG] step=pre-0x20\n");
 	val = readl(g_MFG_base + 0x20);
 	val |= (1UL << 23);
 	val |= (1UL << 25);
 	writel(val, g_MFG_base + 0x20);
 
 	/* [J] MFG_ASYNC_CON_1 0x13FB_F024 [0] FAXI_CK_SOC_IN_EN_ENABLE = 0x1 */
-	if (diag)
-		pr_info("[GPUFREQ_DIAG] step=pre-0x24 v20=0x%x\n", val);
 	val = readl(g_MFG_base + 0x24);
 	val |= (1UL << 0);
 	writel(val, g_MFG_base + 0x24);
@@ -2557,13 +2506,9 @@ static void __gpufreq_external_cg_control(bool diag)
 	 * [K] [8]  MFG_SOC_IN_AXI_FREE_RUN = 0x0
 	 * [D] [10] GPU_CLK_FREE_RUN = 0x0
 	 */
-	if (diag)
-		pr_info("[GPUFREQ_DIAG] step=pre-0xb0 v24=0x%x\n", val);
 	val = readl(g_MFG_base + 0xB0);
 	val &= ~((1UL << 10) | (1UL << 8));
 	writel(val, g_MFG_base + 0xB0);
-	if (diag)
-		pr_info("[GPUFREQ_DIAG] step=cg-done vb0=0x%x\n", val);
 }
 
 static int __gpufreq_buck_control(enum gpufreq_power_state power)
@@ -2627,7 +2572,7 @@ done:
 	return ret;
 }
 
-static int __gpufreq_clock_control(enum gpufreq_power_state power, bool diag)
+static int __gpufreq_clock_control(enum gpufreq_power_state power)
 {
 	int ret = GPUFREQ_SUCCESS;
 	u32 cg_sta = 0;
@@ -2636,8 +2581,6 @@ static int __gpufreq_clock_control(enum gpufreq_power_state power, bool diag)
 	GPUFREQ_LOGD("clock control start power=%d", power);
 
 	if (power == GPU_PWR_ON) {
-		if (diag)
-			pr_info("[GPUFREQ_DIAG] step=clk-en\n");
 		ret = clk_prepare_enable(g_clk->subsys_mfg_cg);
 		if (unlikely(ret)) {
 			__gpufreq_abort("fail to enable subsys_mfg_cg (%d)", ret);
@@ -2645,20 +2588,15 @@ static int __gpufreq_clock_control(enum gpufreq_power_state power, bool diag)
 		} else {
 			GPUFREQ_LOGD("subsys_mfg_cg enable [SUCCESS]");
 		}
-		if (diag)
-			pr_info("[GPUFREQ_DIAG] step=pre-0x00\n");
 		ret = readl_poll_timeout_atomic(g_MFG_base + 0x0, cg_sta,
 						!(cg_sta & BIT(0)), 1, 100);
-		if (diag)
-			pr_info("[GPUFREQ_DIAG] step=post-0x00 cg=0x%x ret=%d\n",
-				cg_sta, ret);
 		if (unlikely(ret)) {
 			GPUFREQ_LOGE("subsys_mfg_cg clear timeout: 0x%x",
 				     cg_sta);
 			clk_disable_unprepare(g_clk->subsys_mfg_cg);
 			goto done;
 		}
-		__gpufreq_external_cg_control(diag);
+		__gpufreq_external_cg_control();
 		g_gpu.cg_count++;
 	} else {
 		clk_disable_unprepare(g_clk->subsys_mfg_cg);
@@ -2671,42 +2609,268 @@ done:
 	return ret;
 }
 
+#define MT6785_SPM_PWR_STA		0x0160
+#define MT6785_SPM_PWR_STA_2ND		0x0164
+
+#define MT6785_PWR_RST_B		BIT(0)
+#define MT6785_PWR_ISO			BIT(1)
+#define MT6785_PWR_ON			BIT(2)
+#define MT6785_PWR_ON_2ND		BIT(3)
+#define MT6785_PWR_CLK_DIS		BIT(4)
+
+#define MT6785_INFRA_PROT_SET		0x02A0
+#define MT6785_INFRA_PROT_CLR		0x02A4
+#define MT6785_INFRA_PROT_STA1		0x0228
+#define MT6785_INFRA_PROT_MFG1		(BIT(21) | BIT(22))
+
+#define MT6785_INFRA_PROT1_SET		0x02A8
+#define MT6785_INFRA_PROT1_CLR		0x02AC
+#define MT6785_INFRA_PROT1_STA1		0x0258
+#define MT6785_INFRA_PROT1_MFG1		(BIT(19) | BIT(20) | BIT(21))
+
+#define MT6785_MFG_POLL_DELAY_US	10
+#define MT6785_MFG_POLL_TIMEOUT_US	USEC_PER_SEC
+
+struct gpufreq_mfg_domain {
+	const char *name;
+	u32 ctl_offs;
+	u32 sta_mask;
+	u8 sram_steps;
+	bool has_bus_prot;
+};
+
+static const struct gpufreq_mfg_domain g_mt6785_mfg_domains[] = {
+	{ .name = "mfg0", .ctl_offs = 0x0328, .sta_mask = BIT(4) },
+	{ .name = "mfg1", .ctl_offs = 0x032C, .sta_mask = BIT(7),
+	  .sram_steps = 2, .has_bus_prot = true },
+	{ .name = "mfg2", .ctl_offs = 0x0330, .sta_mask = BIT(20),
+	  .sram_steps = 1 },
+	{ .name = "mfg3", .ctl_offs = 0x0334, .sta_mask = BIT(22),
+	  .sram_steps = 1 },
+	{ .name = "mfg4", .ctl_offs = 0x0338, .sta_mask = BIT(23),
+	  .sram_steps = 1 },
+	{ .name = "mfg5", .ctl_offs = 0x0350, .sta_mask = BIT(13),
+	  .sram_steps = 1 },
+};
+
+static int __gpufreq_mfg_bus_prot(bool enable)
+{
+	u32 val;
+	int ret;
+
+	if (enable) {
+		writel(MT6785_INFRA_PROT1_MFG1,
+		       g_infracfg_ao + MT6785_INFRA_PROT1_SET);
+		ret = readl_poll_timeout_atomic(
+			g_infracfg_ao + MT6785_INFRA_PROT1_STA1, val,
+			(val & MT6785_INFRA_PROT1_MFG1) == MT6785_INFRA_PROT1_MFG1,
+			MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+		if (ret) {
+			GPUFREQ_LOGE("mfg1 prot1 set timeout: 0x%x", val);
+			return ret;
+		}
+
+		writel(MT6785_INFRA_PROT_MFG1,
+		       g_infracfg_ao + MT6785_INFRA_PROT_SET);
+		ret = readl_poll_timeout_atomic(
+			g_infracfg_ao + MT6785_INFRA_PROT_STA1, val,
+			(val & MT6785_INFRA_PROT_MFG1) == MT6785_INFRA_PROT_MFG1,
+			MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+		if (ret) {
+			GPUFREQ_LOGE("mfg1 prot set timeout: 0x%x", val);
+			writel(MT6785_INFRA_PROT1_MFG1,
+			       g_infracfg_ao + MT6785_INFRA_PROT1_CLR);
+			return ret;
+		}
+		return 0;
+	}
+
+	writel(MT6785_INFRA_PROT_MFG1, g_infracfg_ao + MT6785_INFRA_PROT_CLR);
+	ret = readl_poll_timeout_atomic(
+		g_infracfg_ao + MT6785_INFRA_PROT_STA1, val,
+		!(val & MT6785_INFRA_PROT_MFG1),
+		MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+	if (ret) {
+		GPUFREQ_LOGE("mfg1 prot clr timeout: 0x%x", val);
+		return ret;
+	}
+
+	writel(MT6785_INFRA_PROT1_MFG1, g_infracfg_ao + MT6785_INFRA_PROT1_CLR);
+	ret = readl_poll_timeout_atomic(
+		g_infracfg_ao + MT6785_INFRA_PROT1_STA1, val,
+		!(val & MT6785_INFRA_PROT1_MFG1),
+		MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+	if (ret) {
+		GPUFREQ_LOGE("mfg1 prot1 clr timeout: 0x%x", val);
+		return ret;
+	}
+
+	return 0;
+}
+
+static int __gpufreq_mfg_domain_on(const struct gpufreq_mfg_domain *dom)
+{
+	void __iomem *ctl_addr = g_sleep + dom->ctl_offs;
+	u32 val, sta;
+	int i, ret;
+
+	val = readl(ctl_addr) | MT6785_PWR_ON;
+	writel(val, ctl_addr);
+	ret = readl_poll_timeout_atomic(
+		g_sleep + MT6785_SPM_PWR_STA, sta,
+		(sta & dom->sta_mask) == dom->sta_mask,
+		MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+	if (ret) {
+		GPUFREQ_LOGE("%s PWR_STA on timeout: 0x%x", dom->name, sta);
+		return ret;
+	}
+
+	udelay(50);
+
+	val |= MT6785_PWR_ON_2ND;
+	writel(val, ctl_addr);
+	ret = readl_poll_timeout_atomic(
+		g_sleep + MT6785_SPM_PWR_STA_2ND, sta,
+		(sta & dom->sta_mask) == dom->sta_mask,
+		MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+	if (ret) {
+		GPUFREQ_LOGE("%s PWR_STA_2ND on timeout: 0x%x", dom->name, sta);
+		return ret;
+	}
+
+	val &= ~MT6785_PWR_CLK_DIS;
+	writel(val, ctl_addr);
+	val &= ~MT6785_PWR_ISO;
+	writel(val, ctl_addr);
+	val |= MT6785_PWR_RST_B;
+	writel(val, ctl_addr);
+
+	for (i = 0; i < dom->sram_steps; i++) {
+		u32 sram_mask = BIT(8 + i);
+		u32 ack_mask = BIT(12 + i);
+
+		val = readl(ctl_addr) & ~sram_mask;
+		writel(val, ctl_addr);
+		ret = readl_poll_timeout_atomic(
+			ctl_addr, sta, !(sta & ack_mask),
+			MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+		if (ret) {
+			GPUFREQ_LOGE("%s SRAM%d on timeout: 0x%x",
+				     dom->name, i, sta);
+			return ret;
+		}
+	}
+
+	if (dom->has_bus_prot) {
+		ret = __gpufreq_mfg_bus_prot(false);
+		if (ret)
+			return ret;
+	}
+
+	return 0;
+}
+
+static int __gpufreq_mfg_domain_off(const struct gpufreq_mfg_domain *dom)
+{
+	void __iomem *ctl_addr = g_sleep + dom->ctl_offs;
+	u32 val, sta;
+	int i, ret;
+
+	if (dom->has_bus_prot) {
+		ret = __gpufreq_mfg_bus_prot(true);
+		if (ret)
+			return ret;
+	}
+
+	for (i = 0; i < dom->sram_steps; i++) {
+		u32 sram_mask = BIT(8 + i);
+		u32 ack_mask = BIT(12 + i);
+
+		val = readl(ctl_addr) | sram_mask;
+		writel(val, ctl_addr);
+		ret = readl_poll_timeout_atomic(
+			ctl_addr, sta, (sta & ack_mask) == ack_mask,
+			MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+		if (ret) {
+			GPUFREQ_LOGE("%s SRAM%d off timeout: 0x%x",
+				     dom->name, i, sta);
+			return ret;
+		}
+	}
+
+	val = readl(ctl_addr) | MT6785_PWR_ISO;
+	writel(val, ctl_addr);
+	val |= MT6785_PWR_CLK_DIS;
+	writel(val, ctl_addr);
+	val &= ~MT6785_PWR_RST_B;
+	writel(val, ctl_addr);
+
+	val &= ~MT6785_PWR_ON;
+	writel(val, ctl_addr);
+	ret = readl_poll_timeout_atomic(
+		g_sleep + MT6785_SPM_PWR_STA, sta,
+		!(sta & dom->sta_mask),
+		MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+	if (ret) {
+		GPUFREQ_LOGE("%s PWR_STA off timeout: 0x%x", dom->name, sta);
+		return ret;
+	}
+
+	val &= ~MT6785_PWR_ON_2ND;
+	writel(val, ctl_addr);
+	ret = readl_poll_timeout_atomic(
+		g_sleep + MT6785_SPM_PWR_STA_2ND, sta,
+		!(sta & dom->sta_mask),
+		MT6785_MFG_POLL_DELAY_US, MT6785_MFG_POLL_TIMEOUT_US);
+	if (ret) {
+		GPUFREQ_LOGE("%s PWR_STA_2ND off timeout: 0x%x", dom->name, sta);
+		return ret;
+	}
+
+	return 0;
+}
+
+/*
+ * Drive MFG0..MFG5 directly instead of via pm_runtime/genpd. Because
+ * mfg2..mfg5 are marked as syscore devices, device_prepare() still calls
+ * pm_runtime_get_noresume() on them before checking dev->power.syscore,
+ * leaving usage_count elevated (and genpd->prepared_count > 0) across system
+ * suspend/resume. If Mali powers off after dpm_prepare(), pm_runtime_put_sync()
+ * silently skips scpsys_power_off() and MFG0..MFG5 remain powered on with
+ * VGPU/VSRAM_GPU cut to 0 V, hanging INFRASYS on resume.
+ */
 static int __gpufreq_mtcmos_control(enum gpufreq_power_state power)
 {
-	int ret = GPUFREQ_SUCCESS;
+	int i, ret = GPUFREQ_SUCCESS;
 
 	GPUFREQ_TRACE_START("power=%d", power);
 	GPUFREQ_LOGD("mtcmos control start power=%d", power);
+
+	if (unlikely(!g_sleep || !g_infracfg_ao || !g_clk || !g_clk->clk_mux)) {
+		GPUFREQ_LOGE("MFG MTCMOS resources unavailable");
+		ret = -ENODEV;
+		goto done;
+	}
 
 	if (power == GPU_PWR_ON) {
 #ifdef MT_GPUFREQ_SRAM_DEBUG
 		aee_rr_rec_gpu_dvfs_status(0x70 | (aee_rr_curr_gpu_dvfs_status() & 0x0F));
 #endif
-		if (mfg2Dev) {
-			ret = pm_runtime_get_sync(&mfg2Dev->dev);
-			if (ret < 0) {
-				__gpufreq_abort("fail to enable mtcmos_mfg2 (%d)", ret);
-				goto done;
-			}
+		ret = clk_prepare_enable(g_clk->clk_mux);
+		if (unlikely(ret)) {
+			__gpufreq_abort("fail to enable clk_mux for mfg0 (%d)", ret);
+			goto done;
 		}
-		if (mfg3Dev) {
-			ret = pm_runtime_get_sync(&mfg3Dev->dev);
-			if (ret < 0) {
-				__gpufreq_abort("fail to enable mtcmos_mfg3 (%d)", ret);
-				goto done;
-			}
-		}
-		if (mfg4Dev) {
-			ret = pm_runtime_get_sync(&mfg4Dev->dev);
-			if (ret < 0) {
-				__gpufreq_abort("fail to enable mtcmos_mfg4 (%d)", ret);
-				goto done;
-			}
-		}
-		if (mfg5Dev) {
-			ret = pm_runtime_get_sync(&mfg5Dev->dev);
-			if (ret < 0) {
-				__gpufreq_abort("fail to enable mtcmos_mfg5 (%d)", ret);
+
+		for (i = 0; i < ARRAY_SIZE(g_mt6785_mfg_domains); i++) {
+			ret = __gpufreq_mfg_domain_on(&g_mt6785_mfg_domains[i]);
+			if (unlikely(ret < 0)) {
+				__gpufreq_abort("fail to enable mtcmos_%s (%d)",
+						g_mt6785_mfg_domains[i].name, ret);
+				while (--i >= 0)
+					__gpufreq_mfg_domain_off(
+						&g_mt6785_mfg_domains[i]);
+				clk_disable_unprepare(g_clk->clk_mux);
 				goto done;
 			}
 		}
@@ -2720,14 +2884,15 @@ static int __gpufreq_mtcmos_control(enum gpufreq_power_state power)
 #ifdef MT_GPUFREQ_SRAM_DEBUG
 		aee_rr_rec_gpu_dvfs_status(0x90 | (aee_rr_curr_gpu_dvfs_status() & 0x0F));
 #endif
-		if (mfg5Dev)
-			pm_runtime_put_sync(&mfg5Dev->dev);
-		if (mfg4Dev)
-			pm_runtime_put_sync(&mfg4Dev->dev);
-		if (mfg3Dev)
-			pm_runtime_put_sync(&mfg3Dev->dev);
-		if (mfg2Dev)
-			pm_runtime_put_sync(&mfg2Dev->dev);
+		for (i = ARRAY_SIZE(g_mt6785_mfg_domains) - 1; i >= 0; i--) {
+			ret = __gpufreq_mfg_domain_off(&g_mt6785_mfg_domains[i]);
+			if (unlikely(ret < 0)) {
+				GPUFREQ_LOGE("fail to disable mtcmos_%s (%d)",
+					     g_mt6785_mfg_domains[i].name, ret);
+				goto done;
+			}
+		}
+		clk_disable_unprepare(g_clk->clk_mux);
 #ifdef MT_GPUFREQ_SRAM_DEBUG
 		aee_rr_rec_gpu_dvfs_status(0xA0 | (aee_rr_curr_gpu_dvfs_status() & 0x0F));
 #endif
@@ -2765,8 +2930,6 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 	__gpufreq_footprint_power_count(g_gpu.power_count);
 
 	if (power == GPU_PWR_ON && g_gpu.power_count == 1) {
-		bool diag = atomic_xchg(&g_resume_diag, 0) != 0;
-
 		__gpufreq_footprint_power_step(0x01);
 
 		/* control Buck */
@@ -2790,11 +2953,8 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 		}
 		__gpufreq_footprint_power_step(0x03);
 
-		if (diag)
-			__gpufreq_dump_resume_diag("pre-clk");
-
 		/* control clock */
-		ret = __gpufreq_clock_control(GPU_PWR_ON, diag);
+		ret = __gpufreq_clock_control(GPU_PWR_ON);
 		if (unlikely(ret)) {
 			GPUFREQ_LOGE("fail to control CLOCK: On (%d)", ret);
 			__gpufreq_mtcmos_control(GPU_PWR_OFF);
@@ -2824,7 +2984,7 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 		__gpufreq_footprint_power_step(0x08);
 
 		/* control clock */
-		ret = __gpufreq_clock_control(GPU_PWR_OFF, false);
+		ret = __gpufreq_clock_control(GPU_PWR_OFF);
 		if (unlikely(ret)) {
 			GPUFREQ_LOGE("fail to control CLOCK: Off (%d)", ret);
 			ret = GPUFREQ_EINVAL;
@@ -2980,7 +3140,6 @@ static int __gpufreq_init_clk(struct platform_device *pdev)
 	}
 
 	g_infracfg_base = __gpufreq_of_ioremap("mediatek,infracfg", 0);
-	g_topckgen_base = __gpufreq_of_ioremap("mediatek,mt6785-topckgen", 0);
 	g_sleep = __gpufreq_of_ioremap("mediatek,sleep", 0);
 	g_infracfg_ao = __gpufreq_of_ioremap("mediatek,mt6785-infracfg", 0);
 	if (!g_infracfg_ao)
