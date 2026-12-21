@@ -1386,6 +1386,8 @@ static enum power_supply_property verify_props[] = {
 	POWER_SUPPLY_PROP_MODEL_NAME,
 	POWER_SUPPLY_PROP_AUTHENTIC,
 	POWER_SUPPLY_PROP_CYCLE_COUNT,
+	POWER_SUPPLY_PROP_CHIP_OK,
+	POWER_SUPPLY_PROP_PAGE0_DATA,
 };
 
 static int verify_get_property(struct power_supply *psy, enum power_supply_property psp,
@@ -1416,6 +1418,28 @@ static int verify_get_property(struct power_supply *psy, enum power_supply_prope
 			val->intval = data->cycle_count;
 		else
 			return -ENODATA;
+		break;
+	case POWER_SUPPLY_PROP_CHIP_OK:
+		mutex_lock(&ds_cmd_lock);
+		ret = Read_RomID(mi_romid);
+		if (ret == DS_TRUE &&
+		    mi_romid[0] == FAMILY_CODE &&
+		    mi_romid[6] == CUSTOM_ID_MSB &&
+		    (mi_romid[5] & 0xf0) == CUSTOM_ID_LSB)
+			val->intval = 1;
+		else
+			val->intval = 0;
+		mutex_unlock(&ds_cmd_lock);
+		break;
+	case POWER_SUPPLY_PROP_PAGE0_DATA:
+		{
+			unsigned char buf[16];
+
+			ret = DS28E16_cmd_readMemory(0, buf);
+			if (ret != DS_TRUE)
+				return -EAGAIN;
+			memcpy(val->arrayval, buf, 16);
+		}
 		break;
 	default:
 		ds_err("unsupported property %d\n", psp);
