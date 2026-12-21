@@ -2571,6 +2571,40 @@ static ssize_t reset_aging_factor_store(
 	return size;
 }
 
+static ssize_t aging_factor_show(
+	struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct mtk_gauge *gauge = dev_get_drvdata(dev);
+	struct mtk_battery *gm = gauge->gm;
+	int val = gm->algo.active ? gm->algo.aging_factor : gm->aging_factor;
+
+	return sprintf(buf, "%d\n", val);
+}
+
+static ssize_t aging_factor_store(
+	struct device *dev, struct device_attribute *attr,
+	const char *buf, size_t size)
+{
+	struct mtk_gauge *gauge = dev_get_drvdata(dev);
+	struct mtk_battery *gm = gauge->gm;
+	int val, ret;
+
+	if (!buf || !size)
+		return -EINVAL;
+	if (!gm->algo.active || !gm->init_flag)
+		return -EAGAIN;
+
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return ret;
+
+	ret = fgr_set_aging_factor(gm, val);
+	if (ret)
+		return ret;
+
+	return size;
+}
+
 
 static ssize_t BAT_EC_show(
 	struct device *dev, struct device_attribute *attr, char *buf)
@@ -2909,6 +2943,7 @@ static DEVICE_ATTR_RW(Power_Off_Voltage);
 static DEVICE_ATTR_RW(shutdown_condition_enable);
 static DEVICE_ATTR_RW(reset_battery_cycle);
 static DEVICE_ATTR_RW(reset_aging_factor);
+static DEVICE_ATTR_RW(aging_factor);
 static DEVICE_ATTR_RW(BAT_EC);
 static DEVICE_ATTR_RW(BAT_HEALTH);
 static DEVICE_ATTR_RW(BAT_NO_PROP_TIMEOUT);
@@ -2985,6 +3020,10 @@ static int mtk_battery_setup_files(struct platform_device *pdev)
 		goto _out;
 
 	ret = device_create_file(&(pdev->dev), &dev_attr_reset_aging_factor);
+	if (ret)
+		goto _out;
+
+	ret = device_create_file(&(pdev->dev), &dev_attr_aging_factor);
 	if (ret)
 		goto _out;
 
