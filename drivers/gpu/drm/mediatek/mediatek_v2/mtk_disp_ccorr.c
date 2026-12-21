@@ -168,7 +168,8 @@ static int disp_ccorr_write_coef_reg(struct mtk_ddp_comp *comp,
 	// For 6885 need to left shift one bit
 	if (priv->data->mmsys_id != MMSYS_MT6768 &&
 		priv->data->mmsys_id != MMSYS_MT6765 &&
-		priv->data->mmsys_id != MMSYS_MT6761) {
+		priv->data->mmsys_id != MMSYS_MT6761 &&
+		priv->data->mmsys_id != MMSYS_MT6785) {
 		DDPINFO("%s: shifting ccorr for bit:%d\n",
 			__func__,  primary_data->disp_ccorr_caps.ccorr_bit);
 		if (primary_data->disp_ccorr_caps.ccorr_bit == 12) {
