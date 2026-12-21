@@ -64,6 +64,7 @@ module_param(dbg_log_en, bool, 0644);
 #define MT6360_PMU_CHG_CTRL18		0x32C
 #define MT6360_PMU_CHG_HIDDEN_CTRL1	0x330
 #define MT6360_PMU_CHG_HIDDEN_CTRL2	0x331
+#define MT6360_PMU_CHG_HIDDEN_CTRL22	0x345
 #define MT6360_PMU_CHG_STAT		0x34A
 #define MT6360_PMU_TYPEC_OTP_CTRL	0x351
 #define MT6360_PMU_ADC_BAT_DATA_H	0x352
@@ -142,6 +143,8 @@ module_param(dbg_log_en, bool, 0644);
 /* MT6360_PMU_CHG_HIDDEN_CTRL2 : 0x331 */
 #define MT6360_EOC_RST_MASK		BIT(7)
 #define MT6360_DISCHG_MASK		BIT(2)
+/* MT6360_PMU_CHG_HIDDEN_CTRL22 : 0x345 */
+#define MT6360_BATOVP_LVL_MASK		GENMASK(6, 5)
 /* MT6360_PMU_CHG_STAT : 0x34A */
 #define MT6360_CHG_STAT_SHFT		(6)
 #define MT6360_CHG_STAT_MASK		GENMASK(7, 6)
@@ -1241,15 +1244,59 @@ static int mt6360_get_min_ichg(struct charger_device *chg_dev, u32 *uA)
 static int mt6360_set_cv(struct charger_device *chg_dev, u32 uV)
 {
 	struct mt6360_chg_info *mci = charger_get_data(chg_dev);
-	u32 data = 0;
+	u32 data = 0, old_sel;
+	unsigned int batovp = 0, regval;
+	int ret = 0;
 
 	dev_dbg(mci->dev, "%s: cv = %d\n", __func__, uV);
+	ret = regmap_read(mci->regmap, MT6360_PMU_CHG_CTRL4, &regval);
+	if (ret < 0)
+		return ret;
+	old_sel = (regval & MT6360_VOREG_MASK) >> MT6360_VOREG_SHFT;
 	linear_range_get_selector_within(&mt6360_chg_range[MT6360_RANGE_VOREG],
 					 uV, &data);
-	return regmap_update_bits(mci->regmap,
-				  MT6360_PMU_CHG_CTRL4,
-				  MT6360_VOREG_MASK,
-				  data << MT6360_VOREG_SHFT);
+	if (data == old_sel)
+		return 0;
+
+	/* Raise the hidden BATOVP level before moving VOREG so the
+	 * transition cannot trip the battery protection.
+	 */
+	ret = mt6360_enable_hidden_mode(mci->chg_dev, true);
+	if (ret < 0)
+		return ret;
+
+	ret = regmap_read(mci->regmap, MT6360_PMU_CHG_HIDDEN_CTRL22, &regval);
+	if (ret < 0)
+		goto out;
+	batovp = regval & MT6360_BATOVP_LVL_MASK;
+	ret = regmap_update_bits(mci->regmap, MT6360_PMU_CHG_HIDDEN_CTRL22,
+				 MT6360_BATOVP_LVL_MASK,
+				 MT6360_BATOVP_LVL_MASK);
+	if (ret < 0)
+		goto out;
+
+	ret = regmap_update_bits(mci->regmap, MT6360_PMU_CHG_CTRL4,
+				 MT6360_VOREG_MASK, data << MT6360_VOREG_SHFT);
+	if (ret < 0)
+		goto out;
+
+	/* Only restore BATOVP when the new VOREG is not above the old
+	 * one: the saved level was configured as the old VOREG's battery
+	 * OVP, so it is assumed to be above it and thus still above a
+	 * lowered setting. The 0x45[6:5] encoding is proprietary with
+	 * no linear range to decode into microvolts, so the selectors are
+	 * compared instead. When raising CV the saved level may sit
+	 * below the new VOREG and trip BAT OVP, so keep the maximum.
+	 */
+	if (data > old_sel)
+		goto out;
+
+	mdelay(5);
+	ret = regmap_update_bits(mci->regmap, MT6360_PMU_CHG_HIDDEN_CTRL22,
+				 MT6360_BATOVP_LVL_MASK, batovp);
+out:
+	mt6360_enable_hidden_mode(mci->chg_dev, false);
+	return ret;
 }
 
 static int mt6360_get_cv(struct charger_device *chg_dev, u32 *uV)
@@ -1317,7 +1364,6 @@ static int mt6360_set_mivr(struct charger_device *chg_dev, u32 uV)
 {
 	struct mt6360_chg_info *mci = charger_get_data(chg_dev);
 	u32 aicc_vth = 0, data = 0;
-	u8 aicc_vth_sel = 0;
 	int ret = 0;
 
 	mt_dbg(mci->dev, "%s: mivr = %d\n", __func__, uV);
@@ -1333,7 +1379,7 @@ static int mt6360_set_mivr(struct charger_device *chg_dev, u32 uV)
 	ret = regmap_update_bits(mci->regmap,
 				 MT6360_PMU_CHG_CTRL16,
 				 MT6360_AICC_VTH_MASK,
-				 aicc_vth_sel << MT6360_AICC_VTH_SHFT);
+				 data << MT6360_AICC_VTH_SHFT);
 	if (ret < 0)
 		return ret;
 
@@ -1930,7 +1976,7 @@ static int mt6360_get_zcv(struct charger_device *chg_dev, u32 *uV)
 {
 	struct mt6360_chg_info *mci = charger_get_data(chg_dev);
 
-	dev_info(mci->dev, "%s: zcv = %dmV\n", __func__, mci->zcv / 1000);
+	mt_dbg(mci->dev, "%s: zcv = %dmV\n", __func__, mci->zcv / 1000);
 	*uV = mci->zcv;
 	return 0;
 }
