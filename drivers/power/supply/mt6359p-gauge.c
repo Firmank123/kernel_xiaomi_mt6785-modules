@@ -3778,6 +3778,27 @@ static int mt6359_gauge_probe(struct platform_device *pdev)
 		return -EPROBE_DEFER;
 	}
 
+#if IS_ENABLED(CONFIG_BATT_VERIFY_BY_DS28E16)
+	{
+		struct device_node *np =
+			of_find_compatible_node(NULL, NULL, "maxim,ds28e16");
+
+		if (np) {
+			bool avail = of_device_is_available(np);
+
+			of_node_put(np);
+			if (avail) {
+				struct power_supply *vpsy =
+					power_supply_get_by_name("batt_verify");
+
+				if (!vpsy)
+					return -EPROBE_DEFER;
+				power_supply_put(vpsy);
+			}
+		}
+	}
+#endif
+
 	gauge = devm_kzalloc(&pdev->dev, sizeof(*gauge), GFP_KERNEL);
 	if (!gauge)
 		return -ENOMEM;
