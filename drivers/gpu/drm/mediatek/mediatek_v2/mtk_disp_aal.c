@@ -3021,7 +3021,8 @@ static void disp_aal_init(struct mtk_ddp_comp *comp,
 	SET_VAL_MASK(value, mask, 1, FLD_AAL_HIST_EN);
 	if (priv->data->mmsys_id != MMSYS_MT6768 &&
 		 priv->data->mmsys_id != MMSYS_MT6765 &&
-		 priv->data->mmsys_id != MMSYS_MT6761)
+		 priv->data->mmsys_id != MMSYS_MT6761 &&
+		 priv->data->mmsys_id != MMSYS_MT6785)
 		SET_VAL_MASK(value, mask, 1, FLD_BLK_HIST_EN);
 	SET_VAL_MASK(value, mask, 0x40, FLD_FRAME_DONE_DELAY);
 
@@ -3440,7 +3441,7 @@ static void disp_aal_config(struct mtk_ddp_comp *comp,
 		disp_aal_write_dre_to_reg(comp, handle, &aal_data->primary_data->aal_param);
 		disp_aal_write_cabc_to_reg(comp, handle, &aal_data->primary_data->aal_param);
 	} else
-		cmdq_pkt_write(handle, comp->cmdq_base, comp->regs_pa + DISP_AAL_DRE_MAPPING_00, 1, 1 << 4);
+		cmdq_pkt_write(handle, comp->cmdq_base, comp->regs_pa + DISP_AAL_DRE_MAPPING_00, 1 << 4, 1 << 4);
 
 	if (aal_data->primary_data->aal_fo->mtk_dre30_support) {
 		mutex_lock(&aal_data->primary_data->config_lock);
@@ -3511,7 +3512,7 @@ static void disp_aal_config(struct mtk_ddp_comp *comp,
 		if (atomic_read(&aal_data->primary_data->change_to_dre30) == 0x3)
 			disp_aal_init_dre3_reg(comp, handle, &aal_data->primary_data->init_regs);
 		else
-			cmdq_pkt_write(handle, comp->cmdq_base, dre3_pa + DISP_AAL_DRE_MAPPING_00, 1, 1 << 4);
+			cmdq_pkt_write(handle, comp->cmdq_base, dre3_pa + DISP_AAL_DRE_MAPPING_00, 1 << 4, 1 << 4);
 		if (aal_data->primary_data->disp_clarity_support)
 			cmdq_pkt_write(handle, comp->cmdq_base,
 			dre3_pa + DMDP_AAL_DRE_BILATERAL_STATUS_CTRL,
@@ -3529,10 +3530,18 @@ static void disp_aal_config(struct mtk_ddp_comp *comp,
 			DDPMSG("%s: clarity_set_reg failed\n", __func__);
 		mutex_unlock(&aal_data->primary_data->config_lock);
 	}
-	if (aal_data->data->need_bypass_shadow)
-		cmdq_pkt_write(handle, comp->cmdq_base, comp->regs_pa + DISP_AAL_SHADOW_CTRL, 1, AAL_BYPASS_SHADOW);
-	else
-		cmdq_pkt_write(handle, comp->cmdq_base, comp->regs_pa + DISP_AAL_SHADOW_CTRL, 0, AAL_BYPASS_SHADOW);
+	{
+		struct mtk_drm_private *priv = comp->mtk_crtc->base.dev->dev_private;
+		unsigned int shadow_reg = (priv->data->mmsys_id == MMSYS_MT6785)
+					? DISP_AAL_SHADOW_CTL : DISP_AAL_SHADOW_CTRL;
+
+		if (aal_data->data->need_bypass_shadow)
+			cmdq_pkt_write(handle, comp->cmdq_base, comp->regs_pa + shadow_reg,
+				1, AAL_BYPASS_SHADOW);
+		else
+			cmdq_pkt_write(handle, comp->cmdq_base, comp->regs_pa + shadow_reg,
+				0, AAL_BYPASS_SHADOW);
+	}
 }
 
 void disp_aal_first_cfg(struct mtk_ddp_comp *comp,
