@@ -1242,8 +1242,10 @@ void fgr_update_c_dod(struct mtk_battery *gm)
 
 void fgr_dod_init(struct mtk_battery *gm)
 {
-	int init_swocv = get_ptim_vbat(gm);
-	int ptim_i = get_ptim_i(gm);
+	int init_swocv;
+	int ptim_i;
+	int rac;
+	int ir_comp;
 	int con0_soc = gauge_get_int_property(gm, GAUGE_PROP_CON0_SOC);
 	int con0_uisoc = gauge_get_int_property(gm, GAUGE_PROP_RTC_UI_SOC);
 	int ocv_soc;
@@ -1257,6 +1259,11 @@ void fgr_dod_init(struct mtk_battery *gm)
 	algo->rtc_ui_soc = UNIT_TRANS_100 * con0_uisoc;
 	init_swocv = gauge_get_int_property(gm, GAUGE_PROP_PTIM_BATTERY_VOLTAGE)
 		* 10;
+	ptim_i = get_ptim_i(gm);
+	rac = clamp(get_ptimrac(gm), 0, 300);
+	ir_comp = clamp(clamp(ptim_i, -50000, 50000) * rac / 1000,
+			-1500, 1500);
+	init_swocv += ir_comp;
 	ocv_soc = clamp(OCV_to_SOC_c(gm, init_swocv), 0, 10000);
 
 	if (algo->rtc_ui_soc <= 0 || algo->rtc_ui_soc > 10000 ||
@@ -1276,9 +1283,10 @@ void fgr_dod_init(struct mtk_battery *gm)
 		if ((gm->pl_shutdown_time > 1800 ||
 		     abs(algo->fg_c_d0_soc - ocv_soc) > 1500) &&
 		    abs(ptim_i) < 8000) {
-			bm_info(gm, "[%s]re-anchor to OCV: ocv_soc=%d con0_soc=%d ui=%d shut=%d i=%d\n",
+			bm_info(gm, "[%s]re-anchor to OCV: ocv_soc=%d con0_soc=%d ui=%d shut=%d i=%d rac=%d ir=%d\n",
 				__func__, ocv_soc, algo->fg_c_d0_soc,
-				algo->ui_d0_soc, gm->pl_shutdown_time, ptim_i);
+				algo->ui_d0_soc, gm->pl_shutdown_time,
+				ptim_i, rac, ir_comp);
 			algo->fg_c_d0_soc = ocv_soc;
 			algo->ui_d0_soc = ocv_soc;
 			algo->rtc_ui_soc = ocv_soc;
@@ -1443,6 +1451,9 @@ void fgr_int_end_flow(struct mtk_battery *gm, unsigned int intr_no)
 	case FG_INTR_BAT_INT1_CHECK:
 		ret = sprintf(intr_name, "FG_INTR_COULOMB_C");
 		break;
+	case FG_INTR_KERNEL_CMD:
+		ret = sprintf(intr_name, "FG_INTR_KERNEL_CMD");
+		break;
 	default:
 		ret = sprintf(intr_name, "FG_INTR_UNKNOWN");
 		bm_err(gm, "[Intr_Number_to_Name] unknown intr %d\n",
@@ -1474,7 +1485,8 @@ void fgr_int_end_flow(struct mtk_battery *gm, unsigned int intr_no)
 	else if (algo->soc >= 10000)
 		gauge_set_property(gm, GAUGE_PROP_CON0_SOC, 10000);
 	else
-		gauge_set_property(gm, GAUGE_PROP_CON0_SOC, algo->soc);
+		gauge_set_property(gm, GAUGE_PROP_CON0_SOC,
+				   min(algo->soc + 50, 10000));
 
 	fgr_error_calibration2(gm, intr_no);
 	bm_debug(gm, "[%s][%s]soc:%d, c_soc:%d ui_soc:%d VBAT %d T:[%d C:%d] car:%d\n",
@@ -1541,15 +1553,22 @@ void fgr_bat_int1_handler(struct mtk_battery *gm)
 void fgr_bat_int2_h_handler(struct mtk_battery *gm)
 {
 	int ui_gap_ht = 0;
-	/* int is_charger_exist = get_charger_exist(); */
+	int is_charger_exist = get_charger_exist_gm(gm);
 	int _car;
 	int delta_car_bat0;
+	int delta_used;
+	int next_ui;
 	struct mtk_battery_algo *algo;
 
 	algo = &gm->algo;
 
 	_car = gauge_get_int_property(gm, GAUGE_PROP_COULOMB);
-	delta_car_bat0 = abs(algo->prev_car_bat0 - _car);
+	if (_car <= algo->prev_car_bat0) {
+		fgr_update_uisoc_ht(gm);
+		fgr_update_uisoc_lt(gm);
+		return;
+	}
+	delta_car_bat0 = _car - algo->prev_car_bat0;
 
 	fgr_update_uisoc_threshold(gm);
 	if (algo->ht_gap <= 0)
@@ -1564,20 +1583,31 @@ void fgr_bat_int2_h_handler(struct mtk_battery *gm)
 	if (ui_gap_ht > 100)
 		ui_gap_ht = 100;
 
-	if (ui_gap_ht > 0)
+	if (algo->ui_soc >= 10000) {
+		algo->ui_soc = 10000;
 		algo->prev_car_bat0 = _car;
-
-	if (algo->ui_soc >= 10000)
-		algo->ui_soc = 10000;
-	else {
-		if ((algo->ui_soc + ui_gap_ht) >= 10000)
-			algo->ui_soc = 10000;
-		else
-			algo->ui_soc = algo->ui_soc + ui_gap_ht;
+	} else if (is_charger_exist || algo->ui_soc < algo->soc) {
+		if (ui_gap_ht > 0) {
+			next_ui = min(algo->ui_soc + ui_gap_ht, 10000);
+			if (!is_charger_exist && next_ui > algo->soc) {
+				algo->ui_soc = algo->soc;
+				algo->prev_car_bat0 = _car;
+			} else {
+				algo->ui_soc = next_ui;
+				if (algo->ui_soc >= 10000) {
+					algo->prev_car_bat0 = _car;
+				} else {
+					delta_used = ui_gap_ht * algo->ht_gap /
+						UNIT_TRANS_100;
+					algo->prev_car_bat0 += delta_used;
+					if (algo->prev_car_bat0 > _car)
+						algo->prev_car_bat0 = _car;
+				}
+			}
+		}
+	} else if (ui_gap_ht > 0) {
+		algo->prev_car_bat0 = _car;
 	}
-
-	if (algo->ui_soc >= 10000)
-		algo->ui_soc = 10000;
 
 	fgr_update_uisoc_ht(gm);
 	fgr_update_uisoc_lt(gm);
@@ -1593,12 +1623,18 @@ void fgr_bat_int2_l_handler(struct mtk_battery *gm)
 	int is_charger_exist = get_charger_exist_gm(gm);
 	int _car;
 	int delta_car_bat0;
+	int delta_used;
 	struct mtk_battery_algo *algo;
 
 	algo = &gm->algo;
 
 	_car = gauge_get_int_property(gm, GAUGE_PROP_COULOMB);
-	delta_car_bat0 = abs(algo->prev_car_bat0 - _car);
+	if (_car >= algo->prev_car_bat0) {
+		fgr_update_uisoc_ht(gm);
+		fgr_update_uisoc_lt(gm);
+		return;
+	}
+	delta_car_bat0 = algo->prev_car_bat0 - _car;
 	fgr_update_uisoc_threshold(gm);
 
 	if (algo->lt_gap <= 0)
@@ -1622,15 +1658,25 @@ void fgr_bat_int2_l_handler(struct mtk_battery *gm)
 		ui_gap_lt = 0;
 	}
 
-	if (ui_gap_lt > 0)
-		algo->prev_car_bat0 = _car;
-
 	if (is_charger_exist == true) {
-		if (algo->ui_soc > algo->soc) {
-			if (algo->ui_soc > ui_gap_lt + 100)
-				algo->ui_soc -= ui_gap_lt;
-			else
-				algo->ui_soc = max(algo->soc, 100);
+		if (ui_gap_lt > 0) {
+			int floor_soc = max(algo->soc, 100);
+
+			if (algo->ui_soc > floor_soc) {
+				if (algo->ui_soc - ui_gap_lt <= floor_soc) {
+					algo->ui_soc = floor_soc;
+					algo->prev_car_bat0 = _car;
+				} else {
+					algo->ui_soc -= ui_gap_lt;
+					delta_used = ui_gap_lt * algo->lt_gap /
+						UNIT_TRANS_100;
+					algo->prev_car_bat0 -= delta_used;
+					if (algo->prev_car_bat0 < _car)
+						algo->prev_car_bat0 = _car;
+				}
+			} else {
+				algo->prev_car_bat0 = _car;
+			}
 		}
 	} else {
 		if (algo->ui_soc <= 100) {
@@ -1638,14 +1684,20 @@ void fgr_bat_int2_l_handler(struct mtk_battery *gm)
 				algo->ui_soc = 0;
 			else
 				algo->ui_soc = 100;
-		} else {
-			if ((algo->ui_soc - ui_gap_lt) < 100)
+			if (ui_gap_lt > 0)
+				algo->prev_car_bat0 = _car;
+		} else if (ui_gap_lt > 0) {
+			if ((algo->ui_soc - ui_gap_lt) <= 100) {
 				algo->ui_soc = 100;
-			else
-				algo->ui_soc = algo->ui_soc - ui_gap_lt;
-
-			if (algo->ui_soc < 100)
-				algo->ui_soc = 100;
+				algo->prev_car_bat0 = _car;
+			} else {
+				algo->ui_soc -= ui_gap_lt;
+				delta_used = ui_gap_lt * algo->lt_gap /
+					UNIT_TRANS_100;
+				algo->prev_car_bat0 -= delta_used;
+				if (algo->prev_car_bat0 < _car)
+					algo->prev_car_bat0 = _car;
+			}
 		}
 	}
 	fgr_update_uisoc_ht(gm);
@@ -1699,15 +1751,47 @@ static void fgr_aging_update_on_eoc(struct mtk_battery *gm)
 	new_af = div_s64((s64)measured_qmax * 10000, algo->qmax_t_0ma_tb1);
 	new_af = clamp(new_af, af_min, 10000);
 
-	step = clamp(new_af - algo->aging_factor, -1000, 1000);
+	step = clamp(new_af - algo->aging_factor, -1500, 1500);
 	new_af = clamp(algo->aging_factor + step, af_min, 10000);
-	algo->aging_factor = clamp((algo->aging_factor * 3 + new_af) / 4,
+	algo->aging_factor = clamp((algo->aging_factor + new_af) / 2,
 				   af_min, 10000);
 	fgr_update_quse(gm, 1);
 
 	bm_info(gm, "[%s] delta_car:%d ref_dod:%d meas_qmax:%d nom_qmax:%d af:%d quse:%d\n",
 	       __func__, delta_car, algo->aging_ref_dod, measured_qmax,
 	       algo->qmax_t_0ma_tb1, algo->aging_factor, algo->quse_tb1);
+}
+
+int fgr_set_aging_factor(struct mtk_battery *gm, int val)
+{
+	struct mtk_battery_algo *algo = &gm->algo;
+	int af_min = gm->fg_cust_data.aging_factor_t_min;
+
+	if (af_min < 5000 || af_min > 10000)
+		af_min = 7500;
+	if (val < af_min || val > 10000)
+		return -EINVAL;
+
+	algo->aging_factor = val;
+	algo->aging_ref_valid = false;
+	fgr_update_quse(gm, 1);
+	fgr_update_c_dod(gm);
+	fgr_set_soc_by_vc_mode(gm);
+	fgr_update_fg_bat_int1_threshold(gm);
+	battery_set_property(gm, BAT_PROP_COULOMB_INT_GAP,
+		algo->fg_bat_int1_gap);
+	if (algo->car != algo->prev_car_bat0) {
+		fgr_bat_int2_handler(gm, 0);
+	} else {
+		fgr_update_uisoc_ht(gm);
+		fgr_update_uisoc_lt(gm);
+	}
+	fgr_int_end_flow(gm, FG_INTR_KERNEL_CMD);
+
+	bm_err(gm, "[%s] af:%d quse:%d soc:%d ui_soc:%d car:%d\n",
+	       __func__, algo->aging_factor, algo->quse_tb1,
+	       algo->soc, algo->ui_soc, algo->car);
+	return 0;
 }
 
 static void fgr_chr_full_int_handler(struct mtk_battery *gm)
@@ -1758,8 +1842,12 @@ static void fgr_charger_in_handler(struct mtk_battery *gm)
 		algo->aging_ref_car = algo->car;
 		algo->aging_ref_valid = true;
 	}
-	fgr_update_uisoc_ht(gm);
-	fgr_update_uisoc_lt(gm);
+	if (algo->car != algo->prev_car_bat0) {
+		fgr_bat_int2_handler(gm, 0);
+	} else {
+		fgr_update_uisoc_ht(gm);
+		fgr_update_uisoc_lt(gm);
+	}
 }
 
 static void fgr_charger_out_handler(struct mtk_battery *gm)
@@ -1771,8 +1859,12 @@ static void fgr_charger_out_handler(struct mtk_battery *gm)
 	if (!algo->low_tracking_enable)
 		set_fg_time(gm, 0);
 	fgr_bat_int1_handler(gm);
-	fgr_update_uisoc_ht(gm);
-	fgr_update_uisoc_lt(gm);
+	if (algo->car != algo->prev_car_bat0) {
+		fgr_bat_int2_handler(gm, 0);
+	} else {
+		fgr_update_uisoc_ht(gm);
+		fgr_update_uisoc_lt(gm);
+	}
 }
 
 void fgr_time_handler(struct mtk_battery *gm)
@@ -1923,10 +2015,8 @@ void do_fg_algo(struct mtk_battery *gm, unsigned int intr_num)
 		break;
 	case FG_INTR_KERNEL_CMD:
 		if (gm->is_reset_aging_factor) {
-			gm->algo.aging_factor = 10000;
-			gm->algo.aging_ref_valid = false;
 			gm->is_reset_aging_factor = false;
-			fgr_update_quse(gm, 1);
+			fgr_set_aging_factor(gm, 10000);
 		}
 		break;
 	case FG_INTR_VBAT2_L:
@@ -1980,10 +2070,11 @@ void fgr_set_int1(struct mtk_battery *gm)
 
 	if (algo->soc <= 100)
 		gauge_set_property(gm, GAUGE_PROP_CON0_SOC, 100);
-	else if (algo->soc >= 12000)
+	else if (algo->soc >= 10000)
 		gauge_set_property(gm, GAUGE_PROP_CON0_SOC, 10000);
 	else
-		gauge_set_property(gm, GAUGE_PROP_CON0_SOC, algo->soc);
+		gauge_set_property(gm, GAUGE_PROP_CON0_SOC,
+				   min(algo->soc + 50, 10000));
 
 	bm_debug(gm, "[%s] init set int1 done\n", __func__);
 }

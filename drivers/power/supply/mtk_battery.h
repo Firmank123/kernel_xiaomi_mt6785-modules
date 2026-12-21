@@ -1475,6 +1475,7 @@ extern void reload_battery_zcv_table(struct mtk_battery *gm, int select_zcv);
 extern void battery_algo_init(struct mtk_battery *gm);
 extern void do_fg_algo(struct mtk_battery *gm, unsigned int intr_num);
 extern void fg_bat_temp_int_internal(struct mtk_battery *gm);
+extern int fgr_set_aging_factor(struct mtk_battery *gm, int val);
 /* mtk_battery_algo.c end */
 extern void disable_all_irq(struct mtk_battery *gm);
 
