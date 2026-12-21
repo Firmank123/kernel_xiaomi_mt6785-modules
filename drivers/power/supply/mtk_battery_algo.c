@@ -1276,14 +1276,14 @@ void fgr_dod_init(struct mtk_battery *gm)
 		if ((gm->pl_shutdown_time > 1800 ||
 		     abs(algo->fg_c_d0_soc - ocv_soc) > 1500) &&
 		    abs(ptim_i) < 8000) {
-			bm_err(gm, "[%s]re-anchor to OCV: ocv_soc=%d con0_soc=%d ui=%d shut=%d i=%d\n",
+			bm_info(gm, "[%s]re-anchor to OCV: ocv_soc=%d con0_soc=%d ui=%d shut=%d i=%d\n",
 				__func__, ocv_soc, algo->fg_c_d0_soc,
 				algo->ui_d0_soc, gm->pl_shutdown_time, ptim_i);
 			algo->fg_c_d0_soc = ocv_soc;
 			algo->ui_d0_soc = ocv_soc;
 			algo->rtc_ui_soc = ocv_soc;
 		} else if (abs(algo->ui_d0_soc - algo->fg_c_d0_soc) > 500) {
-			bm_err(gm, "[%s]resync stale rtc_ui_soc %d -> fg_c_d0_soc %d\n",
+			bm_info(gm, "[%s]resync stale rtc_ui_soc %d -> fg_c_d0_soc %d\n",
 				__func__, algo->ui_d0_soc, algo->fg_c_d0_soc);
 			algo->ui_d0_soc = algo->fg_c_d0_soc;
 			algo->rtc_ui_soc = algo->fg_c_d0_soc;
@@ -1705,7 +1705,7 @@ static void fgr_aging_update_on_eoc(struct mtk_battery *gm)
 				   af_min, 10000);
 	fgr_update_quse(gm, 1);
 
-	bm_err(gm, "[%s] delta_car:%d ref_dod:%d meas_qmax:%d nom_qmax:%d af:%d quse:%d\n",
+	bm_info(gm, "[%s] delta_car:%d ref_dod:%d meas_qmax:%d nom_qmax:%d af:%d quse:%d\n",
 	       __func__, delta_car, algo->aging_ref_dod, measured_qmax,
 	       algo->qmax_t_0ma_tb1, algo->aging_factor, algo->quse_tb1);
 }
