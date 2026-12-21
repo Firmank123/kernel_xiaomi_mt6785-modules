@@ -2,6 +2,7 @@
 
 #include <linux/device.h>
 #include <linux/i2c.h>
+#include <linux/jiffies.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
@@ -14,11 +15,12 @@
 #include <tcpci.h>
 #include <tcpm.h>
 
-#include "mtk_rosemary_direct_charge.h"
+#include "mtk_cp_direct_charge.h"
 
 #define XIAOMI_PD_SVID		0x2717
 #define XIAOMI_PD_REQUEST	0x100
 #define XIAOMI_PD_WORDS		4
+#define XIAOMI_PD_VERIFY_WAIT_MS 2500
 
 enum xiaomi_pd_command {
 	XIAOMI_PD_DISCONNECT,
@@ -35,6 +37,7 @@ enum xiaomi_pd_command {
 struct xiaomi_pd_session {
 	u32 generation;
 	u32 response[XIAOMI_PD_WORDS];
+	unsigned long ready_jiffies;
 	u16 svid;
 	u16 id;
 	u8 reply;
@@ -69,6 +72,7 @@ static bool xiaomi_pd_update_session(struct xiaomi_pd_session *session, bool rea
 	if (!ready || changed)
 		*session = (struct xiaomi_pd_session) {
 			.generation = generation,
+			.ready_jiffies = ready ? jiffies : 0,
 			.ready = ready,
 			.reply = ready ? XIAOMI_PD_CONNECT : XIAOMI_PD_DISCONNECT,
 		};
@@ -719,7 +723,7 @@ static int xiaomi_pd_probe(struct platform_device *pdev)
 }
 
 static const struct of_device_id xiaomi_pd_of_match[] = {
-	{ .compatible = "xiaomi,rosemary-pd-auth" },
+	{ .compatible = "xiaomi,cp-pd-auth" },
 	{ }
 };
 MODULE_DEVICE_TABLE(of, xiaomi_pd_of_match);
@@ -732,31 +736,94 @@ static struct platform_driver xiaomi_pd_driver = {
 	},
 };
 
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
-static u32 xiaomi_pd_verified_generation(struct xiaomi_pd_auth *pd)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
+static int xiaomi_pd_has_pps_pdo(const struct tcpm_power_cap *caps)
+{
+	unsigned int i;
+
+	for (i = 0; i < min_t(unsigned int, caps->cnt, ARRAY_SIZE(caps->pdos)); i++) {
+		u32 pdo = caps->pdos[i];
+		int min_mv, max_mv, max_ma;
+
+		if (PDO_TYPE(pdo) != PDO_TYPE_APDO || APDO_TYPE(pdo) != APDO_TYPE_PPS)
+			continue;
+		min_mv = APDO_PPS_EXTRACT_MIN_VOLT(pdo);
+		max_mv = APDO_PPS_EXTRACT_MAX_VOLT(pdo);
+		max_ma = APDO_PPS_EXTRACT_CURR(pdo);
+		if ((min_mv == 3300 || min_mv == 3600) && max_mv == 11000 &&
+		    max_ma >= CP_BQ_MAX_PPS_MA)
+			return i + 1;
+	}
+	return -EOPNOTSUPP;
+}
+
+static u32 xiaomi_pd_session_generation(struct xiaomi_pd_auth *pd, bool *verified,
+					bool allow_unverified)
 {
 	u32 generation;
+	bool is_verified;
+	bool wait_verify;
 
 	mutex_lock(&pd->state_lock);
 	generation = tcpc_pd_session_id(pd->tcpc);
 	if (!xiaomi_pd_session_active(&pd->session, generation) ||
-	    !pd->session.verified || pd->session.verifying)
+	    pd->session.verifying) {
 		generation = 0;
+		is_verified = false;
+		wait_verify = false;
+	} else {
+		is_verified = pd->session.verified;
+		wait_verify = !is_verified &&
+			      (pd->session.svid == 0 ||
+			       pd->session.svid == XIAOMI_PD_SVID) &&
+			      time_before(jiffies,
+					  pd->session.ready_jiffies +
+					  msecs_to_jiffies(XIAOMI_PD_VERIFY_WAIT_MS));
+		if (!is_verified && (!allow_unverified || wait_verify))
+			generation = 0;
+	}
 	mutex_unlock(&pd->state_lock);
+	if (verified)
+		*verified = is_verified;
 	return generation;
 }
 
-u32 xiaomi_pd_direct_session(struct platform_device *pdev)
+u32 xiaomi_pd_direct_session(struct platform_device *pdev, bool *verified)
 {
+	struct tcpm_power_cap caps;
 	struct xiaomi_pd_auth *pd;
 	u32 generation = 0;
+	bool is_verified = false;
 
 	device_lock(&pdev->dev);
 	pd = platform_get_drvdata(pdev);
-	if (pdev->dev.driver == &xiaomi_pd_driver.driver && pd)
-		generation = xiaomi_pd_verified_generation(pd);
+	if (pdev->dev.driver == &xiaomi_pd_driver.driver && pd) {
+		generation = xiaomi_pd_session_generation(pd, &is_verified, true);
+		if (generation && !is_verified) {
+			if (tcpm_inquire_pd_source_cap(pd->tcpc, &caps) != TCPM_SUCCESS ||
+			    xiaomi_pd_has_pps_pdo(&caps) < 0)
+				generation = 0;
+		}
+	}
 	device_unlock(&pdev->dev);
+	if (verified)
+		*verified = is_verified;
 	return generation;
+}
+
+bool xiaomi_pd_is_verified(struct platform_device *pdev)
+{
+	struct xiaomi_pd_auth *pd;
+	bool is_verified = false;
+
+	if (!pdev)
+		return false;
+	device_lock(&pdev->dev);
+	pd = platform_get_drvdata(pdev);
+	if (pdev->dev.driver == &xiaomi_pd_driver.driver && pd)
+		xiaomi_pd_session_generation(pd, &is_verified, false);
+	device_unlock(&pdev->dev);
+	return is_verified;
 }
 
 static int xiaomi_pd_find_direct_pdo(const struct tcpm_power_cap *caps, bool pps, int mv, int ma)
@@ -778,7 +845,7 @@ static int xiaomi_pd_find_direct_pdo(const struct tcpm_power_cap *caps, bool pps
 		max_mv = APDO_PPS_EXTRACT_MAX_VOLT(pdo);
 		max_ma = APDO_PPS_EXTRACT_CURR(pdo);
 		if ((min_mv == 3300 || min_mv == 3600) && max_mv == 11000 &&
-		    max_ma >= ROSEMARY_BQ_MAX_PPS_MA &&
+		    max_ma >= CP_BQ_MAX_PPS_MA &&
 		    mv >= min_mv && mv <= max_mv && ma <= max_ma)
 			return i + 1;
 	}
@@ -802,7 +869,7 @@ static int xiaomi_pd_direct_contract(struct platform_device *pdev, u32 session, 
 	if (!pd)
 		goto unlock_device;
 	mutex_lock(&pd->request_lock);
-	if (pps && xiaomi_pd_verified_generation(pd) != session) {
+	if (pps && xiaomi_pd_session_generation(pd, NULL, true) != session) {
 		ret = -ESTALE;
 		goto unlock_request;
 	}
@@ -849,7 +916,7 @@ unlock_device:
 int xiaomi_pd_direct_request(struct platform_device *pdev, u32 session, int mv, int ma)
 {
 	if (!session || mv < 3300 || mv > 11000 ||
-	    ma <= 0 || ma > ROSEMARY_BQ_MAX_PPS_MA)
+	    ma <= 0 || ma > CP_BQ_MAX_PPS_MA)
 		return -EINVAL;
 	return xiaomi_pd_direct_contract(pdev, session, mv, ma, false);
 }

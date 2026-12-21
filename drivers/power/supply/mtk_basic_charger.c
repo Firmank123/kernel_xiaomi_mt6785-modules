@@ -58,6 +58,9 @@
 #include <linux/reboot.h>
 
 #include "mtk_charger.h"
+#include "mtk_cp_policy.h"
+
+extern int mtk_cp_effective_fcc_ua(void);
 
 /* TN Begin modified by hao.jia/809321 20240729 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
@@ -696,6 +699,11 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 		pdata_dvchg->thermal_input_current_limit;
 
 done:
+	/* 4.19 normal charging: JEITA, step charging and thermal share one FCC */
+	pdata->charging_current_limit =
+		min_t(int, pdata->charging_current_limit,
+		      mtk_cp_effective_fcc_ua());
+
 	if (limit_pd && pdata->input_current_limit > 0)
 		pdata->input_current_limit = min_t(u32, pdata->input_current_limit,
 						  info->data.pd_fallback_input_current);

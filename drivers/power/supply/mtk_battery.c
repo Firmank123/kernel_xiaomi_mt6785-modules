@@ -29,7 +29,7 @@
 #include <net/sock.h>		/* netlink */
 #include <linux/suspend.h>
 #include "mtk_battery.h"
-#include "mtk_rosemary_direct_charge.h"
+#include "mtk_cp_direct_charge.h"
 #include "mtk_battery_table.h"
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 #include <mt-plat/aee.h>
@@ -1001,7 +1001,7 @@ int force_get_tbat_internal(struct mtk_battery *gm)
 	return battery_sample_tbat(gm, false);
 }
 
-#if IS_ENABLED(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE)
+#if IS_ENABLED(CONFIG_MTK_CP_DIRECT_CHARGE)
 int mtk_battery_get_fresh_temp(void)
 {
 	struct mtk_battery *gm = get_mtk_battery();

@@ -17,7 +17,7 @@ else
 obj-$(CONFIG_MTK_CHARGER) += mtk_charger_framework.o mtk_pd_charging.o charger_class.o adapter_class.o mtk_charger_algorithm_class.o mtk_pd_adapter.o mtk_ufcs_adapter.o
 endif
 mtk_charger_framework-y := mtk_charger.o mtk_charger_intf.o mtk_basic_charger.o mtk_pulse_charger.o mtk_adapter_switch.o
-mtk_charger_framework-$(CONFIG_MTK_ROSEMARY_BQ_DIRECT_CHARGE) += mtk_rosemary_direct_charge.o
+mtk_charger_framework-$(CONFIG_MTK_CP_DIRECT_CHARGE) += mtk_cp_direct_charge.o
 
 mtk_pd_charging-objs := mtk_pd.o mtk_pd_hal.o
 obj-$(CONFIG_CHARGER_RT9465)	+= rt9465.o

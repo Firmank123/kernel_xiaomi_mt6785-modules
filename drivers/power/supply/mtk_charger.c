@@ -65,7 +65,8 @@
 
 #include "mtk_charger.h"
 #include "mtk_battery.h"
-#include "mtk_rosemary_direct_charge.h"
+#include "mtk_cp_direct_charge.h"
+#include "mtk_cp_policy.h"
 
 /* TN Begin modified by hao.jia/809321 20240729 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
@@ -161,6 +162,79 @@ static bool sw_jeita_enter_cv2 = false;
 #define IGNORE_CURRENT_CHECK_TIME_MAX 5
 #endif /* CONFIG_OEM_TINNO_CHARGER */
 /* TN End modified by jirui.li/860702 20240904 CR/EKLAMU-1339 */
+
+/* 4.19 normal charging policy */
+#define CP_FCC_VOTER_MAX		5
+#define CP_THERMAL_TABLE_MAX		16
+#define CP_THERMAL_LEVEL_CP_MAX		13
+#define CP_THERMAL_FCC_CP_EXIT_UA	800000
+#define CP_FFC_EOC_WARM_HY		2
+
+enum cp_fcc_voter {
+	CP_FCC_STEPCHG = 0,
+	CP_FCC_JEITA,
+	CP_FCC_THERMAL,
+	CP_FCC_BQ,
+	CP_FCC_BAT_VERIFY,
+};
+
+struct cp_thermal_table {
+	int len;
+	u32 ua[CP_THERMAL_TABLE_MAX];
+};
+
+static int cp_fcc_voters[CP_FCC_VOTER_MAX];
+static enum jeita_band jeita_state;
+static bool jeita_state_valid;
+/* 4.19 temp_*_fcc JEITA bands; 0 keeps the policy default. */
+static int jeita_fcc_dt[JEITA_BELOW_T0 + 1];
+static bool cp_ffc_active;
+static bool cp_enable_ffc;
+static bool cp_enable_vote;
+static int jeita_temp_t1p5_to_t2_cv;
+static int jeita_temp_t1_to_t1p5_cv;
+static int jeita_tn1_to_t0_cv;
+static int cp_ffc_cv = 4480000;
+static int cp_non_ffc_cv = 4450000;
+static int cp_ffc_ieoc = 550000;
+static int cp_non_ffc_ieoc = 200000;
+static int cp_ffc_ieoc_warm = 600000;
+static int cp_ffc_ieoc_warm_temp = 35;
+static bool cp_ffc_eoc_warm;
+static int cp_last_eoc = -1;
+static int cp_step_a;
+static int cp_step_b;
+static int cp_step_hy_down_a;
+static int cp_step_hy_down_b;
+static int cp_current_a;
+static int cp_current_b;
+static int cp_current_max;
+static int cp_step_flag;
+static int cp_fcc_batt_unverify_ua = 2000000;
+static bool cp_batt_verified = true;
+static bool cp_batt_verify_logged;
+static struct power_supply *cp_batt_verify_psy;
+static struct cp_thermal_table cp_thermal_dcp;
+static struct cp_thermal_table cp_thermal_qc2;
+static struct cp_thermal_table cp_thermal_qc3;
+static struct cp_thermal_table cp_thermal_qc3_classb;
+static struct cp_thermal_table cp_thermal_qc3p5;
+static struct cp_thermal_table cp_thermal_pd_base;
+static int cp_system_temp_level;
+static bool cp_thermal_input_active;
+
+int mtk_cp_effective_fcc_ua(void)
+{
+	int cap;
+
+	if (!cp_enable_vote)
+		return INT_MAX;
+
+	cap = cp_current_max > 0 ? cp_current_max : INT_MAX;
+
+	return effective_fcc_ua(cp_fcc_voters,
+				ARRAY_SIZE(cp_fcc_voters), cap);
+}
 #ifdef MODULE
 static char __chg_cmdline[COMMAND_LINE_SIZE];
 static char *chg_cmdline = __chg_cmdline;
@@ -250,7 +324,7 @@ int _mtk_enable_charging(struct mtk_charger *info,
 	bool en)
 {
 	chr_debug("%s en:%d\n", __func__, en);
-	if (en && rosemary_bq_owns_port(info))
+	if (en && cp_owns_port(info))
 		return 0;
 	if (info->algo.enable_charging != NULL)
 		return info->algo.enable_charging(info, en);
@@ -260,6 +334,116 @@ int _mtk_enable_charging(struct mtk_charger *info,
 int mtk_charger_notifier(struct mtk_charger *info, int event)
 {
 	return srcu_notifier_call_chain(&info->evt_nh, event, NULL);
+}
+
+static void cp_parse_thermal_table(struct device_node *np,
+				   const char *name,
+				   struct cp_thermal_table *table)
+{
+	int len = of_property_count_u32_elems(np, name);
+
+	if (len <= 0) {
+		table->len = 0;
+		return;
+	}
+	if (len > CP_THERMAL_TABLE_MAX)
+		len = CP_THERMAL_TABLE_MAX;
+	if (of_property_read_u32_array(np, name, table->ua, len) == 0)
+		table->len = len;
+	else
+		table->len = 0;
+}
+
+static void cp_parse_dt(struct mtk_charger *info,
+			struct device_node *np)
+{
+	struct cp_thermal_table *tables[] = {
+		&cp_thermal_dcp, &cp_thermal_qc2,
+		&cp_thermal_qc3, &cp_thermal_qc3_classb,
+		&cp_thermal_qc3p5, &cp_thermal_pd_base,
+	};
+	const char *table_names[] = {
+		"qcom,thermal-mitigation-dcp",
+		"qcom,thermal-mitigation-qc2",
+		"qcom,thermal-mitigation-qc3",
+		"qcom,thermal-mitigation-qc3-classb",
+		"qcom,thermal-mitigation-qc3p5",
+		"qcom,thermal-mitigation-pd-base",
+	};
+	u32 val = 0;
+	int i;
+
+	cp_enable_vote = of_property_read_bool(np, "enable_vote") ||
+		of_property_read_bool(np, "enable-vote");
+	cp_enable_ffc = of_property_read_bool(np, "enable_ffc") ||
+		of_property_read_bool(np, "enable-ffc");
+
+	if (of_property_read_u32(np, "ffc_cv", &val) >= 0)
+		cp_ffc_cv = val;
+	if (of_property_read_u32(np, "non_ffc_cv", &val) >= 0)
+		cp_non_ffc_cv = val;
+	if (of_property_read_u32(np, "ffc_ieoc", &val) >= 0)
+		cp_ffc_ieoc = val;
+	if (of_property_read_u32(np, "non_ffc_ieoc", &val) >= 0)
+		cp_non_ffc_ieoc = val;
+	if (of_property_read_u32(np, "ffc_ieoc_warm", &val) >= 0)
+		cp_ffc_ieoc_warm = val;
+	if (of_property_read_u32(np, "ffc_ieoc_warm_temp_thres", &val) >= 0)
+		cp_ffc_ieoc_warm_temp = val;
+	if (of_property_read_u32(np, "mi,fcc-batt-unverify-ua", &val) >= 0)
+		cp_fcc_batt_unverify_ua = val;
+
+	/*
+	 * The 4.19 DT expresses the step thresholds in uV while
+	 * get_battery_voltage() reports mV here, so convert once at parse time.
+	 */
+	if (of_property_read_u32(np, "step_a", &val) >= 0)
+		cp_step_a = val / 1000;
+	if (of_property_read_u32(np, "step_b", &val) >= 0)
+		cp_step_b = val / 1000;
+	if (of_property_read_u32(np, "step_hy_down_a", &val) >= 0)
+		cp_step_hy_down_a = val / 1000;
+	if (of_property_read_u32(np, "step_hy_down_b", &val) >= 0)
+		cp_step_hy_down_b = val / 1000;
+	if (of_property_read_u32(np, "current_a", &val) >= 0)
+		cp_current_a = val;
+	if (of_property_read_u32(np, "current_b", &val) >= 0)
+		cp_current_b = val;
+	if (of_property_read_u32(np, "current_max", &val) >= 0)
+		cp_current_max = val;
+
+	/* Prefer the specific 4.19 names, keep the old T1/T2 property as fallback */
+	if (of_property_read_u32(np, "jeita_temp_t1p5_to_t2_cv", &val) >= 0)
+		jeita_temp_t1p5_to_t2_cv = val;
+	else
+		jeita_temp_t1p5_to_t2_cv =
+			info->data.jeita_temp_t1_to_t2_cv;
+	if (of_property_read_u32(np, "jeita_temp_t1_to_t1p5_cv", &val) >= 0)
+		jeita_temp_t1_to_t1p5_cv = val;
+	else
+		jeita_temp_t1_to_t1p5_cv =
+			info->data.jeita_temp_t1_to_t2_cv;
+	if (of_property_read_u32(np, "jeita_temp_tn1_to_t0_cv", &val) >= 0)
+		jeita_tn1_to_t0_cv = val;
+	else
+		jeita_tn1_to_t0_cv = info->data.jeita_temp_t0_to_t1_cv;
+
+	/* 4.19 SW JEITA FCC bands, used by the JEITA FCC voter. */
+	if (of_property_read_u32(np, "temp_t3_to_t4_fcc", &val) >= 0)
+		jeita_fcc_dt[JEITA_T3_T4] = val;
+	if (of_property_read_u32(np, "temp_t2_to_t3_fcc", &val) >= 0)
+		jeita_fcc_dt[JEITA_T2_T3] = val;
+	if (of_property_read_u32(np, "temp_t1p5_to_t2_fcc", &val) >= 0)
+		jeita_fcc_dt[JEITA_T1P5_T2] = val;
+	if (of_property_read_u32(np, "temp_t1_to_t1p5_fcc", &val) >= 0)
+		jeita_fcc_dt[JEITA_T1_T1P5] = val;
+	if (of_property_read_u32(np, "temp_t0_to_t1_fcc", &val) >= 0)
+		jeita_fcc_dt[JEITA_T0_T1] = val;
+	if (of_property_read_u32(np, "temp_tn1_to_t0_fcc", &val) >= 0)
+		jeita_fcc_dt[JEITA_TN1_T0] = val;
+
+	for (i = 0; i < ARRAY_SIZE(tables); i++)
+		cp_parse_thermal_table(np, table_names[i], tables[i]);
 }
 
 static void mtk_charger_parse_dt(struct mtk_charger *info,
@@ -462,6 +646,8 @@ static void mtk_charger_parse_dt(struct mtk_charger *info,
 			JEITA_TEMP_BELOW_T0_CV);
 		info->data.jeita_temp_below_t0_cv = JEITA_TEMP_BELOW_T0_CV;
 	}
+
+	cp_parse_dt(info, np);
 
 	if (of_property_read_u32(np, "temp_t4_thres", &val) >= 0)
 		info->data.temp_t4_thres = val;
@@ -879,7 +1065,7 @@ static void mtk_charger_start_timer(struct mtk_charger *info, unsigned int poll_
 		ktime = ktime_add(ktime, ktime_set(info->polling_interval, 0));
 	info->endtime = ktime_to_timespec64(ktime);
 
-	chr_err("%s: alarm timer start:%d, %lld %ld\n", __func__, ret,
+	chr_debug("%s: alarm timer start:%d, %lld %ld\n", __func__, ret,
 		info->endtime.tv_sec, info->endtime.tv_nsec);
 	alarm_start(&info->charger_timer, ktime);
 }
@@ -951,13 +1137,297 @@ static void check_dynamic_mivr(struct mtk_charger *info)
 }
 
 /* sw jeita */
+static int jeita_six_state(enum jeita_band state)
+{
+	switch (state) {
+	case JEITA_ABOVE_T4:
+		return TEMP_ABOVE_T4;
+	case JEITA_T3_T4:
+		return TEMP_T3_TO_T4;
+	case JEITA_T2_T3:
+		return TEMP_T2_TO_T3;
+	case JEITA_T1P5_T2:
+	case JEITA_T1_T1P5:
+		return TEMP_T1_TO_T2;
+	case JEITA_T0_T1:
+		return TEMP_T0_TO_T1;
+	case JEITA_TN1_T0:
+	case JEITA_BELOW_T0:
+	default:
+		return TEMP_BELOW_T0;
+	}
+}
+
+/* SW JEITA FCC band: the DT value when present, else the policy default. */
+static int jeita_fcc_band_ua(enum jeita_band state)
+{
+	if (state <= JEITA_BELOW_T0 && jeita_fcc_dt[state] > 0)
+		return jeita_fcc_dt[state];
+	return jeita_fcc_ua(state);
+}
+
+static bool cp_battery_verified(void)
+{
+	union power_supply_propval val = {0,};
+	int ret;
+
+	if (!cp_batt_verify_psy)
+		cp_batt_verify_psy = power_supply_get_by_name("batt_verify");
+	if (!cp_batt_verify_psy) {
+		if (!cp_batt_verify_logged) {
+			chr_info("batt_verify unavailable, assume battery verified\n");
+			cp_batt_verify_logged = true;
+		}
+		return true;
+	}
+
+	ret = power_supply_get_property(cp_batt_verify_psy,
+					POWER_SUPPLY_PROP_AUTHENTIC, &val);
+	if (ret < 0) {
+		if (!cp_batt_verify_logged) {
+			chr_info("batt_verify authentic unavailable (%d), assume verified\n",
+				 ret);
+			cp_batt_verify_logged = true;
+		}
+		return true;
+	}
+
+	return !!val.intval;
+}
+
+static bool cp_pd_pps_attached(struct mtk_charger *info)
+{
+	if (info->select_adapter != info->adapter_dev[PD])
+		return false;
+
+	return adapter_dev_get_property(info->select_adapter, CAP_TYPE) ==
+	       MTK_PD_APDO;
+}
+
+/* 4.19 gate: PD_AUTHENTICATION || HVDCP_3P5. */
+static bool cp_ffc_allowed(struct mtk_charger *info)
+{
+	return cp_pd_pps_attached(info) && cp_pd_is_verified(info);
+}
+
+static void cp_ffc_update(struct mtk_charger *info)
+{
+	int temp = info->battery_temp;
+	bool active;
+
+	if (!cp_enable_ffc || !cp_ffc_allowed(info) ||
+	    !cp_batt_verified || get_uisoc(info) >= 95) {
+		cp_ffc_active = false;
+		return;
+	}
+
+	if (cp_ffc_active)
+		active = temp <= JEITA_T3_C &&
+			 temp > JEITA_T2_C;
+	else
+		active = temp <= JEITA_T3_RECOVER_C &&
+			 temp > JEITA_T2_RECOVER_C;
+
+	cp_ffc_active = active;
+}
+
+static void cp_update_eoc(struct mtk_charger *info)
+{
+	int eoc;
+
+	if (!cp_enable_ffc)
+		return;
+
+	if (cp_ffc_active) {
+		/* 4.19: raise EOC when warm, recover after a 2 degree drop */
+		if (info->battery_temp > cp_ffc_ieoc_warm_temp &&
+		    info->battery_temp <= JEITA_T3_C)
+			cp_ffc_eoc_warm = true;
+		else if (info->battery_temp <=
+			 cp_ffc_ieoc_warm_temp - CP_FFC_EOC_WARM_HY)
+			cp_ffc_eoc_warm = false;
+		eoc = cp_ffc_eoc_warm ? cp_ffc_ieoc_warm : cp_ffc_ieoc;
+	} else {
+		cp_ffc_eoc_warm = false;
+		eoc = cp_non_ffc_ieoc;
+	}
+
+	if (eoc == cp_last_eoc)
+		return;
+	if (charger_dev_set_eoc_current(info->chg1_dev, eoc) >= 0) {
+		cp_last_eoc = eoc;
+		chr_info("eoc set to %d uA (ffc %d)\n", eoc, cp_ffc_active);
+	}
+}
+
+static void cp_step_charge_update(struct mtk_charger *info)
+{
+	int vbat = get_battery_voltage(info);
+
+	if (!cp_step_a || !cp_step_b) {
+		cp_fcc_voters[CP_FCC_STEPCHG] = -1;
+		return;
+	}
+
+	switch (cp_step_flag) {
+	case 2:
+		if (vbat < cp_step_b - cp_step_hy_down_b) {
+			cp_step_flag = 1;
+			cp_fcc_voters[CP_FCC_STEPCHG] = cp_current_a;
+		} else {
+			cp_fcc_voters[CP_FCC_STEPCHG] = cp_current_b;
+		}
+		break;
+	case 1:
+		if (vbat < cp_step_a - cp_step_hy_down_a) {
+			cp_step_flag = 0;
+			cp_fcc_voters[CP_FCC_STEPCHG] = -1;
+		} else {
+			cp_fcc_voters[CP_FCC_STEPCHG] = cp_current_a;
+		}
+		break;
+	default:
+		if (vbat > cp_step_b) {
+			cp_step_flag = 2;
+			cp_fcc_voters[CP_FCC_STEPCHG] = cp_current_b;
+		} else if (vbat > cp_step_a) {
+			cp_step_flag = 1;
+			cp_fcc_voters[CP_FCC_STEPCHG] = cp_current_a;
+		} else {
+			cp_fcc_voters[CP_FCC_STEPCHG] = -1;
+		}
+		break;
+	}
+}
+
+/*
+ * Map the 6.6 charger type to the 4.19 QC class. QC3 class B and the 27 W
+ * row need HVDCP3 classification, which this tree does not report, so those
+ * limits stay DT-only. The OEM types live in tinno_charger.h.
+ */
+int mtk_cp_qc_type(struct mtk_charger *info)
+{
+#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
+	switch (info->chr_type) {
+	case POWER_SUPPLY_TYPE_USB_QC2:
+		return CP_QC2;
+	case POWER_SUPPLY_TYPE_USB_QC3:
+		return CP_QC3;
+	case POWER_SUPPLY_TYPE_USB_QC3P:
+		return CP_QC3P;
+	default:
+		break;
+	}
+	/*
+	 * The 18 W path reports DCP on chr_type while ext_chr_type carries
+	 * the QC class, so check it independently of chr_type.
+	 */
+	switch (info->ext_chr_type) {
+	case POWER_SUPPLY_TYPE_USB_QC2:
+		return CP_QC2;
+	case POWER_SUPPLY_TYPE_USB_QC3:
+		return CP_QC3;
+	case POWER_SUPPLY_TYPE_USB_QC3P:
+		return CP_QC3P;
+	default:
+		break;
+	}
+#else
+	(void)info;
+#endif /* CONFIG_OEM_TINNO_CHARGER */
+	return CP_QC_NONE;
+}
+
+static struct cp_thermal_table *cp_get_thermal_table(struct mtk_charger *info)
+{
+	/*
+	 * In 6.6, get_charger_type() reflects BC1.2 (e.g. DCP/CHARGING_HOST),
+	 * while select_adapter tracks negotiated USB-PD. Check select_adapter
+	 * first so PD/PPS uses the PD thermal table instead of clamping to the
+	 * 2 A DCP input-current limit.
+	 */
+	if ((info->adapter_dev[PD] &&
+	     READ_ONCE(info->select_adapter) == info->adapter_dev[PD]) ||
+	    get_charger_type(info) == POWER_SUPPLY_TYPE_USB_PD)
+		return &cp_thermal_pd_base;
+
+	if (get_charger_type(info) == POWER_SUPPLY_TYPE_USB_DCP)
+		return &cp_thermal_dcp;
+
+#if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
+	switch (info->chr_type) {
+	case POWER_SUPPLY_TYPE_USB_QC2:
+		return &cp_thermal_qc2;
+	case POWER_SUPPLY_TYPE_USB_QC3:
+		return &cp_thermal_qc3;
+	case POWER_SUPPLY_TYPE_USB_QC3P:
+		return &cp_thermal_qc3p5;
+	default:
+		break;
+	}
+#endif /* CONFIG_OEM_TINNO_CHARGER */
+
+	return &cp_thermal_dcp;
+}
+
+static void cp_thermal_clear_input(struct mtk_charger *info)
+{
+	if (cp_thermal_input_active) {
+		info->chg_data[CHG1_SETTING].thermal_input_current_limit = -1;
+		cp_thermal_input_active = false;
+	}
+}
+
+static void cp_thermal_update(struct mtk_charger *info)
+{
+	struct cp_thermal_table *table;
+	int level;
+
+	if (cp_system_temp_level >= CP_THERMAL_LEVEL_CP_MAX) {
+		cp_thermal_clear_input(info);
+		cp_fcc_voters[CP_FCC_THERMAL] = CP_THERMAL_FCC_CP_EXIT_UA;
+		return;
+	}
+
+	table = cp_get_thermal_table(info);
+	if (!table->len) {
+		cp_thermal_clear_input(info);
+		cp_fcc_voters[CP_FCC_THERMAL] = -1;
+		return;
+	}
+
+	level = min_t(int, cp_system_temp_level, table->len - 1);
+	if (table == &cp_thermal_dcp || table == &cp_thermal_qc2) {
+		/* 4.19 limits input current for DCP and QC2 */
+		info->chg_data[CHG1_SETTING].thermal_input_current_limit =
+			(int)table->ua[level];
+		cp_thermal_input_active = true;
+		cp_fcc_voters[CP_FCC_THERMAL] = -1;
+	} else {
+		cp_thermal_clear_input(info);
+		cp_fcc_voters[CP_FCC_THERMAL] = (int)table->ua[level];
+	}
+}
+
+static void cp_exit_update(struct mtk_charger *info)
+{
+	bool exit_cp = cp_system_temp_level >= CP_THERMAL_LEVEL_CP_MAX;
+
+	if (exit_cp != info->cp_exit) {
+		WRITE_ONCE(info->cp_exit, exit_cp);
+		chr_info("thermal %s CP (level %d)\n",
+			 exit_cp ? "exit" : "enter", cp_system_temp_level);
+	}
+}
+
 void do_sw_jeita_state_machine(struct mtk_charger *info)
 {
 	struct sw_jeita_data *sw_jeita;
+	enum jeita_band next;
+	int cv;
 
 	sw_jeita = &info->sw_jeita;
 	sw_jeita->pre_sm = sw_jeita->sm;
-	sw_jeita->charging = true;
 
 /* TN Begin modified by xinjun.lu/860715 20240904 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
@@ -968,110 +1438,69 @@ void do_sw_jeita_state_machine(struct mtk_charger *info)
 #endif /* CONFIG_OEM_TINNO_CHARGER */
 /* TN End modified by xinjun.lu/860715 20240904 CR/EKLAMU-202 */
 
-	/* JEITA battery temp Standard */
-	if (info->battery_temp >= info->data.temp_t4_thres) {
-		chr_err("[SW_JEITA] Battery Over high Temperature(%d) !!\n",
-			info->data.temp_t4_thres);
-
-		sw_jeita->sm = TEMP_ABOVE_T4;
-		sw_jeita->charging = false;
-	} else if (info->battery_temp > info->data.temp_t3_thres) {
-		/* control 45 degree to normal behavior */
-		if ((sw_jeita->sm == TEMP_ABOVE_T4)
-		    && (info->battery_temp
-			>= info->data.temp_t4_thres_minus_x_degree)) {
-			chr_err("[SW_JEITA] Battery Temperature between %d and %d,not allow charging yet!!\n",
-				info->data.temp_t4_thres_minus_x_degree,
-				info->data.temp_t4_thres);
-
-			sw_jeita->charging = false;
-		} else {
-			chr_err("[SW_JEITA] Battery Temperature between %d and %d !!\n",
-				info->data.temp_t3_thres,
-				info->data.temp_t4_thres);
-
-			sw_jeita->sm = TEMP_T3_TO_T4;
-		}
-	} else if (info->battery_temp >= info->data.temp_t2_thres) {
-		if (((sw_jeita->sm == TEMP_T3_TO_T4)
-		     && (info->battery_temp
-			 >= info->data.temp_t3_thres_minus_x_degree))
-		    || ((sw_jeita->sm == TEMP_T1_TO_T2)
-			&& (info->battery_temp
-			    <= info->data.temp_t2_thres_plus_x_degree))) {
-			chr_err("[SW_JEITA] Battery Temperature not recovery to normal temperature charging mode yet!!\n");
-		} else {
-			chr_err("[SW_JEITA] Battery Normal Temperature between %d and %d !!\n",
-				info->data.temp_t2_thres,
-				info->data.temp_t3_thres);
-			sw_jeita->sm = TEMP_T2_TO_T3;
-		}
-	} else if (info->battery_temp >= info->data.temp_t1_thres) {
-		if ((sw_jeita->sm == TEMP_T0_TO_T1
-		     || sw_jeita->sm == TEMP_BELOW_T0)
-		    && (info->battery_temp
-			<= info->data.temp_t1_thres_plus_x_degree)) {
-			if (sw_jeita->sm == TEMP_T0_TO_T1) {
-				chr_err("[SW_JEITA] Battery Temperature between %d and %d !!\n",
-					info->data.temp_t1_thres_plus_x_degree,
-					info->data.temp_t2_thres);
-			}
-			if (sw_jeita->sm == TEMP_BELOW_T0) {
-				chr_err("[SW_JEITA] Battery Temperature between %d and %d,not allow charging yet!!\n",
-					info->data.temp_t1_thres,
-					info->data.temp_t1_thres_plus_x_degree);
-				sw_jeita->charging = false;
-			}
-		} else {
-			chr_err("[SW_JEITA] Battery Temperature between %d and %d !!\n",
-				info->data.temp_t1_thres,
-				info->data.temp_t2_thres);
-
-			sw_jeita->sm = TEMP_T1_TO_T2;
-		}
-	} else if (info->battery_temp >= info->data.temp_t0_thres) {
-		if ((sw_jeita->sm == TEMP_BELOW_T0)
-		    && (info->battery_temp
-			<= info->data.temp_t0_thres_plus_x_degree)) {
-			chr_err("[SW_JEITA] Battery Temperature between %d and %d,not allow charging yet!!\n",
-				info->data.temp_t0_thres,
-				info->data.temp_t0_thres_plus_x_degree);
-
-			sw_jeita->charging = false;
-		} else {
-			chr_err("[SW_JEITA] Battery Temperature between %d and %d !!\n",
-				info->data.temp_t0_thres,
-				info->data.temp_t1_thres);
-
-			sw_jeita->sm = TEMP_T0_TO_T1;
-		}
-	} else {
-		chr_err("[SW_JEITA] Battery below low Temperature(%d) !!\n",
-			info->data.temp_t0_thres);
-		sw_jeita->sm = TEMP_BELOW_T0;
-		sw_jeita->charging = false;
+	if (!jeita_state_valid) {
+		jeita_state = JEITA_T2_T3;
+		jeita_state_valid = true;
 	}
+	next = jeita_next(jeita_state, info->battery_temp);
+	jeita_state = next;
+
+	sw_jeita->charging = jeita_charging_allowed(next);
+	sw_jeita->sm = jeita_six_state(next);
+
+	cp_batt_verified = cp_battery_verified();
+	cp_ffc_update(info);
+	cp_update_eoc(info);
+	cp_exit_update(info);
 
 	/* set CV after temperature changed */
-	/* In normal range, we adjust CV dynamically */
-	if (sw_jeita->sm != TEMP_T2_TO_T3) {
-		if (sw_jeita->sm == TEMP_ABOVE_T4)
-			sw_jeita->cv = info->data.jeita_temp_above_t4_cv;
-		else if (sw_jeita->sm == TEMP_T3_TO_T4)
-			sw_jeita->cv = info->data.jeita_temp_t3_to_t4_cv;
-		else if (sw_jeita->sm == TEMP_T2_TO_T3)
-			sw_jeita->cv = 0;
-		else if (sw_jeita->sm == TEMP_T1_TO_T2)
-			sw_jeita->cv = info->data.jeita_temp_t1_to_t2_cv;
-		else if (sw_jeita->sm == TEMP_T0_TO_T1)
-			sw_jeita->cv = info->data.jeita_temp_t0_to_t1_cv;
-		else if (sw_jeita->sm == TEMP_BELOW_T0)
-			sw_jeita->cv = info->data.jeita_temp_below_t0_cv;
-		else
-			sw_jeita->cv = info->data.battery_cv;
-	} else {
-		sw_jeita->cv = 0;
+	cv = jeita_cv_mv(next, cp_ffc_active) * 1000;
+	switch (next) {
+	case JEITA_T2_T3:
+		cv = cp_ffc_active ? cp_ffc_cv : cp_non_ffc_cv;
+		break;
+	case JEITA_T1P5_T2:
+		cv = jeita_temp_t1p5_to_t2_cv;
+		break;
+	case JEITA_T1_T1P5:
+		cv = jeita_temp_t1_to_t1p5_cv;
+		break;
+	case JEITA_TN1_T0:
+		cv = jeita_tn1_to_t0_cv;
+		break;
+	default:
+		break;
 	}
+	sw_jeita->cv = cv;
+
+	if (cp_enable_vote) {
+		int bq_fcc = cp_fcc_ua(info);
+
+		cp_step_charge_update(info);
+		cp_fcc_voters[CP_FCC_JEITA] = jeita_fcc_band_ua(next);
+		/*
+		 * 4.19: BQ_FCC follows the charge pump; unverified PPS is
+		 * capped at 4.8 A. The 2 A battery-verification voter stays
+		 * separate.
+		 */
+		if (bq_fcc > 0 && !cp_pd_is_verified(info))
+			bq_fcc = min(bq_fcc, UNVERIFIED_FCC_UA);
+		cp_fcc_voters[CP_FCC_BQ] = bq_fcc;
+		cp_fcc_voters[CP_FCC_BAT_VERIFY] =
+			cp_batt_verified ? -1 : cp_fcc_batt_unverify_ua;
+		cp_thermal_update(info);
+	}
+
+	if (sw_jeita->pre_sm != sw_jeita->sm)
+		chr_info("[SW_JEITA]preState:%d newState:%d tmp:%d cv:%d ffc:%d fcc:%d\n",
+			 sw_jeita->pre_sm, sw_jeita->sm, info->battery_temp,
+			 sw_jeita->cv, cp_ffc_active,
+			 mtk_cp_effective_fcc_ua());
+	else
+		chr_debug("[SW_JEITA]state:%d tmp:%d cv:%d ffc:%d fcc:%d\n",
+			  sw_jeita->sm, info->battery_temp,
+			  sw_jeita->cv, cp_ffc_active,
+			  mtk_cp_effective_fcc_ua());
 
 /* TN Begin modified by jirui.li/860702 20240904 CR/EKLAMU-834 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
@@ -1111,10 +1540,6 @@ void do_sw_jeita_state_machine(struct mtk_charger *info)
 	chr_err("[SW_JEITA] temp_curr:%d\n", pdata->temp_charging_current_limit);
 #endif /* CONFIG_OEM_TINNO_CHARGER */
 /* TN End modified by jirui.li/860702 20240904 CR/EKLAMU-834 */
-
-	chr_err("[SW_JEITA]preState:%d newState:%d tmp:%d cv:%d\n",
-		sw_jeita->pre_sm, sw_jeita->sm, info->battery_temp,
-		sw_jeita->cv);
 }
 
 static int mtk_chgstat_notify(struct mtk_charger *info)
@@ -1813,7 +2238,7 @@ static ssize_t enable_charger_show(struct device *dev,
 
 	en_chg = pinfo->enable_charger;
 
-	chr_err("%s: %d\n", __func__, en_chg);
+	chr_debug("%s: %d\n", __func__, en_chg);
 	return sprintf(buf, "%d\n", en_chg);
 }
 
@@ -2116,12 +2541,12 @@ static ssize_t mtk_chg_current_cmd_write(struct file *file,
 					EVENT_DISCHARGE, 0);
 		} else if (cmd_discharging == 0) {
 			info->cmd_discharging = false;
-			if (!rosemary_bq_owns_port(info)) {
+			if (!cp_owns_port(info)) {
 				charger_dev_enable(info->chg1_dev, true);
 				charger_dev_do_event(info->chg1_dev, EVENT_RECHARGE, 0);
 			}
 		}
-		if (rosemary_bq_owns_port(info))
+		if (cp_owns_port(info))
 			_wake_up_charger(info);
 		mutex_unlock(&info->charger_lock);
 
@@ -4509,7 +4934,7 @@ stop_charging:
 
 /* TN Begin modified by jirui.li/860702 20241010 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
-	chr_err("tmp:%d (jeita:%d sm:%d cv:%d en:%d) (sm:%d) en:%d c:%d s:%d ov:%d %d sc:%d %d %d saf_cmd:%d bat_mon:%d %d bpm:%d demo:%d\n",
+	chr_debug("tmp:%d (jeita:%d sm:%d cv:%d en:%d) (sm:%d) en:%d c:%d s:%d ov:%d %d sc:%d %d %d saf_cmd:%d bat_mon:%d %d bpm:%d demo:%d\n",
 		temperature, info->enable_sw_jeita, info->sw_jeita.sm,
 		info->sw_jeita.cv, info->sw_jeita.charging, thermal->sm,
 		charging, info->cmd_discharging, info->safety_timeout,
@@ -4518,7 +4943,7 @@ stop_charging:
 		info->enable_vbat_mon, info->batpro_done,
 		info->battery_protection_mode, info->demo_mode_limit);
 #else
-	chr_err("tmp:%d (jeita:%d sm:%d cv:%d en:%d) (sm:%d) en:%d c:%d s:%d ov:%d %d sc:%d %d %d saf_cmd:%d bat_mon:%d %d\n",
+	chr_debug("tmp:%d (jeita:%d sm:%d cv:%d en:%d) (sm:%d) en:%d c:%d s:%d ov:%d %d sc:%d %d %d saf_cmd:%d bat_mon:%d %d\n",
 		temperature, info->enable_sw_jeita, info->sw_jeita.sm,
 		info->sw_jeita.cv, info->sw_jeita.charging, thermal->sm,
 		charging, info->cmd_discharging, info->safety_timeout,
@@ -5594,7 +6019,7 @@ static int charger_routine_thread(void *arg)
 				info->ta_status[info->select_adapter_idx], get_ibat(info), chg_cv, info->cmd_pp);
 
 		can_charge = !is_disable_charger(info) && is_charger_on && info->can_charging;
-		bq_poll_ms = rosemary_bq_run(info, can_charge);
+		bq_poll_ms = cp_run(info, can_charge);
 		if (can_charge && !bq_poll_ms) {
 			if (info->algo.do_algorithm)
 				info->algo.do_algorithm(info);
@@ -5618,7 +6043,7 @@ static int charger_routine_thread(void *arg)
 		if (info->charger_thread_polling || bq_poll_ms)
 			mtk_charger_start_timer(info, bq_poll_ms);
 		spin_lock_irqsave(&info->slock, flags);
-		if (bq_poll_ms != ROSEMARY_BQ_POLL_MS)
+		if (bq_poll_ms != CP_BQ_POLL_MS)
 			__pm_relax(info->charger_wakelock);
 		spin_unlock_irqrestore(&info->slock, flags);
 		chr_debug("%s end , %d\n",
@@ -5939,6 +6364,8 @@ static int psy_charger_property_is_writeable(struct power_supply *psy,
 		return 1;
 	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
 		return 1;
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT:
+		return 1;
 	default:
 		return 0;
 	}
@@ -5961,6 +6388,7 @@ static const enum power_supply_property charger_psy_properties[] = {
 	POWER_SUPPLY_PROP_TEMP,
 	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX,
 	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
+	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
 	POWER_SUPPLY_PROP_VOLTAGE_BOOT,
 	POWER_SUPPLY_PROP_USB_TYPE,
 };
@@ -6051,6 +6479,9 @@ static int psy_charger_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_USB_TYPE:
 		chr_debug("not yet\n");
 		break;
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT:
+		val->intval = cp_system_temp_level;
+		break;
 	case POWER_SUPPLY_PROP_CHARGE_NOW:
 		ret = charger_dev_get_adc(info->chg1_dev,
 			ADC_CHANNEL_VBAT, &chg_vbat, &vbat_max);
@@ -6063,7 +6494,7 @@ static int psy_charger_get_property(struct power_supply *psy,
 	return 0;
 }
 
-static int mtk_charger_enable_power_path(struct mtk_charger *info,
+static int __maybe_unused mtk_charger_enable_power_path(struct mtk_charger *info,
 	int idx, bool en)
 {
 	int ret = 0;
@@ -6214,6 +6645,7 @@ static int psy_charger_set_property(struct power_supply *psy,
 				val->intval & UNLIMIT_CURRENT_MASK ?
 				-1 : (val->intval & ~(USB_CURRENT_MASK)) * 1000;
 		} else {
+			cp_thermal_input_active = false;
 			info->chg_data[idx].thermal_input_current_limit =
 			val->intval & UNLIMIT_CURRENT_MASK ?
 			-1 : val->intval;
@@ -6228,10 +6660,10 @@ static int psy_charger_set_property(struct power_supply *psy,
 /* TN End modified by xinjun.lu/860715 20240719 CR/EKLAMU-202 */
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT:
-		if (val->intval > 0)
-			mtk_charger_enable_power_path(info, idx, false);
-		else
-			mtk_charger_enable_power_path(info, idx, true);
+		/* 4.19 exposed the thermal level on the battery psy; in 6.6
+		 * mtk-battery-manager has no such property, so the charger
+		 * psy carries it. Written by the thermal framework. */
+		cp_system_temp_level = val->intval > 0 ? val->intval : 0;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX:
 		if (val->intval > 0)
@@ -6736,7 +7168,7 @@ static int mtk_charger_probe(struct platform_device *pdev)
 #endif
 /* TN End modified by xinjun.lu/860715 20240729 CR/EKLAMU-202 */
 
-	rosemary_bq_init(info);
+	cp_init(info);
 	info->charger_task = kthread_run(charger_routine_thread, info, "charger_thread");
 
 	return 0;
@@ -6747,13 +7179,17 @@ static void mtk_charger_quiesce(struct mtk_charger *info)
 	if (!IS_ERR_OR_NULL(info->charger_task))
 		kthread_stop(info->charger_task);
 	alarm_cancel(&info->charger_timer);
-	rosemary_bq_shutdown(info);
+	cp_shutdown(info);
 	__pm_relax(info->charger_wakelock);
 }
 
 static int mtk_charger_remove(struct platform_device *dev)
 {
 	mtk_charger_quiesce(platform_get_drvdata(dev));
+	if (cp_batt_verify_psy) {
+		power_supply_put(cp_batt_verify_psy);
+		cp_batt_verify_psy = NULL;
+	}
 	return 0;
 }
 
@@ -6763,7 +7199,7 @@ static void mtk_charger_shutdown(struct platform_device *dev)
 	int i;
 
 	mtk_charger_quiesce(info);
-	if (rosemary_bq_owns_port(info))
+	if (cp_owns_port(info))
 		return;
 	for (i = 0; i < MAX_ALG_NO; i++) {
 		if (info->alg[i] == NULL)
