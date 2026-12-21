@@ -11,8 +11,8 @@
 #include <dt-bindings/pinctrl/mt6785-pinfunc.h>
 
 &{/} {
-	rosemary_pd_auth: mt_charger {
-		compatible = "xiaomi,rosemary-pd-auth";
+	cp_pd_auth: mt_charger {
+		compatible = "xiaomi,cp-pd-auth";
 		mediatek,pd-adapter = <&pd_adapter>;
 		mediatek,tcpc = <&mt6360_typec>;
 	};
@@ -49,9 +49,58 @@
 };
 
 &charger {
-	mediatek,rosemary-bq25968 = <&bq2597x>;
-	mediatek,rosemary-ln8000 = <&ln8000>;
-	mediatek,rosemary-pd-auth = <&rosemary_pd_auth>;
+	mediatek,cp-bq25968 = <&bq2597x>;
+	mediatek,cp-ln8000 = <&ln8000>;
+	mediatek,cp-pd-auth = <&cp_pd_auth>;
+
+	/* sw jeita */
+	jeita_temp_above_t4_cv = <4100000>;
+	jeita_temp_t3_to_t4_cv = <4100000>;
+	jeita_temp_t2_to_t3_cv = <4450000>;
+	jeita_temp_t1p5_to_t2_cv = <4450000>;
+	jeita_temp_t1_to_t1p5_cv = <4450000>;
+	jeita_temp_t0_to_t1_cv = <4450000>;
+	jeita_temp_tn1_to_t0_cv = <4450000>;
+	jeita_temp_below_t0_cv = <4450000>;
+	temp_t4_thres = <60>;
+	temp_t4_thres_minus_x_degree = <58>;
+	temp_t3_thres = <48>;
+	temp_t3_thres_minus_x_degree = <46>;
+	temp_t2_thres = <15>;
+	temp_t2_thres_plus_x_degree = <17>;
+	temp_t1_thres = <5>;
+	temp_t1_thres_plus_x_degree = <6>;
+	temp_t0_thres = <0>;
+	temp_t0_thres_plus_x_degree = <1>;
+	temp_neg_10_thres = <(-10)>;
+	temp_t3_to_t4_fcc = <2450000>;
+	temp_t2_to_t3_fcc = <6000000>;
+	temp_t1p5_to_t2_fcc = <3900000>;
+	temp_t1_to_t1p5_fcc = <2450000>;
+	temp_t0_to_t1_fcc = <1000000>;
+	temp_tn1_to_t0_fcc = <500000>;
+
+	/* battery temperature protection */
+	min_charge_temp = <0>;
+	min_charge_temp_plus_x_degree = <2>;
+	max_charge_temp = <60>;
+	max_charge_temp_minus_x_degree = <58>;
+
+	/* 4.19 PPS, PD, QC3, and charge-pump limits */
+	xm_pps_single_charger_input_current = <2980000>;
+	xm_pps_single_charger_current = <6000000>;
+	xm_pps_single_charger_current_non_verified_pps = <4800000>;
+	mi,pd-bat-volt-max = <4460>;
+	mi,pd-bat-curr-max = <6000>;
+	mi,pd-bus-curr-max = <3000>;
+	mi,qc3-bat-volt-max = <4460>;
+	mi,qc3-bat-curr-max = <3600>;
+	mi,qc3-bus-volt-max = <12000>;
+	mi,qc3-bus-curr-max = <2100>;
+	mi,qc3-27w-bat-curr-max = <5400>;
+	mi,qc3-27w-bus-curr-max = <2700>;
+	mi,qc3p-bat-curr-max = <4500>;
+	mi,qc3p-bus-curr-max = <2300>;
 };
 
 &chosen {

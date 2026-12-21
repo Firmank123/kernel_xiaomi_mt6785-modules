@@ -1187,6 +1187,7 @@
 		min_charger_voltage = <4600000>;
 
 		/* sw jeita */
+		enable_sw_jeita;
 		jeita_temp_above_t4_cv = <4240000>;
 		jeita_temp_t3_to_t4_cv = <4240000>;
 		jeita_temp_t2_to_t3_cv = <4450000>;
@@ -1216,8 +1217,55 @@
 		usb_charger_current = <500000>;
 		ac_charger_current = <2000000>;
 		ac_charger_input_current = <2000000>;
-		mediatek,pd-fallback-input-microamp = <1500000>;
+		mediatek,pd-fallback-input-microamp = <2000000>;
 		charging_host_charger_current = <1500000>;
+
+		/* vote */
+		enable_vote;
+		step_a = <4240000>;
+		step_b = <4440000>;
+		current_a = <5300000>;
+		current_b = <3700000>;
+		current_max = <5850000>;
+		step_hy_down_a = <150000>;
+		step_hy_down_b = <150000>;
+
+		/* ffc */
+		enable_ffc;
+		non_ffc_ieoc = <200000>;
+		non_ffc_cv = <4450000>;
+		ffc_ieoc = <550000>;
+		ffc_ieoc_warm_temp_thres = <35>;
+		ffc_ieoc_warm = <600000>;
+		ffc_cv = <4480000>;
+
+		/* battery verify */
+		mi,fcc-batt-unverify-ua = <2000000>;
+
+		qcom,thermal-mitigation-dcp
+			= <2000000 1900000 1800000 1700000 1600000 1500000 1400000
+			1300000 1200000 1100000 1000000 900000 800000 700000
+			600000 500000>;
+		qcom,thermal-mitigation-qc3p5
+			= <4500000 4200000 4000000 3800000 3600000 3400000 3200000
+			3100000 3000000 2800000 2600000 2400000 2200000 2000000
+			1000000 700000>;
+		qcom,thermal-mitigation-qc3
+			= <3600000 3600000 3600000 3500000 3400000 3300000 3200000
+			3100000 3000000 2800000 2600000 2400000 2200000 2000000
+			1000000 700000>;
+		qcom,thermal-mitigation-qc3-classb
+			= <5100000 4700000 4300000 4000000 3600000 3500000 3400000
+			3400000 3400000 3200000 2500000 2200000 2000000 1300000
+			1000000 700000>;
+		qcom,thermal-mitigation-qc2
+			= <1800000 1700000 1600000 1500000 1400000 1300000 1200000
+			1100000 1000000 900000 800000 700000 600000 600000
+			600000 600000>;
+		qcom,thermal-mitigation-pd-base
+			= <6000000 5700000 5400000 5000000 4700000 4300000 4100000
+			3800000 3500000 3200000 2800000 2400000 2000000 700000
+			500000 300000>;
 
 		/* dynamic mivr */
 		enable_dynamic_mivr;
