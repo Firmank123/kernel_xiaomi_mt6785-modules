@@ -49,6 +49,8 @@
 #include <linux/rtc.h>
 #include <linux/time.h>
 #include <linux/mutex.h>
+#include <linux/pid.h>
+#include <linux/thermal.h>
 #include <linux/kthread.h>
 #include <linux/proc_fs.h>
 #include <linux/platform_device.h>
@@ -1382,8 +1384,9 @@ static void cp_thermal_update(struct mtk_charger *info)
 {
 	struct cp_thermal_table *table;
 	int level;
+	int sys_level = READ_ONCE(cp_system_temp_level);
 
-	if (cp_system_temp_level >= CP_THERMAL_LEVEL_CP_MAX) {
+	if (sys_level >= CP_THERMAL_LEVEL_CP_MAX) {
 		cp_thermal_clear_input(info);
 		cp_fcc_voters[CP_FCC_THERMAL] = CP_THERMAL_FCC_CP_EXIT_UA;
 		return;
@@ -1396,7 +1399,7 @@ static void cp_thermal_update(struct mtk_charger *info)
 		return;
 	}
 
-	level = min_t(int, cp_system_temp_level, table->len - 1);
+	level = min_t(int, sys_level, table->len - 1);
 	if (table == &cp_thermal_dcp || table == &cp_thermal_qc2) {
 		/* 4.19 limits input current for DCP and QC2 */
 		info->chg_data[CHG1_SETTING].thermal_input_current_limit =
@@ -1409,14 +1412,123 @@ static void cp_thermal_update(struct mtk_charger *info)
 	}
 }
 
+static int cp_get_thermal_level_max(void)
+{
+	struct cp_thermal_table *tables[] = {
+		&cp_thermal_dcp, &cp_thermal_qc2,
+		&cp_thermal_qc3, &cp_thermal_qc3_classb,
+		&cp_thermal_qc3p5, &cp_thermal_pd_base,
+	};
+	int i, max_len = 0;
+
+	for (i = 0; i < ARRAY_SIZE(tables); i++) {
+		if (tables[i]->len > max_len)
+			max_len = tables[i]->len;
+	}
+
+	return max_len;
+}
+
+static void cp_set_thermal_level(struct mtk_charger *info, int temp_level,
+				 bool track_owner)
+{
+	struct pid *owner = NULL;
+	char comm[TASK_COMM_LEN];
+	int max_len;
+
+	if (!info)
+		return;
+
+	max_len = cp_get_thermal_level_max();
+	if (max_len <= 0)
+		return;
+
+	temp_level = clamp(temp_level, 0, max_len - 1);
+	if (track_owner && temp_level > 0) {
+		get_task_comm(comm, current->group_leader);
+		if (!strcmp(comm, "mi_thermald"))
+			owner = get_task_pid(current, PIDTYPE_TGID);
+	}
+
+	mutex_lock(&info->thermal_lock);
+	put_pid(info->thermal_owner);
+	info->thermal_owner = owner;
+	WRITE_ONCE(cp_system_temp_level, temp_level);
+	mutex_unlock(&info->thermal_lock);
+}
+
+static void cp_check_thermal_owner(struct mtk_charger *info)
+{
+	bool alive;
+	bool reset = false;
+
+	mutex_lock(&info->thermal_lock);
+	if (!info->thermal_owner)
+		goto out;
+
+	rcu_read_lock();
+	alive = pid_task(info->thermal_owner, PIDTYPE_TGID) != NULL;
+	rcu_read_unlock();
+	if (!alive) {
+		put_pid(info->thermal_owner);
+		info->thermal_owner = NULL;
+		WRITE_ONCE(cp_system_temp_level, 0);
+		reset = true;
+	}
+out:
+	mutex_unlock(&info->thermal_lock);
+
+	if (reset)
+		chr_info("released stale mi_thermald charging thermal level\n");
+}
+
+static int cp_bat_tcd_get_max_state(struct thermal_cooling_device *cdev,
+				    unsigned long *state)
+{
+	int max_len = cp_get_thermal_level_max();
+
+	*state = max_len > 0 ? (unsigned long)(max_len - 1) : 0;
+	return 0;
+}
+
+static int cp_bat_tcd_get_cur_state(struct thermal_cooling_device *cdev,
+				    unsigned long *state)
+{
+	*state = (unsigned long)READ_ONCE(cp_system_temp_level);
+	return 0;
+}
+
+static int cp_bat_tcd_set_cur_state(struct thermal_cooling_device *cdev,
+				    unsigned long state)
+{
+	struct mtk_charger *info = cdev->devdata;
+	int max_len = cp_get_thermal_level_max();
+
+	if (max_len <= 0)
+		return 0;
+
+	cp_set_thermal_level(info,
+			     (int)min_t(unsigned long, state, max_len - 1),
+			     true);
+	_wake_up_charger(info);
+	return 0;
+}
+
+static const struct thermal_cooling_device_ops cp_bat_tcd_ops = {
+	.get_max_state = cp_bat_tcd_get_max_state,
+	.get_cur_state = cp_bat_tcd_get_cur_state,
+	.set_cur_state = cp_bat_tcd_set_cur_state,
+};
+
 static void cp_exit_update(struct mtk_charger *info)
 {
-	bool exit_cp = cp_system_temp_level >= CP_THERMAL_LEVEL_CP_MAX;
+	int sys_level = READ_ONCE(cp_system_temp_level);
+	bool exit_cp = sys_level >= CP_THERMAL_LEVEL_CP_MAX;
 
 	if (exit_cp != info->cp_exit) {
 		WRITE_ONCE(info->cp_exit, exit_cp);
 		chr_info("thermal %s CP (level %d)\n",
-			 exit_cp ? "exit" : "enter", cp_system_temp_level);
+			 exit_cp ? "exit" : "enter", sys_level);
 	}
 }
 
@@ -5977,6 +6089,7 @@ static int charger_routine_thread(void *arg)
 		get_cs_side_battery_voltage(info, &cs_vbat);
 		get_cs_side_battery_current(info, &cs_ibat);
 
+		cp_check_thermal_owner(info);
 		is_charger_on = mtk_is_charger_on(info);
 
 		check_battery_exist(info);
@@ -6389,6 +6502,7 @@ static const enum power_supply_property charger_psy_properties[] = {
 	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX,
 	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
 	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
+	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX,
 	POWER_SUPPLY_PROP_VOLTAGE_BOOT,
 	POWER_SUPPLY_PROP_USB_TYPE,
 };
@@ -6480,8 +6594,14 @@ static int psy_charger_get_property(struct power_supply *psy,
 		chr_debug("not yet\n");
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT:
-		val->intval = cp_system_temp_level;
+		val->intval = READ_ONCE(cp_system_temp_level);
 		break;
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX: {
+		int max_len = cp_get_thermal_level_max();
+
+		val->intval = max_len > 0 ? max_len - 1 : 0;
+		break;
+	}
 	case POWER_SUPPLY_PROP_CHARGE_NOW:
 		ret = charger_dev_get_adc(info->chg1_dev,
 			ADC_CHANNEL_VBAT, &chg_vbat, &vbat_max);
@@ -6662,8 +6782,8 @@ static int psy_charger_set_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT:
 		/* 4.19 exposed the thermal level on the battery psy; in 6.6
 		 * mtk-battery-manager has no such property, so the charger
-		 * psy carries it. Written by the thermal framework. */
-		cp_system_temp_level = val->intval > 0 ? val->intval : 0;
+		 * psy carries it and registers the "battery" cooling device. */
+		cp_set_thermal_level(info, val->intval, true);
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX:
 		if (val->intval > 0)
@@ -6912,6 +7032,7 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	mutex_init(&info->charger_lock);
 	mutex_init(&info->pd_lock);
 	mutex_init(&info->ta_lock);
+	mutex_init(&info->thermal_lock);
 	for (i = 0; i < CHG2_SETTING + 1; i++) {
 		mutex_init(&info->pp_lock[i]);
 		info->force_disable_pp[i] = false;
@@ -7169,6 +7290,15 @@ static int mtk_charger_probe(struct platform_device *pdev)
 /* TN End modified by xinjun.lu/860715 20240729 CR/EKLAMU-202 */
 
 	cp_init(info);
+	if (cp_get_thermal_level_max() > 0) {
+		info->bat_tcd = thermal_cooling_device_register(
+			"battery", info, &cp_bat_tcd_ops);
+		if (IS_ERR(info->bat_tcd)) {
+			chr_err("register battery cooling device fail:%ld\n",
+				PTR_ERR(info->bat_tcd));
+			info->bat_tcd = NULL;
+		}
+	}
 	info->charger_task = kthread_run(charger_routine_thread, info, "charger_thread");
 
 	return 0;
@@ -7185,7 +7315,17 @@ static void mtk_charger_quiesce(struct mtk_charger *info)
 
 static int mtk_charger_remove(struct platform_device *dev)
 {
-	mtk_charger_quiesce(platform_get_drvdata(dev));
+	struct mtk_charger *info = platform_get_drvdata(dev);
+
+	mtk_charger_quiesce(info);
+	if (info->bat_tcd) {
+		thermal_cooling_device_unregister(info->bat_tcd);
+		info->bat_tcd = NULL;
+	}
+	mutex_lock(&info->thermal_lock);
+	put_pid(info->thermal_owner);
+	info->thermal_owner = NULL;
+	mutex_unlock(&info->thermal_lock);
 	if (cp_batt_verify_psy) {
 		power_supply_put(cp_batt_verify_psy);
 		cp_batt_verify_psy = NULL;

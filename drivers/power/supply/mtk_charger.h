@@ -29,6 +29,9 @@
 
 extern int chr_get_debug_level(void);
 
+struct pid;
+struct thermal_cooling_device;
+
 #define chr_err(fmt, args...)					\
 do {								\
 	if (chr_get_debug_level() >= CHRLOG_ERROR_LEVEL) {	\
@@ -529,6 +532,9 @@ struct mtk_charger {
 	/* 4.19: thermal level >= 13 forces the main charger to 800 mA and
 	 * takes the direct-charge (BQ/LN) path out of service. */
 	bool cp_exit;
+	struct thermal_cooling_device *bat_tcd;
+	struct pid *thermal_owner;
+	struct mutex thermal_lock;
 	struct charger_device *chg1_dev;
 	struct notifier_block chg1_nb;
 	struct charger_device *chg2_dev;
