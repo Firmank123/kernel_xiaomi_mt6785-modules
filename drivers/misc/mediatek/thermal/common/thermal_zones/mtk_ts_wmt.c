@@ -681,13 +681,16 @@ static int wmt_thz_get_temp(struct thermal_zone_device *thz_dev, int *pv)
 	}
 
 	if ((int)*pv >= polling_trip_temp1)
-		thz_dev->polling_delay_jiffies = g_wmt_tm.linux_if.interval;
+		thz_dev->polling_delay_jiffies =
+			msecs_to_jiffies(g_wmt_tm.linux_if.interval);
 	else if ((int)*pv < polling_trip_temp2)
-		thz_dev->polling_delay_jiffies = g_wmt_tm.linux_if.interval
-							* polling_factor2;
+		thz_dev->polling_delay_jiffies =
+			msecs_to_jiffies(g_wmt_tm.linux_if.interval *
+					 polling_factor2);
 	else
-		thz_dev->polling_delay_jiffies = g_wmt_tm.linux_if.interval
-							* polling_factor1;
+		thz_dev->polling_delay_jiffies =
+			msecs_to_jiffies(g_wmt_tm.linux_if.interval *
+					 polling_factor1);
 
 	return 0;
 }
