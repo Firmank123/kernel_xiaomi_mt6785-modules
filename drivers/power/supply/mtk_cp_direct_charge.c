@@ -28,6 +28,13 @@
 #define CP_BQ_MAX_BAT_UV		4550000
 #define CP_BQ_MAX_BUS_UV		11000000
 #define CP_BQ_MAX_PPS_DROP_UV		600000
+/*
+ * Software IBUS abort margin above the requested input limit (shared by
+ * BQ25968 and LN8000). Must sit above cp_servo_step()'s +50 mA step-down
+ * threshold so normal ADC overshoot is regulated down instead of tripping
+ * -ERANGE, while remaining well below BQ25968's +750 mA hardware BUS_OCP.
+ */
+#define CP_BQ_IBUS_MARGIN_UA		250000
 #define CP_BQ_MAX_DIE_TEMP		850
 #define CP_BQ_RETRY_MS			1000
 #define CP_BQ_BUS_FAULT_MAX		3
@@ -194,7 +201,8 @@ static bool cp_sample_safe(const struct cp_direct *dc,
 	    s->vbat_uv < CP_BQ_MIN_BAT_UV || s->vbat_uv >= CP_BQ_MAX_BAT_UV)
 		return false;
 
-	return !s->enabled || (s->ibus_ua >= 0 && s->ibus_ua <= input_ma * 1000 + 50000 &&
+	return !s->enabled || (s->ibus_ua >= 0 &&
+			       s->ibus_ua <= input_ma * 1000 + CP_BQ_IBUS_MARGIN_UA &&
 			       s->ibat_ua >= 0 && s->ibat_ua < CP_BQ_MAX_BAT_UA);
 }
 
@@ -516,7 +524,7 @@ static int cp_servo(struct cp_direct *dc, const struct cp_reading *s,
 	int headroom = s->vbus_uv - 2 * s->vbat_uv;
 	int limit_mv = min(rounddown(2 * vbat_mv + 750, 20),
 			   cp_max_bus_uv(dc) / 1000);
-	int mv, step;
+	int mv, step, fcc_ua;
 
 	*step_out = 0;
 	if (!cp_sample_safe(dc, s, dc->ma, cp_max_bus_uv(dc)))
@@ -562,6 +570,21 @@ static int cp_servo(struct cp_direct *dc, const struct cp_reading *s,
 					    dc->pd_bat_curr_max_ma);
 		limits.apdo_max_curr_ma = min(limits.apdo_max_curr_ma,
 					      dc->pd_bus_curr_max_ma);
+	}
+
+	/*
+	 * 4.19 pd_policy_manager.c clamps IBAT/IBUS dynamically from the
+	 * effective FCC vote every servo tick (thermal, step, JEITA, verify)
+	 * so level changes regulate smoothly without tearing down the PD
+	 * contract. cp_sample_safe() keeps the session ceiling so stepping
+	 * down from a higher current cannot falsely trip -ERANGE.
+	 */
+	fcc_ua = mtk_cp_direct_fcc_ua();
+	if (fcc_ua > 0 && fcc_ua < INT_MAX) {
+		limits.bat_curr_lp_ma = min(limits.bat_curr_lp_ma,
+					    fcc_ua / 1000);
+		limits.apdo_max_curr_ma = min(limits.apdo_max_curr_ma,
+					      fcc_ua / 2000);
 	}
 
 	ps.vbat_mv = vbat_mv;

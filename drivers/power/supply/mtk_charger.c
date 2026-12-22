@@ -237,6 +237,27 @@ int mtk_cp_effective_fcc_ua(void)
 	return effective_fcc_ua(cp_fcc_voters,
 				ARRAY_SIZE(cp_fcc_voters), cap);
 }
+
+/*
+ * Effective FCC for direct charging: includes STEPCHG, JEITA, THERMAL and
+ * BAT_VERIFY, while excluding CP_FCC_BQ (which mirrors cp_fcc_ua()) so CV
+ * taper updates cannot feed back into cp_servo()'s current limit.
+ */
+int mtk_cp_direct_fcc_ua(void)
+{
+	int voters[CP_FCC_VOTER_MAX];
+	int cap, i;
+
+	if (!cp_enable_vote)
+		return INT_MAX;
+
+	for (i = 0; i < CP_FCC_VOTER_MAX; i++)
+		voters[i] = i == CP_FCC_BQ ? -1 : READ_ONCE(cp_fcc_voters[i]);
+
+	cap = cp_current_max > 0 ? cp_current_max : INT_MAX;
+
+	return effective_fcc_ua(voters, ARRAY_SIZE(voters), cap);
+}
 #ifdef MODULE
 static char __chg_cmdline[COMMAND_LINE_SIZE];
 static char *chg_cmdline = __chg_cmdline;
