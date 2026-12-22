@@ -9,6 +9,9 @@
 #include <linux/io.h>
 #include <linux/gpio.h>
 #include <linux/fb.h>
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
+#include "mtk_disp_notify.h"
+#endif
 #include <linux/interrupt.h>
 #include <linux/types.h>
 #include <linux/module.h>
@@ -533,6 +536,43 @@ static void gf_late_resume(struct early_suspend *handler)
 
 	gf_netlink_send(gf_dev, GF_NETLINK_SCREEN_ON);
 }
+#elif IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
+
+static int gf_disp_notifier_callback(struct notifier_block *self,
+			unsigned long event, void *data)
+{
+	struct gf_device *gf_dev = NULL;
+	int blank;
+
+	FUNC_ENTRY();
+
+	if (event != MTK_DISP_EVENT_BLANK || !data)
+		return 0;
+
+	gf_dev = container_of(self, struct gf_device, notifier);
+	blank = *(int *)data;
+
+	gf_debug(INFO_LOG, "[%s] : enter, blank=0x%x\n", __func__, blank);
+
+	switch (blank) {
+	case MTK_DISP_BLANK_UNBLANK:
+		gf_debug(INFO_LOG, "[%s] : lcd on notify\n", __func__);
+		gf_netlink_send(gf_dev, GF_NETLINK_SCREEN_ON);
+		break;
+
+	case MTK_DISP_BLANK_POWERDOWN:
+		gf_debug(INFO_LOG, "[%s] : lcd off notify\n", __func__);
+		gf_netlink_send(gf_dev, GF_NETLINK_SCREEN_OFF);
+		break;
+
+	default:
+		gf_debug(INFO_LOG, "[%s] : other notifier, ignore\n", __func__);
+		break;
+	}
+	FUNC_EXIT();
+	return 0;
+}
+
 #else
 
 static int gf_fb_notifier_callback(struct notifier_block *self,
@@ -746,6 +786,15 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 		gf_dev->early_suspend.suspend = gf_early_suspend,
 		gf_dev->early_suspend.resume = gf_late_resume,
 		register_early_suspend(&gf_dev->early_suspend);
+#elif IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
+		/* register screen on/off callback */
+		if (!gf_dev->notifier.notifier_call) {
+			gf_dev->notifier.notifier_call = gf_disp_notifier_callback;
+			if (mtk_disp_notifier_register("goodix_fp", &gf_dev->notifier)) {
+				gf_debug(ERR_LOG, "%s: register disp notifier failed\n", __func__);
+				gf_dev->notifier.notifier_call = NULL;
+			}
+		}
 #else
 		/* register screen on/off callback */
 		gf_dev->notifier.notifier_call = gf_fb_notifier_callback;
@@ -782,6 +831,11 @@ static long gf_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 #ifdef CONFIG_HAS_EARLYSUSPEND
 		if (gf_dev->early_suspend.suspend)
 			unregister_early_suspend(&gf_dev->early_suspend);
+#elif IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
+		if (gf_dev->notifier.notifier_call) {
+			mtk_disp_notifier_unregister(&gf_dev->notifier);
+			gf_dev->notifier.notifier_call = NULL;
+		}
 #else
 		fb_unregister_client(&gf_dev->notifier);
 #endif
@@ -1113,6 +1167,15 @@ static ssize_t gf_debug_store(struct device *dev,
 		gf_dev->early_suspend.suspend = gf_early_suspend,
 		gf_dev->early_suspend.resume = gf_late_resume,
 		register_early_suspend(&gf_dev->early_suspend);
+#elif IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
+		/* register screen on/off callback */
+		if (!gf_dev->notifier.notifier_call) {
+			gf_dev->notifier.notifier_call = gf_disp_notifier_callback;
+			if (mtk_disp_notifier_register("goodix_fp", &gf_dev->notifier)) {
+				gf_debug(ERR_LOG, "%s: register disp notifier failed\n", __func__);
+				gf_dev->notifier.notifier_call = NULL;
+			}
+		}
 #else
 		/* register screen on/off callback */
 		gf_dev->notifier.notifier_call = gf_fb_notifier_callback;
@@ -2134,6 +2197,11 @@ static int gf_remove(struct platform_device *pdev)
 #ifdef CONFIG_HAS_EARLYSUSPEND
 	if (gf_dev->early_suspend.suspend)
 		unregister_early_suspend(&gf_dev->early_suspend);
+#elif IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
+	if (gf_dev->notifier.notifier_call) {
+		mtk_disp_notifier_unregister(&gf_dev->notifier);
+		gf_dev->notifier.notifier_call = NULL;
+	}
 #else
 	fb_unregister_client(&gf_dev->notifier);
 #endif
