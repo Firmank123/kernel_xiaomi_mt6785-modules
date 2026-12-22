@@ -2025,11 +2025,11 @@ static int mt6360_dump_registers(struct charger_device *chg_dev)
 	ret = regmap_bulk_read(mci->regmap, MT6360_PMU_CHG_CTRL1, chg_ctrl, 2);
 	if (ret < 0)
 		return ret;
-	dev_info(mci->dev,
+	dev_dbg(mci->dev,
 		 "%s: ICHG = %dmA, AICR = %dmA, MIVR = %dmV, IEOC = %dmA, CV = %dmV\n",
 		 __func__, ichg / 1000, aicr / 1000, mivr / 1000, ieoc / 1000,
 		 cv / 1000);
-	dev_info(mci->dev,
+	dev_dbg(mci->dev,
 		 "%s: VBUS = %dmV, IBUS = %dmA, VSYS = %dmV, VBAT = %dmV, IBAT = %dmA\n",
 		 __func__,
 		 adc_vals[MT6360_ADC_VBUSDIV5] / 1000,
@@ -2037,9 +2037,9 @@ static int mt6360_dump_registers(struct charger_device *chg_dev)
 		 adc_vals[MT6360_ADC_VSYS] / 1000,
 		 adc_vals[MT6360_ADC_VBAT] / 1000,
 		 adc_vals[MT6360_ADC_IBAT] / 1000);
-	dev_info(mci->dev, "%s: CHG_EN = %d, CHG_STATUS = %s, CHG_STAT1 = 0x%02X\n",
+	dev_dbg(mci->dev, "%s: CHG_EN = %d, CHG_STATUS = %s, CHG_STAT1 = 0x%02X\n",
 		 __func__, chg_en, mt6360_chg_status_name[chg_stat], chg_stat1);
-	dev_info(mci->dev, "%s: CHG_CTRL1 = 0x%02X, CHG_CTRL2 = 0x%02X\n",
+	dev_dbg(mci->dev, "%s: CHG_CTRL1 = 0x%02X, CHG_CTRL2 = 0x%02X\n",
 		 __func__, chg_ctrl[0], chg_ctrl[1]);
 	return 0;
 }

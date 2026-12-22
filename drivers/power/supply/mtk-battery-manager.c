@@ -758,7 +758,7 @@ static void bm_update_status(struct mtk_battery_manager *bm)
 		car2 = gauge_get_int_property(bm->gm2,
 				GAUGE_PROP_COULOMB);
 
-		pr_err("[%s] uisoc:%d %d %d soc:%d %d vbat:%d %d %d %d ibat:%d %d car:%d %d\n", __func__,
+		pr_debug("[%s] uisoc:%d %d %d soc:%d %d vbat:%d %d %d %d ibat:%d %d car:%d %d\n", __func__,
 			bm->uisoc,
 			bm->gm1->ui_soc, bm->gm2->ui_soc,
 			bm->gm1->soc, bm->gm2->soc,
@@ -897,11 +897,11 @@ static int bm_pm_event(struct notifier_block *notifier,
 	switch (pm_event) {
 	case PM_SUSPEND_PREPARE:
 		bm->is_suspend = true;
-		pr_err("%s: enter PM_SUSPEND_PREPARE\n", __func__);
+		pr_debug("%s: enter PM_SUSPEND_PREPARE\n", __func__);
 		break;
 	case PM_POST_SUSPEND:
 		bm->is_suspend = false;
-		pr_err("%s: enter PM_POST_SUSPEND\n", __func__);
+		pr_debug("%s: enter PM_POST_SUSPEND\n", __func__);
 		ktime_now = ktime_get_boottime();
 		now = ktime_to_timespec64(ktime_now);
 

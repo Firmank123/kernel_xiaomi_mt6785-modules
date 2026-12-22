@@ -2926,8 +2926,8 @@ int smart_charging(struct mtk_charger *info)
 		info->sc.disable_charger = true;
 	else
 		info->sc.disable_charger = false;
-	chr_err("[sc]disable_charger: %d\n", info->sc.disable_charger);
-	chr_err("[sc1]en:%d t:%d,%d,%d,%d t:%d,%d,%d,%d c:%d,%d ibus:%d uisoc: %d,%d s:%d ans:%s\n",
+	chr_debug("[sc]disable_charger: %d\n", info->sc.disable_charger);
+	chr_debug("[sc1]en:%d t:%d,%d,%d,%d t:%d,%d,%d,%d c:%d,%d ibus:%d uisoc: %d,%d s:%d ans:%s\n",
 		info->sc.enable, info->sc.start_time, info->sc.end_time,
 		sc_real_time, sc_left_time, info->sc.left_time_for_cv,
 		time_to_target, time_to_full_default_current, time_to_full_default_current_limit,

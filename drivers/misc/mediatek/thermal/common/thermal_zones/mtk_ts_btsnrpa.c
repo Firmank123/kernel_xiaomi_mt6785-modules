@@ -593,7 +593,7 @@ static int get_hw_btsnrpa_temp(void)
 
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_MEDIATEK_MT6577_AUXADC)
 	if (IS_ERR_OR_NULL(thermistor_ch2)) {
-		mtkts_btsnrpa_printk("invalid thermistor_ch2:0x%p\n", thermistor_ch2);
+		mtkts_btsnrpa_dprintk("invalid thermistor_ch2:0x%p\n", thermistor_ch2);
 		return ret;
 	}
 	ret = iio_read_channel_processed(thermistor_ch2, &val);

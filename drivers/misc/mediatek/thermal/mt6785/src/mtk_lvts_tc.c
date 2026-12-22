@@ -992,7 +992,7 @@ static unsigned int lvts_temp_to_raw(int temp, enum lvts_sensor_enum ts_name)
 	msr_raw = ((long long int)((g_golden_temp * 500 + LVTS_COEFF_B_X_1000
 			- temp)) << 14)/(-1 * LVTS_COEFF_A_X_1000);
 
-	lvts_printk("%s msr_raw = 0x%x,temp=%d\n", __func__, msr_raw, temp);
+	lvts_dbg_printk("%s msr_raw = 0x%x,temp=%d\n", __func__, msr_raw, temp);
 
 	return msr_raw;
 }
@@ -1175,7 +1175,7 @@ static void lvts_configure_polling_speed_and_filter(unsigned int tc_num)
 	mt_reg_sync_writel_print(0x00000492, offset + LVTSMSRCTL0_0);
 
 	udelay(1);
-	lvts_printk(
+	lvts_dbg_printk(
 		"%s %d, LVTSMONCTL1_0= 0x%x,LVTSMONCTL2_0= 0x%x,LVTSMSRCTL0_0= 0x%x\n",
 		__func__, tc_num,
 		readl(LVTSMONCTL1_0 + offset),

@@ -3225,7 +3225,7 @@ static void dpmaif_traffic_monitor_func(struct timer_list *t)
 			(dpmaif_ctl->txq[2].started << 2) |
 			(dpmaif_ctl->txq[3].started << 3);
 
-		CCCI_NORMAL_LOG(0, TAG,
+		CCCI_DEBUG_LOG(0, TAG,
 			"dpmaif-txq: 0-3(status=0x%x)[%d]: %d-%d-%d, %d-%d-%d, %d-%d-%d, %d-%d-%d\n",
 			q_state, dpmaif_ctl->txq[0].drb_cnt,
 			atomic_read(&dpmaif_ctl->txq[0].txq_budget),
@@ -3241,7 +3241,7 @@ static void dpmaif_traffic_monitor_func(struct timer_list *t)
 			dpmaif_ctl->tx_pre_tfc_pkgs[3],
 			dpmaif_ctl->tx_tfc_pkgs[3]);
 
-		CCCI_NORMAL_LOG(0, TAG,
+		CCCI_DEBUG_LOG(0, TAG,
 			"dpmaif-txq pos: w/r/rel=(%d,%d,%d)(%d,%d,%d)(%d,%d,%d)(%d,%d,%d), tx_busy=%d,%d,%d,%d, last_isr=%llx,%llx,%llx,%llx, now=%06u.%04u\n",
 			atomic_read(&dpmaif_ctl->txq[0].drb_wr_idx),
 			atomic_read(&dpmaif_ctl->txq[0].drb_rd_idx),
@@ -3267,7 +3267,7 @@ static void dpmaif_traffic_monitor_func(struct timer_list *t)
 	}
 
 	for (i = 0; i < dpmaif_ctl->real_rxq_num; i++) {
-		CCCI_NORMAL_LOG(0, TAG,
+		CCCI_DEBUG_LOG(0, TAG,
 			"dpmaif-rxq%d: received:%u; q_state=%u; budget:%u; w/r=(%u,%u)\n",
 			i, dpmaif_ctl->rx_tfc_pkgs[i],
 			dpmaif_ctl->rxq[i].started,

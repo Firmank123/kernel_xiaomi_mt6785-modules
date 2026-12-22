@@ -790,7 +790,7 @@ static void set_adaptive_cpu_power_limit(unsigned int limit)
 #endif
 		print_cunt++;
 		if (print_cunt == 5) {
-			tscpu_warn(
+			tscpu_dprintk(
 				"%s (0x%x) %d T=%d, %d T=%d, %d T=%d, %d T=%d, %d T=%d\n",
 				__func__,
 				tscpu_get_temperature_range(),
@@ -806,7 +806,7 @@ static void set_adaptive_cpu_power_limit(unsigned int limit)
 			if ((prv_adp_cpu_pwr_lim != 0x7FFFFFFF) &&
 				((adaptive_cpu_power_limit + 1000)
 				< prv_adp_cpu_pwr_lim))
-				tscpu_warn(
+				tscpu_dprintk(
 					"%s Big delta power %u curr_T=%d, %u prev_T=%d\n",
 					__func__, adaptive_cpu_power_limit,
 					krtatm_curr_maxtj, prv_adp_cpu_pwr_lim,
@@ -1644,7 +1644,7 @@ static int _adaptive_power_ppb
 					prev_temp, curr_temp, total_power);
 
 			if (curr_temp > current_ETJ)
-				tscpu_printk("exit but Tc(%ld) > cetj(%d)\n",
+				tscpu_dprintk("exit but Tc(%ld) > cetj(%d)\n",
 					curr_temp, current_ETJ);
 
 			return P_adaptive(0, 0);

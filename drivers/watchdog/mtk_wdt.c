@@ -195,7 +195,7 @@ static int mtk_wdt_ping(struct watchdog_device *wdt_dev)
 		return 0;
 
 	iowrite32(WDT_RST_RELOAD, wdt_base + WDT_RST);
-	pr_info("[wdtk] kick watchdog\n");
+	pr_debug("[wdtk] kick watchdog\n");
 
 	return 0;
 }
