@@ -1576,7 +1576,7 @@ static void ccmni_dump_txrx_status(unsigned int ccmni_idx)
 	/* ccmni diff from ccmni_tmp for MD IRAT */
 	ccmni = (struct ccmni_instance *)netdev_priv(dev);
 	dev_queue = netdev_get_tx_queue(dev, MD_HW_NORMAL_Q);
-	netdev_info(dev, "to:clr(%lu:%lu)\r\n", timeout_flush_num, clear_flush_num);
+	netdev_dbg(dev, "to:clr(%lu:%lu)\r\n", timeout_flush_num, clear_flush_num);
 	dev_get_stats(dev, &rtnls);
 	if (ctlb->ccci_cfg->md_ability & MODEM_CAP_CCMNI_MQ) {
 		ack_queue = netdev_get_tx_queue(dev, MD_HW_HIGH_Q);
@@ -1588,7 +1588,7 @@ static void ccmni_dump_txrx_status(unsigned int ccmni_idx)
 		/* stats.tx_packets is count by ccmni, bstats.
 		 * packets is count by qdisc in net device layer
 		 */
-		netdev_info(dev,
+		netdev_dbg(dev,
 			"%s(%d,%d), rx=(%ld,%ld,%d), tx=(%ld,%llu,%lld), txq_len=(%d,%d), tx_drop=(%ld,%d,%d), rx_drop=(%ld,%llu), tx_busy=(%ld,%ld), sta=(0x%lx,0x%x,0x%lx,0x%lx)\n",
 				  dev->name,
 				  atomic_read(&ccmni->usage),
@@ -1607,7 +1607,7 @@ static void ccmni_dump_txrx_status(unsigned int ccmni_idx)
 			      dev->state, dev->flags, dev_queue->state,
 				  ack_queue->state);
 	} else
-		netdev_info(dev,
+		netdev_dbg(dev,
 			"%s(%d,%d), rx=(%ld,%ld,%d), tx=(%ld,%ld), txq_len=%d, tx_drop=(%ld,%d), rx_drop=(%ld,%llu), tx_busy=(%ld,%ld), sta=(0x%lx,0x%x,0x%lx)\n",
 			      dev->name, atomic_read(&ccmni->usage),
 				  atomic_read(&ccmni_tmp->usage),

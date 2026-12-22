@@ -424,7 +424,7 @@ static void md_ccif_traffic_work_func(struct work_struct *work)
 			break;
 		}
 	}
-	CCCI_NORMAL_LOG(0, TAG, "%s\n", string);
+	CCCI_DEBUG_LOG(0, TAG, "%s\n", string);
 
 err_exit1:
 	kfree(string);

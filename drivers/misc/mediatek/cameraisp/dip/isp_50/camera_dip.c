@@ -4666,7 +4666,7 @@ int DIP_pm_suspend(struct device *device)
 	WARN_ON(pdev == NULL);
 
 	/*pr_debug("calling %s()\n", __func__);*/
-	LOG_INF("DIP suspend G_u4DipEnClkCnt: %d, g_u4DipCnt: %d",
+	LOG_DBG("DIP suspend G_u4DipEnClkCnt: %d, g_u4DipCnt: %d",
 		G_u4DipEnClkCnt,
 		g_u4DipCnt);
 
@@ -4680,7 +4680,7 @@ int DIP_pm_resume(struct device *device)
 	WARN_ON(pdev == NULL);
 
 	/*pr_debug("calling %s()\n", __func__);*/
-	LOG_INF("DIP resume G_u4DipEnClkCnt: %d, g_u4DipCnt: %d",
+	LOG_DBG("DIP resume G_u4DipEnClkCnt: %d, g_u4DipCnt: %d",
 		G_u4DipEnClkCnt,
 		g_u4DipCnt);
 
