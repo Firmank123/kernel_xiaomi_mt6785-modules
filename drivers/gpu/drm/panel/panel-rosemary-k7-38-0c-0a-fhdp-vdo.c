@@ -472,15 +472,6 @@ rosemary_detect_panel_desc(struct device *dev)
 
 	chosen = of_find_node_by_path("/chosen");
 	if (chosen) {
-		if (!of_property_read_string(chosen, "atag,videolfb-lcmname",
-					     &lcmname)) {
-			desc = rosemary_match_lcm_name(lcmname);
-			if (desc) {
-				of_node_put(chosen);
-				return desc;
-			}
-		}
-
 		videolfb_tag = of_get_property(chosen, "atag,videolfb", &size);
 		if (videolfb_tag &&
 		    size > (int)offsetof(struct rosemary_tag_videolfb, lcmname)) {
@@ -492,6 +483,15 @@ rosemary_detect_panel_desc(struct device *dev)
 			memcpy(buf, videolfb_tag->lcmname, max_len);
 			buf[max_len] = '\0';
 			desc = rosemary_match_lcm_name(buf);
+			if (desc) {
+				of_node_put(chosen);
+				return desc;
+			}
+		}
+
+		if (!of_property_read_string(chosen, "atag,videolfb-lcmname",
+					     &lcmname)) {
+			desc = rosemary_match_lcm_name(lcmname);
 			if (desc) {
 				of_node_put(chosen);
 				return desc;

@@ -2409,26 +2409,27 @@ static bool goodix_chosen_panel_is_non_goodix(void)
 	if (!chosen)
 		return false;
 
-	if (!of_property_read_string(chosen, "atag,videolfb-lcmname", &lcmname) &&
-	    lcmname) {
-		if (!strcmp(lcmname, "dsi_panel_k7_38_0c_0a_fhdp_video"))
-			skip = true;
-		of_node_put(chosen);
-		return skip;
-	}
-
 	tag_prop = of_get_property(chosen, "atag,videolfb", &size);
 	if (tag_prop && size > 20) {
 		/*
 		 * MTK tag_videolfb layout places lcmname[] after five u32 fields
 		 * (fb_base, islcmfound, fps, vram, lcmname[64]).
 		 */
-		char buf[64];
+		char buf[128];
 		size_t max_len = min_t(size_t, size - 20, sizeof(buf) - 1);
 
 		memcpy(buf, (const char *)tag_prop + 20, max_len);
 		buf[max_len] = '\0';
-		if (!strcmp(buf, "dsi_panel_k7_38_0c_0a_fhdp_video"))
+		if (buf[0] != '\0') {
+			skip = (strstr(buf, "dsi_panel_k7_38_0c_0a_fhdp_video") != NULL);
+			of_node_put(chosen);
+			return skip;
+		}
+	}
+
+	if (!of_property_read_string(chosen, "atag,videolfb-lcmname", &lcmname) &&
+	    lcmname) {
+		if (strstr(lcmname, "dsi_panel_k7_38_0c_0a_fhdp_video"))
 			skip = true;
 	}
 
