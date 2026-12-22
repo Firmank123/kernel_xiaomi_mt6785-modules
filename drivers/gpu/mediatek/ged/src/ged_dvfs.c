@@ -286,7 +286,7 @@ struct GpuUtilization_Ex g_Util_Ex;
 static int ged_get_dvfs_loading_mode(void);
 static int ged_get_dvfs_workload_mode(void);
 
-#define GED_DVFS_TIMER_BASED_DVFS_MARGIN 30
+#define GED_DVFS_TIMER_BASED_DVFS_MARGIN 40
 #define GED_DVFS_TIMER_BASED_DVFS_MARGIN_STEP 5
 static int gx_tb_dvfs_margin = GED_DVFS_TIMER_BASED_DVFS_MARGIN;
 static int gx_tb_dvfs_margin_cur = GED_DVFS_TIMER_BASED_DVFS_MARGIN;
@@ -355,7 +355,7 @@ static unsigned int ged_dvfs_high_step_size_query(void)
 		early_force_fallback_enable)
 		return ULTRA_LOW_STEP_SIZE ;
 	else if (ged_get_opp_num_real() > 24)
-		return 2;
+		return 6;
 	else
 		return 1;
 }
@@ -381,6 +381,8 @@ static unsigned int ged_dvfs_low_step_size_query(bool smallFrame)
 		gx_dvfs_loading_mode == LOADING_MAX_ITERMCU &&
 		early_force_fallback_enable)
 		return ULTRA_LOW_STEP_SIZE ;
+	else if (ged_get_opp_num_real() > 24)
+		return SMALL_FRAME_STEP_SIZE;
 	else
 		return 1;
 }
@@ -402,6 +404,8 @@ static unsigned int ged_dvfs_ultra_high_step_size_query(void)
 		gx_dvfs_loading_mode == LOADING_MAX_ITERMCU &&
 		early_force_fallback_enable)
 		return ULTRA_HIGH_STEP_SIZE ;
+	else if (ged_get_opp_num_real() > 24)
+		return max_t(unsigned int, (dvfs_step_mode & 0xff), 10);
 	else
 		return (dvfs_step_mode & 0xff);
 }
@@ -419,6 +423,8 @@ static unsigned int ged_dvfs_ultra_low_step_size_query(bool smallFrame)
 		gx_dvfs_loading_mode == LOADING_MAX_ITERMCU &&
 		early_force_fallback_enable)
 		return ULTRA_LOW_STEP_SIZE ;
+	else if (ged_get_opp_num_real() > 24)
+		return max_t(unsigned int, (dvfs_step_mode & 0xff00) >> 8, 5);
 	else
 		return (dvfs_step_mode & 0xff00) >> 8;
 }
@@ -4281,8 +4287,8 @@ GED_ERROR ged_dvfs_system_init(void)
 	gpu_mewtwo_timer.function = gpu_mewtwo_timer_cb;
 	gpu_mewtwo_timer_expire = ms_to_ktime(GPU_MEWTWO_TIMEOUT);
 
-	//MBrain: enable opp log by default
-	gpu_opp_logs_enable = 1;
+	//MBrain: keep opp log disabled by default to avoid per-OPP overhead
+	gpu_opp_logs_enable = 0;
 	g_sum_loading = 0;
 	g_sum_delta_time = 0;
 
