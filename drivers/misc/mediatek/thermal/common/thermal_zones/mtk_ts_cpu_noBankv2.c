@@ -575,10 +575,11 @@ static int tscpu_get_temp
 		/* it means next timeout will be in
 		 * interval/fast_polling_factor
 		 */
-		thermal->polling_delay_jiffies = interval / fast_polling_factor;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(interval / fast_polling_factor);
 	} else {
 		tscpu_next_fp_factor = 1;
-		thermal->polling_delay_jiffies = interval;
+		thermal->polling_delay_jiffies = msecs_to_jiffies(interval);
 	}
 #endif
 
@@ -586,9 +587,11 @@ static int tscpu_get_temp
 	if ((int)*t >= tscpu_polling_trip_temp1)
 		;
 	else if ((int)*t < tscpu_polling_trip_temp2)
-		thermal->polling_delay_jiffies = interval * tscpu_polling_factor2;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(interval * tscpu_polling_factor2);
 	else
-		thermal->polling_delay_jiffies = interval * tscpu_polling_factor1;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(interval * tscpu_polling_factor1);
 
 	/* tscpu_dprintk("tscpu_get_temp:thermal->polling_delay_jiffies=%d\n",
 	 * thermal->polling_delay_jiffies);

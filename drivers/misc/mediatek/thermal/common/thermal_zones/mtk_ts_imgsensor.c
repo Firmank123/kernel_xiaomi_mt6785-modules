@@ -331,13 +331,16 @@ static int mtk_imgs_get_temp(struct thermal_zone_device *thermal, int *t)
 	*t = curr_temp;
 
 	if ((int)*t >= polling_trip_temp1)
-		thermal->polling_delay_jiffies = g_tsData[index].interval;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(g_tsData[index].interval);
 	else if ((int)*t < polling_trip_temp2)
-		thermal->polling_delay_jiffies = g_tsData[index].interval *
-							polling_factor2;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(g_tsData[index].interval *
+					 polling_factor2);
 	else
-		thermal->polling_delay_jiffies = g_tsData[index].interval *
-							polling_factor1;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(g_tsData[index].interval *
+					 polling_factor1);
 
 	return 0;
 }

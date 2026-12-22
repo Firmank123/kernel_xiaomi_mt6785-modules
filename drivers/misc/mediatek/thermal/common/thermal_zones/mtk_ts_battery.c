@@ -191,11 +191,14 @@ static int mtktsbattery_get_temp(struct thermal_zone_device *thermal, int *t)
 	*t = mtktsbattery_get_hw_temp();
 
 	if ((int)*t >= polling_trip_temp1)
-		thermal->polling_delay_jiffies = interval * 1000;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(interval * 1000);
 	else if ((int)*t < polling_trip_temp2)
-		thermal->polling_delay_jiffies = interval * polling_factor2;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(interval * polling_factor2);
 	else
-		thermal->polling_delay_jiffies = interval * polling_factor1;
+		thermal->polling_delay_jiffies =
+			msecs_to_jiffies(interval * polling_factor1);
 
 	return 0;
 }
