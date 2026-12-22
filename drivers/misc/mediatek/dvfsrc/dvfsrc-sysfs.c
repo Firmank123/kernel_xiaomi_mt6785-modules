@@ -59,16 +59,16 @@ static DEVICE_ATTR_WO(dvfsrc_req_hrtbw);
 static ssize_t dvfsrc_req_ddr_opp_store(struct device *dev,
 		struct device_attribute *attr, const char *buf, size_t count)
 {
-	u32 val = 0;
+	int val = 0;
 	struct mtk_dvfsrc *dvfsrc = dev_get_drvdata(dev);
 
-	if (kstrtou32(buf, 10, &val))
+	if (kstrtoint(buf, 10, &val))
 		return -EINVAL;
 
 	if (!dvfsrc->perf_path)
 		return -EINVAL;
 
-	if (val < dvfsrc->num_perf)
+	if (val >= 0 && val < dvfsrc->num_perf)
 		icc_set_bw(dvfsrc->perf_path, 0, dvfsrc->perfs_peak_bw[val]);
 	else
 		icc_set_bw(dvfsrc->perf_path, 0, 0);
@@ -106,14 +106,14 @@ static DEVICE_ATTR_WO(dvfsrc_req_vcore_opp);
 static ssize_t dvfsrc_force_vcore_dvfs_opp_store(struct device *dev,
 		struct device_attribute *attr, const char *buf, size_t count)
 {
-	u32 val = 0;
+	int val = 0;
 	struct mtk_dvfsrc *dvfsrc = dev_get_drvdata(dev);
 
-	if (kstrtou32(buf, 10, &val))
+	if (kstrtoint(buf, 10, &val))
 		return -EINVAL;
 
 	if (dvfsrc->force_opp)
-		dvfsrc->force_opp(dvfsrc, val);
+		dvfsrc->force_opp(dvfsrc, (val < 0) ? 0xFF : (u32)val);
 
 	return count;
 }
