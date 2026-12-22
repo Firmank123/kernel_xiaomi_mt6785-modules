@@ -93,6 +93,7 @@ unsigned int cp_run(struct mtk_charger *info, bool allowed);
 bool cp_owns_port(const struct mtk_charger *info);
 bool mtk_cp_is_active(void);
 int cp_fcc_ua(struct mtk_charger *info);
+int mtk_cp_direct_fcc_ua(void);
 bool cp_pd_is_verified(const struct mtk_charger *info);
 void cp_shutdown(struct mtk_charger *info);
 #else
