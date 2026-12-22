@@ -161,6 +161,16 @@ static const struct cp_ops cp_ln8000_ops = {
 };
 #endif
 
+static bool cp_active;
+
+static void cp_set_state(struct cp_direct *dc, enum cp_state state)
+{
+	WRITE_ONCE(dc->state, state);
+	WRITE_ONCE(cp_active, state == CP_RAMP ||
+			      state == CP_WAIT_SWITCHING ||
+			      state == CP_SWITCHING);
+}
+
 static int cp_limit_ma(int input_ua, int battery_ua)
 {
 	int ma = CP_BQ_MAX_PPS_MA;
@@ -625,7 +635,7 @@ static int cp_stop(struct mtk_charger *info, bool restore_main)
 	u32 vbus;
 	int ret, restore_ret;
 
-	WRITE_ONCE(dc->state, CP_STOPPING);
+	cp_set_state(dc, CP_STOPPING);
 	cancel_delayed_work_sync(&dc->taper_work);
 	WRITE_ONCE(dc->taper_active, false);
 	dc->cp_taper_active = false;
@@ -680,7 +690,7 @@ static int cp_stop(struct mtk_charger *info, bool restore_main)
 		dc->pd_retry_after = jiffies +
 			msecs_to_jiffies(CP_BQ_PD_RETRY_MS);
 	}
-	WRITE_ONCE(dc->state, CP_IDLE);
+	cp_set_state(dc, CP_IDLE);
 	dev_info(&info->pdev->dev, "%s in standby; %s\n", dc->ops->name,
 		 dc->qc_type != CP_QC_NONE ? "QC session finished" :
 					     "released PD contract");
@@ -734,7 +744,7 @@ static int cp_prepare(struct mtk_charger *info, u32 session, int ma,
 	if (ret)
 		return ret;
 	dc->prepared = true;
-	WRITE_ONCE(dc->state, CP_RAMP);
+	cp_set_state(dc, CP_RAMP);
 	dc->sample_after = jiffies;
 	dc->mv = 0;
 	dc->bus_faults = 0;
@@ -817,7 +827,7 @@ static int cp_update(struct mtk_charger *info)
 		}
 		if (!sample.switching)
 			return time_after_eq(jiffies, dc->switch_deadline) ? -ETIMEDOUT : 0;
-		dc->state = CP_SWITCHING;
+		cp_set_state(dc, CP_SWITCHING);
 		dev_info(&info->pdev->dev, "%s switching on %s at %d mV, limit %d mA\n",
 			 dc->ops->name,
 			 dc->qc_type != CP_QC_NONE ? "QC" : "PPS",
@@ -837,7 +847,7 @@ static int cp_update(struct mtk_charger *info)
 		ret = dc->ops->start(dc->pump);
 		if (!ret) {
 			dc->switch_deadline = jiffies + msecs_to_jiffies(1200);
-			dc->state = CP_WAIT_SWITCHING;
+			cp_set_state(dc, CP_WAIT_SWITCHING);
 		}
 		return ret;
 	}
@@ -893,6 +903,12 @@ bool cp_owns_port(const struct mtk_charger *info)
 
 	return dc && READ_ONCE(dc->state) != CP_IDLE;
 }
+
+bool mtk_cp_is_active(void)
+{
+	return READ_ONCE(cp_active);
+}
+EXPORT_SYMBOL_GPL(mtk_cp_is_active);
 
 bool cp_pd_is_verified(const struct mtk_charger *info)
 {
@@ -1030,6 +1046,7 @@ static void cp_put(void *data)
 	struct cp_direct *dc = data;
 
 	cancel_delayed_work_sync(&dc->taper_work);
+	WRITE_ONCE(cp_active, false);
 	if (dc->pump)
 		put_device(&dc->pump->dev);
 	if (dc->auth)

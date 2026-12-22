@@ -91,6 +91,7 @@ int mtk_battery_get_fresh_temp(void);
 void cp_init(struct mtk_charger *info);
 unsigned int cp_run(struct mtk_charger *info, bool allowed);
 bool cp_owns_port(const struct mtk_charger *info);
+bool mtk_cp_is_active(void);
 int cp_fcc_ua(struct mtk_charger *info);
 bool cp_pd_is_verified(const struct mtk_charger *info);
 void cp_shutdown(struct mtk_charger *info);
@@ -98,6 +99,7 @@ void cp_shutdown(struct mtk_charger *info);
 static inline void cp_init(struct mtk_charger *info) { }
 static inline unsigned int cp_run(struct mtk_charger *info, bool allowed) { return 0; }
 static inline bool cp_owns_port(const struct mtk_charger *info) { return false; }
+static inline bool mtk_cp_is_active(void) { return false; }
 static inline int cp_fcc_ua(struct mtk_charger *info) { return -1; }
 static inline bool cp_pd_is_verified(const struct mtk_charger *info) { return false; }
 static inline void cp_shutdown(struct mtk_charger *info) { }

@@ -26,6 +26,7 @@
 #include <net/sock.h>
 
 #include "mtk_battery.h"
+#include "mtk_cp_direct_charge.h"
 #include "mtk_gauge.h"
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 #include <mt-plat/aee.h>
@@ -1127,6 +1128,9 @@ static bool bm_is_cp_charging(void)
 	union power_supply_propval st = { 0 };
 	bool charging = false;
 	int i, ret;
+
+	if (mtk_cp_is_active())
+		return true;
 
 	for (i = 0; i < ARRAY_SIZE(names); i++) {
 		cp_psy = power_supply_get_by_name(names[i]);
