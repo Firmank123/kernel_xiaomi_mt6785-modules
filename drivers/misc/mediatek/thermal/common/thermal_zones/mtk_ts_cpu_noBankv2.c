@@ -120,6 +120,7 @@ u32 thermal_mcu_irq_number;
 
 void __iomem *th_apmixed_base;
 void __iomem *INFRACFG_AO_base;
+void __iomem *rgu_base;
 
 int thermal_phy_base;
 int auxadc_ts_phy_base;
