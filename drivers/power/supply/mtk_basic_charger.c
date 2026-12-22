@@ -279,7 +279,7 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 			READ_ONCE(info->select_adapter) == info->adapter_dev[PD];
 	bool is_basic = false;
 	u32 ichg1_min = 0, aicr1_min = 0;
-	int ret;
+	int ret, eff_fcc;
 /* TN Begin modified by xinjun.lu/860715 20241011 CR/EKLAMU-202 */
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER) && IS_ENABLED(CONFIG_FACTORY_BUILD)
 	int uisoc = 0;
@@ -699,10 +699,18 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 		pdata_dvchg->thermal_input_current_limit;
 
 done:
-	/* 4.19 normal charging: JEITA, step charging and thermal share one FCC */
+	/*
+	 * 4.19 normal charging: JEITA, step charging and thermal share one FCC.
+	 * Also propagate it into charging_current_limit1 so fast-charge
+	 * algorithms (e.g. PDC at 9 V / 2.5 A) cannot bypass those votes.
+	 */
+	eff_fcc = mtk_cp_effective_fcc_ua();
 	pdata->charging_current_limit =
-		min_t(int, pdata->charging_current_limit,
-		      mtk_cp_effective_fcc_ua());
+		min_t(int, pdata->charging_current_limit, eff_fcc);
+	if (eff_fcc < INT_MAX &&
+	    (info->setting.charging_current_limit1 == -1 ||
+	     eff_fcc < info->setting.charging_current_limit1))
+		info->setting.charging_current_limit1 = eff_fcc;
 
 	if (limit_pd && pdata->input_current_limit > 0)
 		pdata->input_current_limit = min_t(u32, pdata->input_current_limit,
