@@ -188,7 +188,9 @@ static int _pd_is_algo_ready(struct chg_alg_device *alg)
 /* TN Begin modified by xinjun.lu/860715 20241016 CR/EKLAMU-202 */
 #if !IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 			if (pd->input_current_limit1 != -1 ||
-				pd->charging_current_limit1 != -1 ||
+				(pd->charging_current_limit1 != -1 &&
+				 pd->charging_current_limit1 <
+				 pd->sc_charger_current) ||
 				pd->input_current_limit2 != -1 ||
 				pd->charging_current_limit2 != -1)
 				ret_value = ALG_NOT_READY;
@@ -810,13 +812,18 @@ static int pd_sc_set_charger(struct chg_alg_device *alg)
 #if IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 		if (pd->charging_current_limit1 <=
 			pd->sc_charger_current)
+			pd->charging_current1 =
+				pd->charging_current_limit1;
+		else
+			pd->charging_current1 = pd->sc_charger_current;
 #else
 		if (pd->charging_current_limit1 <
 			pd->sc_charger_current)
-#endif
-/* TN End modified by xinjun.lu/860715 20240718 CR/EKLAMU-202 */
 			pd->charging_current1 =
 				pd->charging_current_limit1;
+		else
+			pd->charging_current1 = pd->sc_charger_current;
+#endif
 		ret = pd_hal_get_min_charging_current(alg, CHG1, &ichg1_min);
 		if (ret != -EOPNOTSUPP &&
 			pd->charging_current_limit1 < ichg1_min)
@@ -1088,7 +1095,9 @@ static int _pd_start_algo(struct chg_alg_device *alg)
 /* TN Begin modified by xinjun.lu/860715 20241016 CR/EKLAMU-202 */
 #if !IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
 				if (pd->input_current_limit1 != -1 ||
-					pd->charging_current_limit1 != -1 ||
+					(pd->charging_current_limit1 != -1 &&
+					 pd->charging_current_limit1 <
+					 pd->sc_charger_current) ||
 					pd->input_current_limit2 != -1 ||
 					pd->charging_current_limit2 != -1)
 					ret_value = ALG_NOT_READY;
