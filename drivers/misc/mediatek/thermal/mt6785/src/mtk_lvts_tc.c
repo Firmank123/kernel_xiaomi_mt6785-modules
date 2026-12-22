@@ -1645,6 +1645,34 @@ void lvts_tscpu_thermal_initial_all_tc(void)
 #endif
 }
 
+static void lvts_config_rgu_reset(bool enable)
+{
+	unsigned int tmp;
+
+	tmp = readl(MTK_WDT_REQ_MODE);
+	tmp |= MTK_WDT_REQ_MODE_KEY;
+	if (enable)
+		tmp |= MTK_WDT_REQ_MODE_THERMAL;
+	else
+		tmp &= ~MTK_WDT_REQ_MODE_THERMAL;
+	mt_reg_sync_writel_print(tmp, MTK_WDT_REQ_MODE);
+
+	tmp = readl(MTK_WDT_REQ_IRQ_EN);
+	tmp |= MTK_WDT_REQ_IRQ_KEY;
+	tmp &= ~MTK_WDT_REQ_IRQ_THERMAL_EN;
+	mt_reg_sync_writel_print(tmp, MTK_WDT_REQ_IRQ_EN);
+}
+
+static void lvts_disable_rgu_reset(void)
+{
+	lvts_config_rgu_reset(false);
+}
+
+static void lvts_enable_rgu_reset(void)
+{
+	lvts_config_rgu_reset(true);
+}
+
 void lvts_config_all_tc_hw_protect(int temperature, int temperature2)
 {
 	unsigned int i = 0;
@@ -1652,12 +1680,21 @@ void lvts_config_all_tc_hw_protect(int temperature, int temperature2)
 	lvts_printk("%s, temperature=%d,temperature2=%d,\n",
 					__func__, temperature, temperature2);
 
+	if (rgu_base)
+		lvts_disable_rgu_reset();
+	else
+		lvts_warn("%s: rgu_base not mapped, direct reset unchanged\n",
+			  __func__);
+
 	for (i = 0; i < ARRAY_SIZE(lvts_tscpu_g_tc); i++) {
 		if (lvts_tscpu_g_tc[i].ts_number == 0)
 			continue;
 		/* Move thermal HW protection ahead... */
 		lvts_set_tc_trigger_hw_protect(temperature, temperature2, i);
 	}
+
+	if (rgu_base)
+		lvts_enable_rgu_reset();
 
 	lvts_hw_protect_enabled = 1;
 }

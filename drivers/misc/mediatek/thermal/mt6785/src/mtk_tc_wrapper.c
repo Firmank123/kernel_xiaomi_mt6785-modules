@@ -538,6 +538,14 @@ int get_io_reg_base(void)
 		return 0;
 	}
 
+	node = of_find_compatible_node(NULL, NULL, "mediatek,mt6785-wdt");
+	if (node) {
+		rgu_base = of_iomap(node, 0);
+		of_node_put(node);
+	}
+	if (!rgu_base)
+		tscpu_warn("[THERM_CTRL] failed to map mediatek,mt6785-wdt\n");
+
 #if THERMAL_GET_AHB_BUS_CLOCK
 	/* TODO: If this is required, it needs to confirm which node to read. */
 	node = of_find_compatible_node(NULL, NULL, "mediatek,infrasys");
