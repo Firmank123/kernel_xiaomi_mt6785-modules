@@ -447,6 +447,21 @@ void mt6785_mtk_sodi_config(struct drm_device *drm, enum mtk_ddp_comp_id id,
 		cmdq_pkt_write(handle, NULL, priv->config_regs_pa + 0xF8,
 			       val, mask);
 	}
+
+	if ((id == DDP_COMPONENT_ID_MAX || id == DDP_COMPONENT_RDMA0) && en) {
+		/* Match 4.19 ddp_ovl.c: route RDMA0 ultra/pre-ultra to OVLs */
+		const unsigned int ultra_val = 0x01110000;
+		const unsigned int ultra_mask = 0x0FFF0000;
+
+		if (!handle) {
+			unsigned int v = readl(priv->config_regs + 0xF0) & ~ultra_mask;
+
+			writel_relaxed(v | ultra_val, priv->config_regs + 0xF0);
+		} else {
+			cmdq_pkt_write(handle, NULL, priv->config_regs_pa + 0xF0,
+				       ultra_val, ultra_mask);
+		}
+	}
 }
 
 static const enum mtk_ddp_comp_id mt6785_mtk_ddp_main[] = {

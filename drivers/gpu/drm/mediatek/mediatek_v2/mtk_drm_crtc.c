@@ -16144,7 +16144,9 @@ static void mtk_drm_crtc_atomic_begin(struct drm_crtc *crtc,
 			}
 		}
 	}
-	if (mtk_crtc->sec_on && (priv->data->mmsys_id == MMSYS_MT6768 ||
+	if (priv->data->mmsys_id == MMSYS_MT6785)
+		DDPINFO("skip mid-flight reset ovl for mt6785\n");
+	else if (mtk_crtc->sec_on && (priv->data->mmsys_id == MMSYS_MT6768 ||
 		priv->data->mmsys_id == MMSYS_MT6877 ||
 		priv->data->mmsys_id == MMSYS_MT6885 ||
 		priv->data->mmsys_id == MMSYS_MT6853 ||
