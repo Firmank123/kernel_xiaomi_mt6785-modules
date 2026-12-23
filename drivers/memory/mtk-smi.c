@@ -179,6 +179,7 @@ struct mtk_smi_larb_gen {
 	u8		*default_bwl;
 	u8		*cmd_group; /* ovl with large ostd */
 	u8		*bw_thrt_en; /* non-HRT */
+	u8		*wrr; /* per-port WRR arbitration weights */
 	struct mtk_smi_reg_pair *misc;
 };
 
@@ -790,6 +791,15 @@ static void mtk_smi_larb_config_port_gen2_general(struct device *dev)
 			larb->larbid * SMI_LARB_MISC_NR + i].value,
 			larb->base + larb->larb_gen->misc[
 			larb->larbid * SMI_LARB_MISC_NR + i].offset);
+	if (larb->larb_gen->wrr) {
+		for (i = 0; i < larb->larb_gen->port_in_larb_gen2[larb->larbid]; i++) {
+			u8 wrr = larb->larb_gen->wrr[
+				larb->larbid * SMI_LARB_PORT_NR_MAX + i];
+
+			if (wrr)
+				writel_relaxed(wrr, larb->base + SMI_LARB_WRR_PORTx(i));
+		}
+	}
 	if (!larb->larb_gen->has_grouping || !larb->larb_gen->has_bw_thrt)
 		return;
 	for (i = larb->larb_gen->cmd_group[larb->larbid * 2];
@@ -2695,6 +2705,13 @@ static struct mtk_smi_reg_pair mtk_smi_larb_mt6781_misc[MTK_LARB_NR_MAX][SMI_LAR
 /* End mt6781 */
 
 /* Start mt6785 */
+static u8 mtk_smi_larb_mt6785_wrr[MTK_LARB_NR_MAX][SMI_LARB_PORT_NR_MAX] = {
+	/* From mt6785/smi_conf.h, smi_larbX_conf_pair (SMI_LARB_WRR_PORT) */
+	{0xb, 0xb, 0xb, 0x5, 0x5, 0xb, 0xb, 0xb, 0xb}, /* Larb0 */
+	{0xb, 0xb, 0x5, 0x5, 0xb, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1, 0x1,
+	 0x4}, /* Larb1 */
+};
+
 static struct mtk_smi_reg_pair mtk_smi_larb_mt6785_misc[MTK_LARB_NR_MAX][SMI_LARB_MISC_NR] = {
 	/* From mt6785/smi_conf.h, smi_larbX_conf_pair */
 	{{SMI_LARB_CMD_THRT_CON, 0x370256}, {SMI_LARB_SW_FLAG, 0x1},},
@@ -3281,6 +3298,7 @@ static const struct mtk_smi_larb_gen mtk_smi_larb_mt6785 = {
 	.bwl                        = (u8 *)mtk_smi_larb_mt6785_bwl,
 	.cmd_group                  = (u8 *)mtk_smi_larb_mt6785_cmd_group,
 	.bw_thrt_en                 = (u8 *)mtk_smi_larb_mt6785_bw_thrt_en,
+	.wrr                        = (u8 *)mtk_smi_larb_mt6785_wrr,
 	.misc = (struct mtk_smi_reg_pair *)mtk_smi_larb_mt6785_misc,
 };
 
