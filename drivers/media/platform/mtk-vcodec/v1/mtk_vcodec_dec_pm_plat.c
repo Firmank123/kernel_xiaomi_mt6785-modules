@@ -24,8 +24,18 @@
 #define STD_VDEC_FREQ 218000000
 #define VDEC_ADAPTIVE_OPRATE_INTERVAL 500
 //#include <linux/interconnect-provider.h>
+#include <linux/interconnect.h>
 #include "mtk-interconnect.h"
 #include "vcodec_bw.h"
+
+static bool use_std_icc;
+
+static int vdec_icc_set_bw(struct icc_path *path, u32 avg_bw, u32 peak_bw)
+{
+	if (use_std_icc)
+		return icc_set_bw(path, avg_bw, peak_bw);
+	return mtk_icc_set_bw(path, avg_bw, peak_bw);
+}
 
 //#define VDEC_PRINT_DTS_INFO
 #if DEC_EMI_BW
@@ -390,8 +400,19 @@ void mtk_prepare_vdec_emi_bw(struct mtk_vcodec_dev *dev)
 			larb_num, ret);
 	}
 
+	use_std_icc = of_device_is_compatible(pdev->dev.of_node,
+					      "mediatek,mt6785-vcodec-dec");
 	for (i = 0; i < larb_num; i++) {
-		dev->vdec_qos_req[i] = of_mtk_icc_get(&pdev->dev, path_strs[i]);
+		if (use_std_icc) {
+			dev->vdec_qos_req[i] = of_icc_get(&pdev->dev, path_strs[i]);
+			if (IS_ERR(dev->vdec_qos_req[i])) {
+				mtk_v4l2_err("[VDEC] of_icc_get(%s) failed: %ld",
+					     path_strs[i], PTR_ERR(dev->vdec_qos_req[i]));
+				dev->vdec_qos_req[i] = NULL;
+			}
+		} else {
+			dev->vdec_qos_req[i] = of_mtk_icc_get(&pdev->dev, path_strs[i]);
+		}
 		mtk_v4l2_debug(16, "[VDEC] qos larb[%d] name %s", i, path_strs[i]);
 	}
 #endif
@@ -400,6 +421,16 @@ void mtk_prepare_vdec_emi_bw(struct mtk_vcodec_dev *dev)
 void mtk_unprepare_vdec_emi_bw(struct mtk_vcodec_dev *dev)
 {
 #if DEC_EMI_BW
+	if (use_std_icc) {
+		int i;
+
+		for (i = 0; i < MTK_VDEC_LARB_NUM; i++) {
+			if (dev->vdec_qos_req[i]) {
+				icc_put(dev->vdec_qos_req[i]);
+				dev->vdec_qos_req[i] = NULL;
+			}
+		}
+	}
 #endif
 }
 
@@ -492,12 +523,12 @@ void mtk_vdec_pmqos_begin_inst(struct mtk_vcodec_ctx *ctx)
 		if (dev->vdec_larb_bw[i].larb_type < VCODEC_LARB_SUM) {
 			if (!dev->vdec_dvfs_params.set_bw_in_min_freq &&
 				(dev->vdec_dvfs_params.target_freq == dev->vdec_dvfs_params.min_freq)) {
-				mtk_icc_set_bw(dev->vdec_qos_req[i],
+				vdec_icc_set_bw(dev->vdec_qos_req[i],
 					MBps_to_icc(0), 0);
 				mtk_v4l2_debug(8, "[VDEC] larb %d bw %u (min opp, no request) MB/s",
 				dev->vdec_larb_bw[i].larb_id, target_bw);
 			} else {
-				mtk_icc_set_bw(dev->vdec_qos_req[i],
+				vdec_icc_set_bw(dev->vdec_qos_req[i],
 					MBps_to_icc((u32)target_bw), 0);
 				mtk_v4l2_debug(8, "[VDEC] larb %d bw %u MB/s",
 				dev->vdec_larb_bw[i].larb_id, target_bw);
@@ -530,12 +561,12 @@ void mtk_vdec_pmqos_end_inst(struct mtk_vcodec_ctx *ctx)
 		if (dev->vdec_larb_bw[i].larb_type < VCODEC_LARB_SUM) {
 			if (!dev->vdec_dvfs_params.set_bw_in_min_freq &&
 				dev->vdec_dvfs_params.target_freq == dev->vdec_dvfs_params.min_freq) {
-				mtk_icc_set_bw(dev->vdec_qos_req[i],
+				vdec_icc_set_bw(dev->vdec_qos_req[i],
 					MBps_to_icc(0), 0);
 				mtk_v4l2_debug(8, "[VDEC] larb %d bw %u (min opp, no request) MB/s",
 				dev->vdec_larb_bw[i].larb_id, target_bw);
 			} else {
-				mtk_icc_set_bw(dev->vdec_qos_req[i],
+				vdec_icc_set_bw(dev->vdec_qos_req[i],
 					MBps_to_icc((u32)target_bw), 0);
 				mtk_v4l2_debug(8, "[VDEC] larb %d w %u MB/s",
 				dev->vdec_larb_bw[i].larb_id, target_bw);
@@ -619,7 +650,7 @@ void mtk_vdec_pmqos_end_frame(struct mtk_vcodec_ctx *ctx)
 
 	for (i = 0; i < dev->vdec_larb_cnt; i++) {
 		if (dev->vdec_larb_bw[i].larb_type < VCODEC_LARB_SUM) {
-			mtk_icc_set_bw(dev->vdec_qos_req[i], 0, 0);
+			vdec_icc_set_bw(dev->vdec_qos_req[i], 0, 0);
 			mtk_v4l2_debug(8, "[VDEC] set larb %u bw", dev->vdec_larb_bw[i].larb_id);
 		} else {
 			mtk_v4l2_debug(8, "[VDEC] unknown larb type %d",
