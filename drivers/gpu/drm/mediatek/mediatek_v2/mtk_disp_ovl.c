@@ -1352,13 +1352,23 @@ static void mtk_ovl_stop(struct mtk_ddp_comp *comp, struct cmdq_pkt *handle)
 
 static void mtk_ovl_reset(struct mtk_ddp_comp *comp, struct cmdq_pkt *handle)
 {
+	bool is_mt6785 = comp->dev &&
+		of_device_is_compatible(comp->dev->of_node, "mediatek,mt6785-disp-ovl");
+
 	DDPINFO("%s+ %s\n", __func__, mtk_dump_comp_str(comp));
-	cmdq_pkt_write(handle, comp->cmdq_base,
-			comp->regs_pa + DISP_REG_OVL_RST, BIT(0) | BIT(28), ~0);
-	cmdq_pkt_write(handle, comp->cmdq_base,
-			comp->regs_pa + DISP_REG_OVL_RST, 0, ~0);
-	cmdq_pkt_write(handle, comp->cmdq_base,
-			comp->regs_pa + DISP_REG_OVL_RST, 0, ~0);
+	if (is_mt6785) {
+		cmdq_pkt_write(handle, comp->cmdq_base,
+				comp->regs_pa + DISP_REG_OVL_RST, BIT(0), ~0);
+		cmdq_pkt_write(handle, comp->cmdq_base,
+				comp->regs_pa + DISP_REG_OVL_RST, 0, ~0);
+	} else {
+		cmdq_pkt_write(handle, comp->cmdq_base,
+				comp->regs_pa + DISP_REG_OVL_RST, BIT(0) | BIT(28), ~0);
+		cmdq_pkt_write(handle, comp->cmdq_base,
+				comp->regs_pa + DISP_REG_OVL_RST, 0, ~0);
+		cmdq_pkt_write(handle, comp->cmdq_base,
+				comp->regs_pa + DISP_REG_OVL_RST, 0, ~0);
+	}
 	DDPINFO("%s-\n", __func__);
 }
 
@@ -3266,7 +3276,9 @@ static bool compr_l_config_PVRIC_V3_1(struct mtk_ddp_comp *comp,
 		comp->regs_pa + DISP_REG_OVL_SYSRAM_BUF1_ADDR(lye_idx),
 		0, ~0);
 
-	if (comp->id == DDP_COMPONENT_OVL0_2L || comp->id == DDP_COMPONENT_OVL1_2L) {
+	if ((comp->id == DDP_COMPONENT_OVL0_2L || comp->id == DDP_COMPONENT_OVL1_2L) &&
+	    !(comp->dev &&
+	      of_device_is_compatible(comp->dev->of_node, "mediatek,mt6785-disp-ovl"))) {
 		// setting SMI for read SRAM
 		cmdq_pkt_write(handle, comp->cmdq_base,
 			(resource_size_t)(0x14021000) + SMI_LARB_NON_SEC_CON + 4*9,
@@ -6063,7 +6075,7 @@ static const struct mtk_disp_ovl_data mt6785_ovl_driver_data = {
 	.issue_req_th_dc = 15,
 	.issue_req_th_urg_dl = 95,
 	.issue_req_th_urg_dc = 15,
-	.greq_num_dl = 0xbbbb,
+	.greq_num_dl = 0x5555,
 	.is_support_34bits = false,
 	.source_bpc = 8,
 };
