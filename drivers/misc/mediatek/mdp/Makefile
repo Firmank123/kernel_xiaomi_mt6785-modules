@@ -55,7 +55,7 @@ endif
 #==========================================================================
 
 ifneq ($(filter y m, $(or $(CONFIG_MTK_TEE_GP_SUPPORT), $(CONFIG_HAVE_MTK_ENABLE_GENIEZONE))),)
-ifneq ($(filter y m, $(CONFIG_MTK_MDP_MTEE_SUPPORT)),)
+ifneq ($(filter y m, $(or $(CONFIG_MTK_MDP_MTEE_SUPPORT), $(CONFIG_MICROTRUST_TEE_SUPPORT))),)
 ccflags-y += -DCMDQ_SECURE_PATH_SUPPORT
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/dma-buf/heaps
 endif # !CONFIG_MTK_MDP_MTEE_SUPPORT

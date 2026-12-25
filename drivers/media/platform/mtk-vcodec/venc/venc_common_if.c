@@ -482,7 +482,8 @@ static int venc_set_param(unsigned long handle,
 		inst->vsi->config.svp_mode = enc_prm->svp_mode;
 		if (inst->vsi->config.svp_mode)
 #if (!(IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3)))
-			inst->vsi->config.svp_is_hal_secure_handle = is_disable_map_sec();
+			inst->vsi->config.svp_is_hal_secure_handle =
+				is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT);
 #else
 			inst->vsi->config.svp_is_hal_secure_handle = false;
 #endif

@@ -1441,7 +1441,7 @@ s32 cmdq_mdp_config_readback_thread(struct cmdqRecStruct *handle)
 #endif
 
 s32 cmdq_mdp_handle_sec_setup(struct cmdqSecDataStruct *secData,
-			struct cmdqRecStruct *handle)
+			struct cmdqRecStruct *handle, bool v3_abi)
 {
 #ifdef CMDQ_SECURE_PATH_SUPPORT
 	u64 dapc, port;
@@ -1460,11 +1460,11 @@ s32 cmdq_mdp_handle_sec_setup(struct cmdqSecDataStruct *secData,
 	is_sec_meta_data_support =
 		cmdq_mdp_get_func()->mdpSvpSupportMetaData();
 
-	CMDQ_MSG("%s start:%d, %d, %d\n",
+	CMDQ_MSG("%s start:%d, %d, %d v3:%d\n",
 		__func__, secData->is_secure,
-		secData->addrMetadataCount, is_sec_meta_data_support);
+		secData->addrMetadataCount, is_sec_meta_data_support, v3_abi);
 
-	if (is_sec_meta_data_support && !secData->addrMetadataCount) {
+	if (!v3_abi && is_sec_meta_data_support && !secData->addrMetadataCount) {
 		CMDQ_ERR(
 			"[secData]mismatch is_secure %d and addrMetadataCount %d\n",
 			secData->is_secure,
@@ -1529,7 +1529,7 @@ s32 cmdq_mdp_handle_sec_setup(struct cmdqSecDataStruct *secData,
 	cmdq_sec_pkt_set_data(handle->pkt, dapc, port,
 		CMDQ_SEC_USER_MDP, meta_type);
 
-	if (is_sec_meta_data_support) {
+	if (is_sec_meta_data_support && secData->addrMetadataCount) {
 		addr_meta_size = secData->addrMetadataCount *
 			sizeof(struct cmdqSecAddrMetadataStruct);
 		addr_meta = kmalloc(addr_meta_size, GFP_KERNEL);
@@ -1544,8 +1544,13 @@ s32 cmdq_mdp_handle_sec_setup(struct cmdqSecDataStruct *secData,
 			kfree(addr_meta);
 			return -EFAULT;
 		}
-		cmdq_mdp_init_secure_id(addr_meta, secData->addrMetadataCount,
-			cmdq_mdp_get_func()->mdpIsMtee(handle));
+		if (v3_abi)
+			cmdq_mdp_init_secure_id_v3(addr_meta,
+				secData->addrMetadataCount);
+		else
+			cmdq_mdp_init_secure_id(addr_meta,
+				secData->addrMetadataCount,
+				cmdq_mdp_get_func()->mdpIsMtee(handle));
 		cmdq_sec_pkt_assign_metadata(handle->pkt,
 			secData->addrMetadataCount,
 			addr_meta);
@@ -1663,6 +1668,47 @@ void cmdq_mdp_init_secure_id(void *meta_array, u32 count, bool mtee)
 				secMetadatas[i].sec_id,
 				sec_handle);
 		dma_buf_put(buf);
+	}
+#endif
+}
+
+void cmdq_mdp_init_secure_id_v3(void *meta_array, u32 count)
+{
+#ifdef CMDQ_SECURE_PATH_SUPPORT
+	u32 i;
+	struct dma_buf *buf;
+	int sec_id;
+	uint32_t sec_handle;
+	struct cmdqSecAddrMetadataStruct *secMetadatas =
+			(struct cmdqSecAddrMetadataStruct *)meta_array;
+
+	for (i = 0; i < count; i++) {
+		secMetadatas[i].useSecIdinMeta = 1;
+		if (secMetadatas[i].ionFd > 0) {
+			buf = dma_buf_get(secMetadatas[i].ionFd);
+			if (!IS_ERR(buf)) {
+				sec_handle = 0;
+				sec_id = dmabuf_to_tmem_type(buf, &sec_handle);
+				if (sec_id >= 0 && sec_handle) {
+					secMetadatas[i].sec_id = sec_id;
+					secMetadatas[i].baseHandle = (uint64_t)sec_handle;
+				} else {
+					secMetadatas[i].sec_id = 0;
+				}
+				dma_buf_put(buf);
+			} else {
+				secMetadatas[i].sec_id = 0;
+			}
+		} else {
+			/* v3 userspace already passes TMEM sec_handle or MVA in baseHandle */
+			secMetadatas[i].sec_id = 0;
+		}
+		CMDQ_MSG(
+			"[MDP][SEC-V3] meta[%u]: type=%u base=%#llx blk=%u off=%u sz=%u port=%u ionFd=%d sec_id=%u\n",
+			i, secMetadatas[i].type, secMetadatas[i].baseHandle,
+			secMetadatas[i].blockOffset, secMetadatas[i].offset,
+			secMetadatas[i].size, secMetadatas[i].port,
+			secMetadatas[i].ionFd, secMetadatas[i].sec_id);
 	}
 #endif
 }

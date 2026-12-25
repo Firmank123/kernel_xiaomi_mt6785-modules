@@ -665,7 +665,7 @@ TEEC_Result TEEC_RegisterSharedMemory(struct TEEC_Context *ctx,
 	mutex_lock(&tee_ctx->mutex);
 
 	tee_shm = isee_shm_kalloc(tee_ctx, s, TEE_SHM_DMA_KERN_BUF | TEE_SHM_MAPPED);
-	if (IS_ERR(shm)) {
+	if (IS_ERR(tee_shm)) {
 		IMSG_ERROR("%s:%d Failed to get tee_shm!\n", __func__, __LINE__);
 		mutex_unlock(&tee_ctx->mutex);
 		return TEEC_ERROR_GENERIC;
@@ -738,7 +738,7 @@ TEEC_Result TEEC_AllocateSharedMemory(struct TEEC_Context *ctx,
 	mutex_lock(&tee_ctx->mutex);
 
 	tee_shm = isee_shm_kalloc(tee_ctx, s, TEE_SHM_DMA_KERN_BUF | TEE_SHM_MAPPED);
-	if (IS_ERR(shm)) {
+	if (IS_ERR(tee_shm)) {
 		IMSG_ERROR("%s:%d Failed to get tee_shm!\n", __func__, __LINE__);
 		mutex_unlock(&tee_ctx->mutex);
 		return TEEC_ERROR_GENERIC;

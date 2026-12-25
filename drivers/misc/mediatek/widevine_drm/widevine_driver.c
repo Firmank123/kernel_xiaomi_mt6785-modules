@@ -10,6 +10,7 @@
 #include <linux/fs.h>
 #include <linux/init.h>
 #include <linux/kdev_t.h>
+#include <linux/limits.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
@@ -43,13 +44,35 @@ int wv_release(struct inode *inode, struct file *filep)
 	return 0;
 }
 
+static int wv_get_secure_handle(int share_fd, uint64_t *sec_handle)
+{
+	struct dma_buf *dmabuf;
+	uint64_t handle;
+
+	dmabuf = dma_buf_get(share_fd);
+	if (IS_ERR_OR_NULL(dmabuf)) {
+		WV_LOG(0, "dma_buf_get fail: %ld\n", PTR_ERR(dmabuf));
+		return -EFAULT;
+	}
+
+	handle = dmabuf_to_secure_handle(dmabuf);
+	dma_buf_put(dmabuf);
+	if (!handle) {
+		WV_LOG(0, "get secure handle failed\n");
+		return -EFAULT;
+	}
+
+	*sec_handle = handle;
+	return 0;
+}
+
 /*******IO control*********/
 static long wv_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
 {
 	int ret = 0;
 	uint64_t sec_handle = 0;
 	struct WV_FD_TO_SEC_HANDLE in_out_param;
-	struct dma_buf *dmabuf = NULL;
+	struct WV_FD_TO_SEC_HANDLE_V1 in_out_param_v1;
 
 	WV_LOG(1, "enter ioctl\n");
 	switch (cmd) {
@@ -62,22 +85,37 @@ static long wv_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
 			goto err_quit;
 		}
 		WV_LOG(1, "share_fd = %d\n", in_out_param.share_fd);
-		// get dma buf
-		dmabuf = dma_buf_get(in_out_param.share_fd);
-		if (IS_ERR_OR_NULL(dmabuf)) {
-			WV_LOG(0, "dma_buf_get fail: %ld\n", PTR_ERR(dmabuf));
-			ret = -EFAULT;
+		ret = wv_get_secure_handle(in_out_param.share_fd, &sec_handle);
+		if (ret)
 			goto err_quit;
-		}
-		// get secure handle
-		sec_handle = dmabuf_to_secure_handle(dmabuf);
-		if (!sec_handle) {
-			WV_LOG(0, "get secure handle failed\n");
-			ret = -EFAULT;
-			goto err_quit;
-		}
 		in_out_param.sec_handle = sec_handle;
 		if (copy_to_user((void *)arg, &in_out_param, sizeof(struct WV_FD_TO_SEC_HANDLE))) {
+			WV_LOG(0, "Copy to user error\n");
+			ret = -EFAULT;
+			goto err_quit;
+		}
+		break;
+	case WV_IOC_GET_SEC_HANDLE_V1:
+		WV_LOG(1, "WV_IOC_GET_SEC_HANDLE_V1\n");
+		if (copy_from_user(&in_out_param_v1, (void *)arg,
+					sizeof(struct WV_FD_TO_SEC_HANDLE_V1))) {
+			WV_LOG(0, "Copy from user error\n");
+			ret = -EFAULT;
+			goto err_quit;
+		}
+		WV_LOG(1, "share_fd = %d\n", in_out_param_v1.share_fd);
+		ret = wv_get_secure_handle(in_out_param_v1.share_fd, &sec_handle);
+		if (ret)
+			goto err_quit;
+		if (sec_handle > U32_MAX) {
+			WV_LOG(0, "secure handle too large for legacy ABI: %llu\n",
+			       sec_handle);
+			ret = -EOVERFLOW;
+			goto err_quit;
+		}
+		in_out_param_v1.sec_handle = (uint32_t)sec_handle;
+		if (copy_to_user((void *)arg, &in_out_param_v1,
+				 sizeof(struct WV_FD_TO_SEC_HANDLE_V1))) {
 			WV_LOG(0, "Copy to user error\n");
 			ret = -EFAULT;
 			goto err_quit;
@@ -90,8 +128,6 @@ static long wv_ioctl(struct file *filep, unsigned int cmd, unsigned long arg)
 	}
 
 err_quit:
-	if (!IS_ERR_OR_NULL(dmabuf))
-		dma_buf_put(dmabuf);
 	return ret;
 }
 

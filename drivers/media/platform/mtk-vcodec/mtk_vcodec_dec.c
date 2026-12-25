@@ -3670,7 +3670,9 @@ static int vb2ops_vdec_queue_setup(struct vb2_queue *vq,
 		ctx->id, vq->type, *nplanes, *nbuffers, sizes[0], sizes[1], q_data->sizeimage[0], q_data->sizeimage[1]);
 
 #if (!(IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3)))
-	if (ctx->dec_params.svp_mode && is_disable_map_sec() && mtk_vdec_is_vcu()) {
+	if (ctx->dec_params.svp_mode &&
+	    (is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+	    mtk_vdec_is_vcu()) {
 		vq->mem_ops = &vdec_sec_dma_contig_memops;
 		mtk_v4l2_debug(1, "[%d] hook vdec_sec_dma_contig_memops for queue type %d",
 			ctx->id, vq->type);
@@ -5532,12 +5534,15 @@ int mtk_vcodec_dec_queue_init(void *priv, struct vb2_queue *src_vq,
 	// init vdec_sec_dma_contig_memops without checking svp_mode value to avoid could not init sec
 	// dma_contig_memops which will cause input/output buffer secure handle will be 0,
 	// really mem_ops init for sec will finish at vb2ops_vdec_queue_setup
-	if (is_disable_map_sec() && mtk_vdec_is_vcu()) {
+	if ((is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+	    mtk_vdec_is_vcu()) {
 		vdec_sec_dma_contig_memops = vdec_dma_contig_memops;
 		vdec_sec_dma_contig_memops.map_dmabuf   = mtk_vdec_sec_dc_map_dmabuf;
 		vdec_sec_dma_contig_memops.unmap_dmabuf = mtk_vdec_sec_dc_unmap_dmabuf;
 	}
-	if (ctx->dec_params.svp_mode && is_disable_map_sec() && mtk_vdec_is_vcu()) {
+	if (ctx->dec_params.svp_mode &&
+	    (is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+	    mtk_vdec_is_vcu()) {
 		src_vq->mem_ops = &vdec_sec_dma_contig_memops;
 		mtk_v4l2_debug(4, "src_vq use vdec_sec_dma_contig_memops");
 	}
@@ -5588,7 +5593,9 @@ int mtk_vcodec_dec_queue_init(void *priv, struct vb2_queue *src_vq,
 	dst_vq->mem_ops         = &vdec_dma_contig_memops;
 	mtk_v4l2_debug(4, "[%s] dst_vq use vdec_dma_contig_memops", name);
 #if (!(IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3)))
-	if (ctx->dec_params.svp_mode && is_disable_map_sec() && mtk_vdec_is_vcu()) {
+	if (ctx->dec_params.svp_mode &&
+	    (is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+	    mtk_vdec_is_vcu()) {
 		dst_vq->mem_ops = &vdec_sec_dma_contig_memops;
 		mtk_v4l2_debug(4, "dst_vq use vdec_sec_dma_contig_memops");
 	}
