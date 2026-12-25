@@ -853,11 +853,6 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param, const s16 *v3_eve
 		status = -EFAULT;
 		goto done;
 	}
-	/* The v3 secure metadata ABI is not handled by this driver. */
-	if (v3_events && job->secData.is_secure) {
-		status = -EOPNOTSUPP;
-		goto done;
-	}
 
 	if (job->read_count_v1 > CMDQ_MAX_DUMP_REG_COUNT ||
 		!job->meta_count ||
@@ -902,7 +897,8 @@ s32 mdp_ioctl_async_exec(struct file *pf, unsigned long param, const s16 *v3_eve
 	}
 
 	/* setup secure data */
-	status = cmdq_mdp_handle_sec_setup(&job->secData, handle);
+	status = cmdq_mdp_handle_sec_setup(&job->secData, handle,
+					   v3_events != NULL);
 	if (status < 0) {
 		CMDQ_ERR("%s config sec fail:%d\n", __func__, status);
 		cmdq_task_destroy(handle);

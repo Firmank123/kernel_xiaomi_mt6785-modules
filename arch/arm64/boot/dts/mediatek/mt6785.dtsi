@@ -2131,6 +2131,26 @@
 			status = "okay";
 		};
 
+		gce_mbox_sec: gce_mbox_sec@10228000 {
+			compatible = "mediatek,mailbox-gce-sec";
+			reg = <0 0x10228000 0 0x4000>;
+			#mbox-cells = <3>;
+			mboxes = <&gce 15 CMDQ_NO_TIMEOUT CMDQ_THR_PRIO_1>;
+			clocks = <&infracfg_ao INFRACFG_AO_GCE_CG>;
+			clock-names = "gce";
+		};
+
+		disp_mtee_sec: disp_mtee_sec {
+			compatible = "mediatek,disp_mtee";
+			mediatek,mailbox-gce = <&gce>;
+			mboxes = <&gce_mbox_sec 8 0 CMDQ_THR_PRIO_3>,
+				 <&gce_mbox_sec 9 0 CMDQ_THR_PRIO_3>,
+				 <&gce_mbox_sec 9 0 CMDQ_THR_PRIO_3>;
+			gce-client-names = "CLIENT_SEC_CFG0",
+					   "CLIENT_SEC_CFG1",
+					   "CLIENT_SEC_CFG2";
+		};
+
 		auxadc: auxadc@11001000 {
 			compatible = "mediatek,mt6785-auxadc",
 				     "mediatek,mt6765-auxadc";
@@ -3585,7 +3605,8 @@
 				 <&iommu M4U_PORT_MDP_WROT1_W>;
 			mediatek,mailbox-gce = <&gce>;
 			thread-count = <24>;
-			mboxes = <&gce 19 0 CMDQ_THR_PRIO_1>,
+			mboxes = <&gce_mbox_sec 10 0 CMDQ_THR_PRIO_1>,
+				 <&gce 19 0 CMDQ_THR_PRIO_1>,
 				 <&gce 20 0 CMDQ_THR_PRIO_1>,
 				 <&gce 21 0 CMDQ_THR_PRIO_1>,
 				 <&gce 22 0 CMDQ_THR_PRIO_1>;

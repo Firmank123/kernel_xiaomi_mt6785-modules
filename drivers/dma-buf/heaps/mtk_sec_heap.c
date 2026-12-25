@@ -2325,7 +2325,14 @@ static void __exit mtk_sec_heap_exit(void)
 }
 
 MODULE_SOFTDEP("pre: apusys");
-module_init(mtk_sec_heap_init);
+/*
+ * Secure heap region devices depend on the IOMMU driver, which is registered
+ * at device_initcall level.  At module_init (device_initcall) time those
+ * devices are still deferred, so their configs have not been parsed and no
+ * region heaps are created.  Run after deferred_probe_initcall() has flushed
+ * the deferred probe queue so every secure heap config is present.
+ */
+late_initcall_sync(mtk_sec_heap_init);
 module_exit(mtk_sec_heap_exit);
 MODULE_IMPORT_NS(DMA_BUF);
 MODULE_LICENSE("GPL v2");

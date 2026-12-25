@@ -28,6 +28,7 @@ endif
 
 ifneq ($(filter y m,$(CONFIG_MICROTRUST_TEE_SUPPORT)),)
 include $(DEVICE_MODULES_PATH)/drivers/tee/teei/Makefile.include
+ccflags-y += -DCMDQ_GP_SUPPORT
 endif
 
 ifneq ($(filter y m,$(CONFIG_TRUSTONIC_TEE_SUPPORT)),)
@@ -41,6 +42,9 @@ ccflags-y += -DCMDQ_SECURE_MTEE_SUPPORT
 ccflags-y += -DCMDQ_SECURE_SUPPORT
 obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq-sec-drv.o
 cmdq-sec-drv-y := cmdq_sec_mtee.o cmdq_sec_pkvm.o cmdq-sec-mailbox.o cmdq-sec-helper.o
+ifneq ($(filter y m,$(CONFIG_MICROTRUST_TEE_SUPPORT)),)
+cmdq-sec-drv-y += cmdq-sec-gp.o
+endif
 
 ccflags-y += -DCMDQ_SECURE_CPR_SUPPORT
 endif

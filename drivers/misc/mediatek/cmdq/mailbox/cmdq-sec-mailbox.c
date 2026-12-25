@@ -198,10 +198,16 @@ cmdq_sec_task_submit(struct cmdq_sec *cmdq, struct cmdq_sec_task *task,
 	const u32 iwc_cmd, const u32 thrd_idx, void *data, bool mtee);
 
 static bool pkvm_enabled;
+static bool mtee_available;
 
 static bool is_pkvm_enabled(void)
 {
 	return pkvm_enabled;
+}
+
+static bool is_mtee_available(void)
+{
+	return mtee_available;
 }
 
 /* operator API */
@@ -213,7 +219,7 @@ cmdq_sec_setup_tee_context_base(struct cmdq_sec_context *context)
 #endif
 
 #ifdef CMDQ_SECURE_MTEE_SUPPORT
-	if (!is_pkvm_enabled())
+	if (!is_pkvm_enabled() && is_mtee_available())
 		cmdq_sec_mtee_setup_context(&context->mtee);
 #endif
 }
@@ -230,9 +236,11 @@ cmdq_sec_init_context_base(struct cmdq_sec_context *context)
 #endif
 
 #ifdef CMDQ_SECURE_MTEE_SUPPORT
-	if (!is_pkvm_enabled())
-		status = cmdq_sec_mtee_open_session(
-			&context->mtee, context->mtee_iwc_msg);
+	if (!is_pkvm_enabled()) {
+		if (is_mtee_available())
+			status = cmdq_sec_mtee_open_session(
+				&context->mtee, context->mtee_iwc_msg);
+	}
 #endif
 	else
 		status = cmdq_sec_pkvm_open_session();
@@ -853,8 +861,9 @@ static s32 cmdq_sec_session_init(struct cmdq_sec_context *context)
 
 #ifdef CMDQ_SECURE_MTEE_SUPPORT
 		if (!is_pkvm_enabled()) {
-			if (!context->mtee_iwc_msg ||
-				!context->mtee_iwc_ex1 || !context->mtee_iwc_ex2) {
+			if (is_mtee_available() &&
+			    (!context->mtee_iwc_msg ||
+			     !context->mtee_iwc_ex1 || !context->mtee_iwc_ex2)) {
 				err = cmdq_sec_mtee_allocate_wsm(&context->mtee,
 					&context->mtee_iwc_msg,
 					sizeof(struct iwcCmdqMessage_t),
@@ -1308,6 +1317,8 @@ cmdq_sec_task_submit(struct cmdq_sec *cmdq, struct cmdq_sec_task *task,
 			cmdq_sec_setup_tee_context_base(cmdq->context);
 
 		err = cmdq_sec_session_init(cmdq->context);
+		if (!err && cmdq->context->state == IWC_WSM_ALLOCATED)
+			err = cmdq_sec_session_init(cmdq->context);
 		if (err) {
 			err = -CMDQ_ERR_SEC_CTX_SETUP;
 			break;
@@ -1920,7 +1931,16 @@ static int cmdq_sec_probe(struct platform_device *pdev)
 
 #if defined(CMDQ_SECURE_MTEE_SUPPORT)
 	if (!pkvm_enabled) {
+		struct device_node *mtee_node;
+
 		cmdq_util_pkvm_disable();
+
+		mtee_node = of_find_node_by_name(NULL, "MTEE");
+		if (!mtee_node) {
+			cmdq_msg("No MTEE DT node, using GP TEE only");
+			goto cmdq_sec_probe_mtee_end;
+		}
+		of_node_put(mtee_node);
 
 		gz_node = of_find_compatible_node(NULL, NULL, "mediatek,trusty-mtee-v1");
 		if (!gz_node) {
@@ -1945,6 +1965,7 @@ static int cmdq_sec_probe(struct platform_device *pdev)
 		}
 		cmdq_msg("Link consumer %s to supplier %s gz_node:%p flags:%#x",
 			dev_name(dev), dev_name(&gz_pdev->dev), gz_node, dl_flags);
+		mtee_available = true;
 	}
 cmdq_sec_probe_mtee_end:
 #endif /* defined(CMDQ_SECURE_MTEE_SUPPORT) */

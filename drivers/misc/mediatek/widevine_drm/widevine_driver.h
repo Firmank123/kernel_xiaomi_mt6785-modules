@@ -22,10 +22,17 @@ struct WV_FD_TO_SEC_HANDLE {
 	uint64_t sec_handle;
 };
 
+/* Legacy 32-bit secure handle ABI used by older Widevine vendor blobs */
+struct WV_FD_TO_SEC_HANDLE_V1 {
+	int share_fd;
+	uint32_t sec_handle;
+};
+
 #define WV_DEVNAME "drm_wv"
 #define WV_IOC_MAGIC 'W'
 
 #define WV_IOC_GET_SEC_HANDLE  _IOR(WV_IOC_MAGIC, 1, struct WV_FD_TO_SEC_HANDLE)
+#define WV_IOC_GET_SEC_HANDLE_V1 _IOR(WV_IOC_MAGIC, 1, struct WV_FD_TO_SEC_HANDLE_V1)
 #define WV_IOC_MACNR 2
 
 #endif /* __WIDEVINE_DRIVER_H__ */

@@ -61,6 +61,7 @@ obj-$(CONFIG_MTK_IMGSENSOR_ISP6S_MON) += imgsensor/src/
 obj-$(CONFIG_MTK_IMGSENSOR_ISP6S_MOU) += imgsensor/src/
 obj-$(CONFIG_MTK_IMGSENSOR_ISP6S_LAG) += imgsensor/src/
 obj-$(CONFIG_MTK_IOMMU_MISC) += iommu/
+obj-$(CONFIG_MICROTRUST_TEE_SUPPORT) += m4u_compat/
 obj-$(CONFIG_MTK_COMBO) += connectivity/
 obj-$(CONFIG_MTK_CONN_SCP) += conn_scp/
 obj-$(CONFIG_MTK_BTIF) += btif/

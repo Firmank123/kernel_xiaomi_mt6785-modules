@@ -716,7 +716,9 @@ static int vidioc_venc_s_ctrl(struct v4l2_ctrl *ctrl)
 			}
 			src_vq->mem_ops = &venc_dma_contig_memops;
 #if (!(IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3)))
-			if (ctx->enc_params.svp_mode && is_disable_map_sec() && mtk_venc_is_vcu())
+			if (ctx->enc_params.svp_mode &&
+			    (is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+			    mtk_venc_is_vcu())
 				src_vq->mem_ops = &venc_sec_dma_contig_memops;
 #endif
 		}
@@ -2432,7 +2434,9 @@ static int vb2ops_venc_queue_setup(struct vb2_queue *vq,
 		mtk_vcodec_get_state(ctx));
 
 #if (!(IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3)))
-	if (ctx->enc_params.svp_mode && is_disable_map_sec() && mtk_venc_is_vcu()) {
+	if (ctx->enc_params.svp_mode &&
+	    (is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+	    mtk_venc_is_vcu()) {
 		vq->mem_ops = &venc_sec_dma_contig_memops;
 		mtk_v4l2_debug(1, "[%d] hook venc_sec_dma_contig_memops for queue type %d",
 			ctx->id, vq->type);
@@ -4661,12 +4665,15 @@ int mtk_vcodec_enc_queue_init(void *priv, struct vb2_queue *src_vq,
 	// init venc_sec_dma_contig_memops without checking svp_mode value to avoid could not init sec
 	// dma_contig_memops which will cause input/output buffer secure handle will be 0,
 	// really mem_ops init for sec will finish at vb2ops_enc_queue_setup
-	if (is_disable_map_sec() && mtk_venc_is_vcu()) {
+	if ((is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+	    mtk_venc_is_vcu()) {
 		venc_sec_dma_contig_memops = venc_dma_contig_memops;
 		venc_sec_dma_contig_memops.map_dmabuf   = mtk_venc_sec_dc_map_dmabuf;
 		venc_sec_dma_contig_memops.unmap_dmabuf = mtk_venc_sec_dc_unmap_dmabuf;
 	}
-	if (ctx->enc_params.svp_mode && is_disable_map_sec() && mtk_venc_is_vcu()) {
+	if (ctx->enc_params.svp_mode &&
+	    (is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+	    mtk_venc_is_vcu()) {
 		src_vq->mem_ops = &venc_sec_dma_contig_memops;
 		mtk_v4l2_debug(4, "src_vq use venc_sec_dma_contig_memops");
 	}
@@ -4694,7 +4701,9 @@ int mtk_vcodec_enc_queue_init(void *priv, struct vb2_queue *src_vq,
 	dst_vq->mem_ops         = &venc_dma_contig_memops;
 	mtk_v4l2_debug(4, "[%s] dst_vq use venc_dma_contig_memops", name);
 #if (!(IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3)))
-	if (ctx->enc_params.svp_mode && is_disable_map_sec() && mtk_venc_is_vcu()) {
+	if (ctx->enc_params.svp_mode &&
+	    (is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) &&
+	    mtk_venc_is_vcu()) {
 		dst_vq->mem_ops     = &venc_sec_dma_contig_memops;
 		mtk_v4l2_debug(4, "dst_vq use venc_sec_dma_contig_memops");
 	}

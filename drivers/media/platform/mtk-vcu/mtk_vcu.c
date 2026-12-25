@@ -1059,7 +1059,7 @@ static void vcu_set_gce_secure_cmd(struct cmdq_pkt *pkt,
 	case CMD_SEC_WRITE:
 #if (!(IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3)))
 		if (vcu_check_reg_base(vcu, addr, 4) == 0) {
-			if (is_disable_map_sec()) {
+			if (is_disable_map_sec() || IS_ENABLED(CONFIG_MICROTRUST_TEE_SUPPORT)) {
 				//for secure handle
 				cmdq_sec_pkt_write_reg(pkt, addr, data, CMDQ_IWC_H_2_MVA,
 					dma_offset, dma_size, 0);

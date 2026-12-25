@@ -290,8 +290,17 @@ int mtk_disp_mtee_domain_enable(struct cmdq_pkt *handle, struct mtk_ddp_comp *co
 		DDPMSG("%s, %d, parse iommus port fail, ret = %d, port = %d, sec_id = %d\n",
 				__func__, __LINE__, ret,  port, sec_id);
 		port = 0;
+	} else if (comp->mtk_crtc && comp->mtk_crtc->base.dev &&
+		   ((struct mtk_drm_private *)comp->mtk_crtc->base.dev->dev_private)->data->mmsys_id ==
+		   MMSYS_MT6785) {
+		/* MT6785 M4U TA uses sequential port IDs: LARB0=[0..8], LARB1=[9..22]. */
+		u32 larb = (port >> 5) & 0x1F;
+		u32 local_port = port & (unsigned int)GET_M4U_PORT;
+
+		port = (larb == 1) ? (9 + local_port) : local_port;
+	} else {
+		port &= (unsigned int)GET_M4U_PORT;
 	}
-	port &= (unsigned int)GET_M4U_PORT;
 	DDPINFO("%s, %d, port = %d, sec_id = %d\n", __func__, __LINE__, port, sec_id);
 	cmdq_sec_pkt_write_reg_disp(handle, regs_addr, lye_addr,
 				CMDQ_IWC_H_2_MVA, offset, size, port, sec_id);
@@ -505,13 +514,13 @@ static int disp_mtee_probe(struct platform_device *pdev)
 
 	DDPINFO("%s+\n", __func__);
 
-	if (IS_ERR_OR_NULL(disp_mtee_cb.dev))
-		DDPPR_ERR("mtee_probe:invalid dev\n");
-	else {
-		if (_drm_crtc_sec_create(disp_mtee_cb.dev, dev) < 0) {
-			DDPPR_ERR("%s:create sec crtc failed\n", __func__);
-			return -1;
-		}
+	if (IS_ERR_OR_NULL(disp_mtee_cb.dev)) {
+		DDPINFO("mtee_probe:waiting for drm dev\n");
+		return -EPROBE_DEFER;
+	}
+	if (_drm_crtc_sec_create(disp_mtee_cb.dev, dev) < 0) {
+		DDPPR_ERR("%s:create sec crtc failed\n", __func__);
+		return -1;
 	}
 
 	ret = mtk_drm_disp_mtee_cb_init();

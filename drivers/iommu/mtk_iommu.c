@@ -315,6 +315,13 @@ static LIST_HEAD(m4ulist);	/* List all the M4U HWs */
 static LIST_HEAD(mm_iommu_list);	/* List apu iommu HWs */
 static LIST_HEAD(apu_iommu_list);	/* List mm iommu HWs */
 static bool share_pgtable;
+static u64 mtk_mm_pgd_pa;
+
+u64 mtk_iommu_get_mm_pgd_pa(void)
+{
+	return READ_ONCE(mtk_mm_pgd_pa);
+}
+EXPORT_SYMBOL_GPL(mtk_iommu_get_mm_pgd_pa);
 
 #define for_each_m4u(data, head)  list_for_each_entry(data, head, list)
 
@@ -1835,6 +1842,17 @@ static int mtk_iommu_attach_device(struct iommu_domain *domain,
 			goto out_unlock;
 		}
 		writel(dom->cfg.arm_v7s_cfg.ttbr, data->base + REG_MMU_PT_BASE_ADDR);
+
+		if (data->plat_data->iommu_type == MM_IOMMU &&
+		    data->plat_data->m4u_plat == M4U_MT6785) {
+			u32 ttbr = dom->cfg.arm_v7s_cfg.ttbr;
+			u64 pgd_pa = (ttbr & ~0x7ULL) |
+				     ((u64)(ttbr & 0x7ULL) << 32);
+
+			WRITE_ONCE(mtk_mm_pgd_pa, pgd_pa);
+			pr_info("%s, MT6785 MM pgd_pa:0x%llx (ttbr:0x%x)\n",
+				__func__, pgd_pa, ttbr);
+		}
 
 		pr_info("%s, iommu_dev:%s(%d,%d), user_dev:%s, pgtable:0x%lx -- 0x%x -- 0x%x, tab_id:%d\n",
 			__func__, dev_name(data->dev), data->plat_data->iommu_type,

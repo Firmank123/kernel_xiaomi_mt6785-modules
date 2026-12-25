@@ -215,14 +215,7 @@ s32 cmdq_sec_pkt_write_reg_disp(struct cmdq_pkt *pkt, u32 addr, u64 base,
 
 	pkt->write_addr_high = 0;
 
-	ret = cmdq_pkt_assign_command(pkt, CMDQ_SPR_FOR_TEMP, addr);
-	if (ret)
-		return ret;
-
-	ret = cmdq_pkt_append_command(pkt,
-		base & 0xffff, base >> 16, CMDQ_SPR_FOR_TEMP, 0,
-		CMDQ_IMMEDIATE_VALUE, CMDQ_IMMEDIATE_VALUE, CMDQ_REG_TYPE,
-		CMDQ_CODE_WRITE_S);
+	ret = cmdq_pkt_write_value_addr(pkt, addr, (u32)base, U32_MAX);
 	if (ret)
 		return ret;
 
@@ -238,14 +231,7 @@ s32 cmdq_sec_pkt_write_reg(struct cmdq_pkt *pkt, u32 addr, u64 base,
 
 	pkt->write_addr_high = 0;
 
-	ret = cmdq_pkt_assign_command(pkt, CMDQ_SPR_FOR_TEMP, addr);
-	if (ret)
-		return ret;
-
-	ret = cmdq_pkt_append_command(pkt,
-		base & 0xffff, base >> 16, CMDQ_SPR_FOR_TEMP, 0,
-		CMDQ_IMMEDIATE_VALUE, CMDQ_IMMEDIATE_VALUE, CMDQ_REG_TYPE,
-		CMDQ_CODE_WRITE_S);
+	ret = cmdq_pkt_write_value_addr(pkt, addr, (u32)base, U32_MAX);
 	if (ret)
 		return ret;
 

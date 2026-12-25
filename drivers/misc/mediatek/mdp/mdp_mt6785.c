@@ -19,6 +19,9 @@
 #include "mdp_base_mt6785.h"
 #include <cmdq-util.h>
 #include "cmdq_device.h"
+#ifdef CMDQ_SECURE_PATH_SUPPORT
+#include "cmdq-sec-iwc-common.h"
+#endif
 
 /* iommu larb (MDP RDMA0/1 and WROT0/1 live on SMI LARB1 on MT6785) */
 static struct device *larb1;
@@ -883,6 +886,58 @@ static void cmdq_mdp_check_hw_status(struct cmdqRecStruct *handle)
 {
 }
 
+#ifdef CMDQ_SECURE_PATH_SUPPORT
+#define CMDQ_ENGINE_TRANS(eng_flags, eng_flags_sec, ENGINE) \
+do {	\
+	if ((1LL << CMDQ_ENG_##ENGINE) & (eng_flags)) \
+		(eng_flags_sec) |= (1LL << CMDQ_SEC_##ENGINE); \
+} while (0)
+
+static u64 cmdq_mdp_get_secure_engine(u64 engine_flags)
+{
+	u64 sec_eng_flag = 0;
+
+	/* MDP engines */
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, MDP_RDMA0);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, MDP_RDMA1);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, MDP_WDMA);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, MDP_WROT0);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, MDP_WROT1);
+
+	/* DISP engines */
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_RDMA0);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_RDMA1);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_WDMA0);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_WDMA1);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_OVL0);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_OVL1);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_OVL2);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_2L_OVL0);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_2L_OVL1);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DISP_2L_OVL2);
+
+	/* ISP engines */
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_IMGI);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_VIPI);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_LCEI);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_IMG2O);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_IMG3O);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_SMXIO);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_DMGI_DEPI);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_IMGCI);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, ISP_TIMGO);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, DPE);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, OWE);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, WPEI);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, WPEO);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, WPEI2);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, WPEO2);
+	CMDQ_ENGINE_TRANS(engine_flags, sec_eng_flag, FDVT);
+
+	return sec_eng_flag;
+}
+#endif
+
 static u32 cmdq_mdp_qos_translate_port(u32 engine_id)
 {
 	switch (engine_id) {
@@ -1009,6 +1064,9 @@ void cmdq_mdp_platform_function_setting(void)
 	pFunc->mdpGetLarbDev = cmdq_mdp_get_larb_device;
 	pFunc->mdpGetIspFlag = cmdq_mdp_get_isp_flag;
 	pFunc->CheckHwStatus = cmdq_mdp_check_hw_status;
+#ifdef CMDQ_SECURE_PATH_SUPPORT
+	pFunc->mdpGetSecEngine = cmdq_mdp_get_secure_engine;
+#endif
 	pFunc->qosTransPort = cmdq_mdp_qos_translate_port;
 	pFunc->qosInit = mdp_qos_init;
 	pFunc->qosGetPath = mdp_qos_get_path;
