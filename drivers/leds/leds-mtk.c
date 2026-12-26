@@ -393,6 +393,7 @@ static int mtk_set_hw_brightness(struct mt_led_data *led_dat, int brightness,
 	} else {
 		pr_debug("set hw brightness: %d -> %d, params: %d, params_flag: %d failed!",
 			led_dat->hw_brightness, brightness, params, params_flag);
+		return ret;
 	}
 
 	return 0;
@@ -433,6 +434,7 @@ static int mtk_set_brightness(struct led_classdev *led_cdev,
 					  enum led_brightness brightness)
 {
 	int trans_level = 0;
+	int ret = 0;
 
 	struct led_conf_info *led_conf =
 		container_of(led_cdev, struct led_conf_info, cdev);
@@ -445,22 +447,29 @@ static int mtk_set_brightness(struct led_classdev *led_cdev,
 		led_dat->mtk_conn_id_get(led_dat, led_dat->desp.index);
 	}
 
-	if (led_dat->last_brightness == brightness)
+	mutex_lock(&led_dat->led_access);
+	if (led_dat->last_brightness == brightness) {
+		mutex_unlock(&led_dat->led_access);
 		return 0;
-
-	led_dat->last_brightness = brightness;
+	}
 
 	trans_level = brightness_maptolevel(led_conf, brightness);
 
 	led_debug_log(led_dat, brightness, trans_level);
 
-	call_notifier(LED_BRIGHTNESS_CHANGED, led_conf);
-	mutex_lock(&led_dat->led_access);
 	if (!led_conf->aal_enable) {
-		mtk_set_hw_brightness(led_dat, trans_level, 0, 1 << SET_BACKLIGHT_LEVEL);
+		ret = mtk_set_hw_brightness(led_dat, trans_level, 0,
+					    1 << SET_BACKLIGHT_LEVEL);
+		if (ret < 0) {
+			mutex_unlock(&led_dat->led_access);
+			return ret;
+		}
 		led_dat->last_hw_brightness = trans_level;
 	}
+	led_dat->last_brightness = brightness;
 	mutex_unlock(&led_dat->led_access);
+
+	call_notifier(LED_BRIGHTNESS_CHANGED, led_conf);
 
 	return 0;
 
