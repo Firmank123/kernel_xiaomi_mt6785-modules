@@ -1912,6 +1912,7 @@ static int gf_probe(struct platform_device  *pdev)
 	gf_debug(INFO_LOG, "%s, Setting gf device configuration==========\n", __func__);
 	/* Initialize the driver data */
 	gf_dev->pldev = pdev;
+	platform_set_drvdata(pdev, gf_dev);
 #if 0
 	/* setup SPI parameters */
 	/* CPOL=CPHA=0, speed 1MHz */
@@ -1928,8 +1929,10 @@ static int gf_probe(struct platform_device  *pdev)
 	gf_dev->irq = 0;
 
 	buck = regulator_get(gf_dev->device, "VFP");
-	if (buck ==NULL) {
-		gf_debug(INFO_LOG, "regulator_get fail");
+	if (IS_ERR_OR_NULL(buck)) {
+		gf_debug(ERR_LOG, "regulator_get fail: %ld\n",
+			 IS_ERR(buck) ? PTR_ERR(buck) : -ENODEV);
+		buck = NULL;
 		goto err_buf;
 	}
 	status = regulator_set_voltage(buck, 3300000, 3300000);
