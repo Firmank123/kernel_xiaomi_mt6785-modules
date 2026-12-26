@@ -983,30 +983,33 @@ static int goodix_ts_input_report(struct input_dev *dev,
 	}
 
 	/*report finger*/
-	id = coords->id;
-	for (i = 0; i < ts_bdata->panel_max_id * 2; i++) {
-		if (touch_num && i == id) {
-			/* this is a valid touch down event */
-			input_mt_slot(dev, id);
-			input_report_abs(dev, ABS_MT_TRACKING_ID, id);
-			input_report_abs(dev, ABS_MT_TOOL_TYPE, MT_TOOL_FINGER);
-			//input_mt_report_slot_state(dev, MT_TOOL_FINGER, true);
-			input_report_abs(dev, ABS_MT_POSITION_X, coords->x);
-			input_report_abs(dev, ABS_MT_POSITION_Y, coords->y);
-			input_report_abs(dev, ABS_MT_TOUCH_MAJOR, coords->w);
-			input_report_abs(dev, ABS_MT_PRESSURE, coords->p);
+	{
+		u32 cur_fin = 0;
+		unsigned int max_slots = ts_bdata->panel_max_id * 2;
 
-			pre_fin |= 1 << i;
-			id = (++coords)->id;
-		} else {
-			if (pre_fin & (1 << i)) {/* release touch */
+		for (i = 0; i < touch_num && i < GOODIX_MAX_TOUCH; i++) {
+			id = coords[i].id;
+			if (id < 0 || id >= max_slots || id >= 20)
+				continue;
+
+			input_mt_slot(dev, id);
+			input_mt_report_slot_state(dev, MT_TOOL_FINGER, true);
+			input_report_abs(dev, ABS_MT_POSITION_X, coords[i].x);
+			input_report_abs(dev, ABS_MT_POSITION_Y, coords[i].y);
+			input_report_abs(dev, ABS_MT_TOUCH_MAJOR, coords[i].w);
+			input_report_abs(dev, ABS_MT_PRESSURE, coords[i].p);
+
+			cur_fin |= BIT(id);
+		}
+
+		for (i = 0; i < max_slots && i < 20; i++) {
+			if ((pre_fin & BIT(i)) && !(cur_fin & BIT(i))) {
 				input_mt_slot(dev, i);
 				input_mt_report_slot_state(dev,
 							MT_TOOL_FINGER, false);
-				pre_fin &= ~(1 << i);
-				/*ts_info("report leave:%d", i);*/
 			}
 		}
+		pre_fin = (pre_fin & BIT(20)) | cur_fin;
 	}
 #endif
 
@@ -1748,11 +1751,13 @@ int goodix_ts_esd_init(struct goodix_ts_core *core)
 static int goodix_ts_power_on_reinit(void)
 {
 	struct goodix_ts_core *core_data = resume_core_data;
-	struct goodix_ts_device *ts_dev = core_data->ts_dev;
+	struct goodix_ts_device *ts_dev;
 
-	if (atomic_read(&core_data->suspended))
+	if (!core_data || !core_data->ts_dev || !core_data->input_dev ||
+	    atomic_read(&core_data->suspended))
 		return -EINVAL;
 
+	ts_dev = core_data->ts_dev;
 	ts_info("%s start!\n", __func__);
 
 #ifdef GT9886_ESD_ENABLE
@@ -1760,13 +1765,13 @@ static int goodix_ts_power_on_reinit(void)
 #endif
 
 	goodix_ts_irq_enable(core_data, false);
-	goodix_ts_power_off(core_data);
 	/* release all the touch IDs */
 	core_data->ts_event.event_data.touch_data.touch_num = 0;
 	goodix_ts_input_report(core_data->input_dev,
 			&core_data->ts_event.event_data.touch_data);
 
-	goodix_ts_power_on(core_data);
+	if (ts_dev->hw_ops && ts_dev->hw_ops->reset)
+		ts_dev->hw_ops->reset(ts_dev);
 	if (atomic_cmpxchg(&touch_need_resume_200Hz, true, false))
 		goodix_ts_enable(ts_dev, true);
 	goodix_ts_irq_enable(core_data, true);
@@ -1788,6 +1793,9 @@ static int goodix_ts_suspend(struct goodix_ts_core *core_data)
 	struct goodix_ext_module *ext_module;
 	struct goodix_ts_device *ts_dev = core_data->ts_dev;
 	int r;
+
+	if (atomic_read(&core_data->suspended))
+		return 0;
 
 	ts_info("Suspend start");
 
@@ -1849,7 +1857,6 @@ static int goodix_ts_suspend(struct goodix_ts_core *core_data)
 			}
 		}
 	}
-	goodix_ts_power_off(core_data);
 	mutex_unlock(&goodix_modules.mutex);
 
 out:
@@ -1872,12 +1879,10 @@ static int goodix_ts_resume(struct goodix_ts_core *core_data)
 				core_data->ts_dev;
 	int r;
 
+	if (!atomic_read(&core_data->suspended))
+		return 0;
+
 	ts_info("Resume start");
-	r = goodix_ts_power_on(core_data);
-	if (r < 0) {
-		ts_err("Failed to enable analog power: %d", r);
-		goto out;
-	}
 
 	mutex_lock(&goodix_modules.mutex);
 	if (!list_empty(&goodix_modules.head)) {
