@@ -921,6 +921,8 @@ void fgr_update_uisoc_threshold(struct mtk_battery *gm)
 
 		algo->ht_gap =
 			remain_chg * UNIT_TRANS_100 / ui_remain;
+		if (algo->soc - algo->ui_soc >= 200)
+			algo->ht_gap = min(algo->ht_gap, algo->quse_tb1 / 200);
 		if (algo->ht_gap > max_gap)
 			algo->ht_gap = max_gap;
 	} else if (algo->ui_soc < 10000 && algo->soc >= 10000) {
@@ -1360,8 +1362,11 @@ void fgr_error_calibration2(struct mtk_battery *gm, int intr_no)
 {
 	int shutdown_cond = get_shutdown_cond(gm);
 
-	if (shutdown_cond != 1)
+	if (shutdown_cond != 1 && gm->algo.low_tracking_enable) {
 		gm->algo.low_tracking_enable = false;
+		if (!gm->algo.full_tracking_enable)
+			set_fg_time(gm, 0);
+	}
 }
 
 void fgr_int_end_flow(struct mtk_battery *gm, unsigned int intr_no)
@@ -1836,6 +1841,8 @@ static void fgr_charger_in_handler(struct mtk_battery *gm)
 	struct mtk_battery_algo *algo = &gm->algo;
 
 	algo->low_tracking_enable = 0;
+	if (!algo->full_tracking_enable)
+		set_fg_time(gm, 0);
 	fgr_bat_int1_handler(gm);
 	if (!algo->aging_ref_valid && algo->soc <= 6000) {
 		algo->aging_ref_dod = 10000 - algo->soc;
@@ -1880,7 +1887,7 @@ void fgr_time_handler(struct mtk_battery *gm)
 		algo->ui_soc);
 
 	if (algo->low_tracking_enable) {
-		if (is_charger_exist) {
+		if (is_charger_exist || get_shutdown_cond(gm) != 1) {
 			algo->low_tracking_enable = 0;
 		} else {
 			algo->ui_soc = algo->ui_soc - 100;
