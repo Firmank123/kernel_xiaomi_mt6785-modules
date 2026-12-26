@@ -470,6 +470,10 @@ struct goodix_ts_core {
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 	struct notifier_block disp_notifier;
 #endif
+	struct notifier_block psy_nb;
+	struct work_struct charger_work;
+	atomic_t charger_resync;
+	bool charger_mode;
 	bool palm_sensor_enabled;
 	bool palm_sensor_changed;
 	int gtp_game;
