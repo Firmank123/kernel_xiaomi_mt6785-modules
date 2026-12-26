@@ -160,15 +160,15 @@ static int pm_callback_power_on_nolock(struct kbase_device *kbdev)
 	gpu_dvfs_status_footprint(GPU_DVFS_STATUS_STEP_1);
 
 	if (g_is_suspend == 1) {
-		//mali_pr_info("@%s: discard powering on since GPU is suspended\n", __func__);
-		return 0;
+		KBASE_PLATFORM_LOGI("%s: discard powering on since GPU is suspended", __func__);
+		return -EBUSY;
 	}
 
 	/* on,off/ SWCG(BG3D)/ MTCMOS/ BUCK */
 #if defined(CONFIG_MTK_GPUFREQ_V2)
 	if (gpufreq_power_control(GPU_PWR_ON) < 0) {
-		//mali_pr_info("@%s: fail to power on\n", __func__);
-		return 0;
+		KBASE_PLATFORM_LOGE("%s: fail to power on", __func__);
+		return -EIO;
 	}
 #else
 	mt_gpufreq_power_control(POWER_ON, CG_ON, MTCMOS_ON, BUCK_ON);
