@@ -55,7 +55,7 @@
 #endif /* CONFIG_MTK_CM_IPI */
 
 static struct delayed_work cm_mgr_work;
-static int cm_mgr_cpu_to_dram_opp;
+static int cm_mgr_cpu_to_dram_opp = -1;
 
 #if !IS_ENABLED(CONFIG_MTK_CM_IPI)
 /* FIXME: */
@@ -348,6 +348,7 @@ static void cm_mgr_notify_sspm_blank_status(void)
 		cm_mgr_dram_opp_base = -1;
 		if (hk.cm_mgr_perf_platform_set_status)
 			hk.cm_mgr_perf_platform_set_status(0);
+		cm_mgr_update_dram_by_cpu_opp(0);
 	}
 }
 
@@ -1102,8 +1103,8 @@ int cm_mgr_check_dts_setting(struct platform_device *pdev)
 			cm_mgr_base);
 
 	/* cm_mgr_cpu_opp_to_dram */
-	opp_count = of_count_phandle_with_args(node,
-			"cm-mgr-cpu-opp-to-dram", NULL);
+	opp_count = of_property_count_u32_elems(node,
+			"cm-mgr-cpu-opp-to-dram");
 	pr_info("#@# %s(%d) opp_count %d\n",
 			__func__, __LINE__, opp_count);
 
@@ -1159,8 +1160,11 @@ int cm_mgr_check_dts_setting(struct platform_device *pdev)
 		else
 			cm_mgr_use_cpu_to_dram_map = 0;
 	}
-	pr_info("#@# %s(%d) cm_mgr_use_cpu_to_dram_map %d\n",
-			__func__, __LINE__, cm_mgr_use_cpu_to_dram_map);
+	if (cm_mgr_use_cpu_to_dram_map && opp_count > 0)
+		cm_mgr_cpu_map_dram_enable = 1;
+	pr_info("#@# %s(%d) cm_mgr_use_cpu_to_dram_map %d, cm_mgr_cpu_map_dram_enable %d\n",
+			__func__, __LINE__, cm_mgr_use_cpu_to_dram_map,
+			cm_mgr_cpu_map_dram_enable);
 
 	ret = of_property_read_string(node,
 			"use_cpu_to_dram_map_new", (const char **)&buf);
@@ -1272,8 +1276,8 @@ void cm_mgr_update_dram_by_cpu_opp(int cpu_opp)
 	if ((cpu_opp >= 0) && (cpu_opp < cm_mgr_cpu_opp_size))
 		dram_opp = cm_mgr_cpu_opp_to_dram[cpu_opp];
 
-	//if (cm_mgr_cpu_to_dram_opp == dram_opp)
-	//	return;
+	if (cm_mgr_cpu_to_dram_opp == dram_opp)
+		return;
 
 	cm_mgr_cpu_to_dram_opp = dram_opp;
 
@@ -1437,6 +1441,10 @@ int cm_mgr_common_init(void)
 	cm_mgr_tracepoints[0].registered = true;
 
 fail_reg_cpu_frequency_entry:
+
+#if IS_ENABLED(CONFIG_MTK_TINYSYS_SSPM_V1) && defined(USE_CM_MGR_AT_SSPM)
+	cm_mgr_to_sspm_command(IPI_CM_MGR_INIT, 0);
+#endif /* CONFIG_MTK_TINYSYS_SSPM_V1 && defined(USE_CM_MGR_AT_SSPM) */
 
 	cm_mgr_to_sspm_command(IPI_CM_MGR_ENABLE,
 			cm_mgr_enable);
