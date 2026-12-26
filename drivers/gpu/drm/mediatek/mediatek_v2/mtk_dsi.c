@@ -5970,6 +5970,16 @@ static void mtk_output_dsi_disable(struct mtk_dsi *dsi, struct cmdq_pkt *cmdq_ha
 
 	/* 2. If VDO mode, stop it and set to CMD mode */
 	if (!mtk_dsi_is_cmd_mode(&dsi->ddp_comp)) {
+		if (mtk_crtc->gce_obj.client[CLIENT_DSI_CFG]) {
+			struct cmdq_pkt *dsi_cfg_handle = NULL;
+
+			mtk_crtc_pkt_create(&dsi_cfg_handle, crtc,
+				mtk_crtc->gce_obj.client[CLIENT_DSI_CFG]);
+			if (dsi_cfg_handle) {
+				cmdq_pkt_flush(dsi_cfg_handle);
+				cmdq_pkt_destroy(dsi_cfg_handle);
+			}
+		}
 		mtk_dsi_stop_vdo_mode(dsi, cmdq_handle);
 		if (cmdq_handle) {
 			cmdq_pkt_flush(cmdq_handle);
@@ -8938,6 +8948,14 @@ void mipi_dsi_dcs_write_gce(struct mtk_dsi *dsi, struct cmdq_pkt *handle,
 		mtk_dsi_cmdq_poll(&dsi->ddp_comp, handle,
 			dsi->ddp_comp.regs_pa + DSI_INTSTA,
 			VM_CMD_DONE_INT_EN, VM_CMD_DONE_INT_EN);
+
+		/* clear VM_CMD_START and VM_CMD_DONE after completion */
+		cmdq_pkt_write(handle, dsi->ddp_comp.cmdq_base,
+			dsi->ddp_comp.regs_pa + DSI_START, 0,
+			VM_CMD_START);
+		cmdq_pkt_write(handle, dsi->ddp_comp.cmdq_base,
+			dsi->ddp_comp.regs_pa + DSI_INTSTA, 0,
+			VM_CMD_DONE_INT_EN);
 	}
 
 	mtk_dsi_power_keep_gce(dsi, handle, false);
