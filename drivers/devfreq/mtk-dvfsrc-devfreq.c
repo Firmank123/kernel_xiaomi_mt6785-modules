@@ -39,12 +39,12 @@ static void dvfsrc_set_freq_level(struct dvfsrc_devfreq *dvfsrc,
 
 static unsigned long dvfsrc_get_cur_freq(struct dvfsrc_devfreq *dvfsrc)
 {
-	u32 val;
+	u32 val = 0;
 
 	mtk_dvfsrc_query_info(dvfsrc->ctrl_dev,
 		MTK_DVFSRC_CMD_DRAM_LEVEL_QUERY, &val);
 
-	if (val > MAX_FREQ_COUNT - 1)
+	if (val >= dvfsrc->freq_count || val >= MAX_FREQ_COUNT)
 		return 0;
 
 	return dvfsrc->freq_table[val];
@@ -97,6 +97,7 @@ static int dvfsrc_devfreq_get_cur_freq(struct device *dev, unsigned long *freq)
 {
 	struct dvfsrc_devfreq *dvfsrc = dev_get_drvdata(dev);
 
+	dvfsrc->rate = dvfsrc_get_cur_freq(dvfsrc);
 	*freq = dvfsrc->rate;
 
 	return 0;

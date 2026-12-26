@@ -660,6 +660,15 @@ static void mt6873_set_dram_peak_bw(struct mtk_dvfsrc *dvfsrc, u64 bw)
 	dvfsrc_write(dvfsrc, DVFSRC_SW_PEAK_BW, bw);
 }
 
+static u32 mt6785_get_dram_level(struct mtk_dvfsrc *dvfsrc)
+{
+	if (!dvfsrc->dvfsrc_enable || !dvfsrc->curr_opps ||
+	    !dvfsrc->curr_opps->opps)
+		return (dvfsrc_read(dvfsrc, DVFSRC_SW_REQ) >> 12) & 0x7;
+
+	return get_current_opp(dvfsrc)->dram_opp;
+}
+
 static void mt6785_write_combined_bw(struct mtk_dvfsrc *dvfsrc)
 {
 	u64 bw = max(dvfsrc->avg_bw, dvfsrc->peak_bw);
@@ -2185,6 +2194,7 @@ static const struct dvfsrc_opp_desc dvfsrc_opp_mt6785_desc[] = {
 
 static const struct dvfsrc_soc_data mt6785_data = {
 	DVFSRC_MT6873_SERIES_OPS,
+	.get_dram_level = mt6785_get_dram_level,
 	.set_dram_bw = mt6785_set_dram_bw,
 	.set_dram_peak_bw = mt6785_set_dram_peak_bw,
 	.start_dvfsrc = mt6785_start_dvfsrc,
