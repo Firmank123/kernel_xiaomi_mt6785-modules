@@ -14,6 +14,7 @@
 
 #include <linux/arm-smccc.h>
 #include <linux/bitops.h>
+#include <linux/delay.h>
 #include <linux/init.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
@@ -34,6 +35,7 @@
 #define MTK_SIP_KERNEL_SPM_SUSPEND_ARGS		0xc2000220
 #define MTK_SIP_KERNEL_SPM_FIRMWARE_STATUS	0xc2000221
 #define MTK_SIP_KERNEL_SPM_IRQ0_HANDLER		0xc2000222
+#define MTK_SIP_KERNEL_SPM_AP_MDSRC_REQ		0xc2000223
 #define MTK_SIP_KERNEL_SPM_ARGS			0xc200022a
 #define MTK_SIP_KERNEL_SPM_GET_PWR_CTRL_ARGS	0xc200022b
 
@@ -163,8 +165,10 @@ static inline int mt6785_spm_sspm_notify(u32 cmd)
 
 /* SPM register offsets from mediatek,sleep (0x10006000) */
 #define PCM_REG13_DATA				0x0110
+#define SRC_REQ_STA_0				0x0114
 #define SPM_IRQ_STA				0x0130
 #define SPM_WAKEUP_STA				0x0140
+#define AP_MDSRC_REQ				0x0430
 #define SPM_SW_DEBUG				0x0604
 #define SPM_SW_RSV_0				0x0608
 #define SPM_SW_RSV_5				0x061c
@@ -172,11 +176,20 @@ static inline int mt6785_spm_sspm_notify(u32 cmd)
 
 #define ISRS_PCM_RETURN				BIT(0)
 #define ISRS_SW_INT1				BIT(3)
+#define R13_MD1_APSRC_REQ			BIT(3)
+#define AP_MDSMSRC_ACK_LSB			BIT(4)
+#define SRC_REQ_STA_0_MD1_MASK			0x3f
 
 static DEFINE_SPINLOCK(spm_lock);
 static void __iomem *mt6785_spm_base;
 static unsigned int spm_irq_0;
 static bool (*mt6785_mcdi_task_pause_fn)(bool paused);
+static int mt6785_spm_ap_mdsrc_req_cnt;
+
+#if IS_ENABLED(CONFIG_MTK_ECCCI_DRIVER)
+extern void ccci_set_spm_mdsrc_cb(void (*md_clock_src_cb)(u8 set));
+extern void ccci_set_spm_md_sleep_cb(bool (*spm_md_sleep_cb)(void));
+#endif
 
 void mt6785_spm_register_mcdi_pause(bool (*fn)(bool paused))
 {
@@ -197,6 +210,63 @@ static long mt6785_spm_fw_status(void)
 {
 	/* -1: not init, 0: not loaded, 1: loaded, 2: loaded and kicked */
 	return mt6785_spm_smc(MTK_SIP_KERNEL_SPM_FIRMWARE_STATUS, 0, 0, 0, 0);
+}
+
+static bool mt6785_spm_is_md1_sleep(void)
+{
+	if (!mt6785_spm_base)
+		return true;
+
+	return !(readl(mt6785_spm_base + SRC_REQ_STA_0) &
+		 SRC_REQ_STA_0_MD1_MASK);
+}
+
+static void mt6785_spm_ap_mdsrc_req(u8 set)
+{
+	unsigned long flags;
+	u32 i = 0;
+
+	if (!mt6785_spm_base)
+		return;
+
+	if (set) {
+		spin_lock_irqsave(&spm_lock, flags);
+		if (mt6785_spm_ap_mdsrc_req_cnt < 0) {
+			pr_warn("ap_mdsrc_req imbalance: set=%u cnt=%d\n",
+				set, mt6785_spm_ap_mdsrc_req_cnt);
+			spin_unlock_irqrestore(&spm_lock, flags);
+			return;
+		}
+		mt6785_spm_ap_mdsrc_req_cnt++;
+		mt6785_spm_smc(MTK_SIP_KERNEL_SPM_AP_MDSRC_REQ, 1, 0, 0, 0);
+		spin_unlock_irqrestore(&spm_lock, flags);
+
+		if ((readl(mt6785_spm_base + PCM_REG13_DATA) &
+		     R13_MD1_APSRC_REQ) == 0)
+			mdelay(3);
+
+		while ((readl(mt6785_spm_base + AP_MDSRC_REQ) &
+			AP_MDSMSRC_ACK_LSB) == 0) {
+			if (i++ < 10)
+				mdelay(1);
+			else {
+				pr_warn("timeout waiting for AP_MDSRC_ACK\n");
+				break;
+			}
+		}
+	} else {
+		spin_lock_irqsave(&spm_lock, flags);
+		mt6785_spm_ap_mdsrc_req_cnt--;
+		if (mt6785_spm_ap_mdsrc_req_cnt < 0) {
+			pr_warn("ap_mdsrc_req imbalance: set=%u cnt=%d\n",
+				set, mt6785_spm_ap_mdsrc_req_cnt);
+			mt6785_spm_ap_mdsrc_req_cnt = 0;
+		} else if (mt6785_spm_ap_mdsrc_req_cnt == 0) {
+			mt6785_spm_smc(MTK_SIP_KERNEL_SPM_AP_MDSRC_REQ,
+				       0, 0, 0, 0);
+		}
+		spin_unlock_irqrestore(&spm_lock, flags);
+	}
 }
 
 static irqreturn_t mt6785_spm_irq0_handler(int irq, void *dev_id)
@@ -326,6 +396,11 @@ static int __init mt6785_spm_suspend_init(void)
 		pr_err("failed to iomap mediatek,sleep registers\n");
 		return -ENOMEM;
 	}
+
+#if IS_ENABLED(CONFIG_MTK_ECCCI_DRIVER)
+	ccci_set_spm_mdsrc_cb(mt6785_spm_ap_mdsrc_req);
+	ccci_set_spm_md_sleep_cb(mt6785_spm_is_md1_sleep);
+#endif
 
 	if (spm_irq_0) {
 		err = request_irq(spm_irq_0, mt6785_spm_irq0_handler,
