@@ -1264,7 +1264,8 @@ static void mtk_rtc_shutdown(struct platform_device *pdev)
 	/* disable PWREN */
 	// power_on_mclk(rtc);
 	bbpu = RTC_BBPU_KEY;
-	ret = regmap_update_bits(rtc->regmap, rtc->addr_base + RTC_BBPU, bbpu, bbpu);
+	ret = regmap_update_bits(rtc->regmap, rtc->addr_base + RTC_BBPU,
+				 RTC_BBPU_KEY | RTC_BBPU_PWREN, bbpu);
 
 	if (ret < 0)
 		dev_info(rtc->rtc_dev->dev.parent, "%s: %d error\n",
@@ -1331,7 +1332,9 @@ static void mtk_rtc_shutdown(struct platform_device *pdev)
 #endif
 
 #ifdef SUPPORT_EOSC_CALI
-	if (rtc->data->eosc_cali_version == EOSC_CALI_MT6357_SERIES)
+	if (rtc->data->eosc_cali_version == EOSC_CALI_MT6357_SERIES ||
+	    (rtc->data->eosc_cali_version == EOSC_CALI_MT6359P_SERIES &&
+	     system_state == SYSTEM_POWER_OFF))
 		mtk_rtc_disable_2sec_reboot(&pdev->dev);
 	mtk_rtc_enable_k_eosc(&pdev->dev);
 	if (rtc->data->eosc_cali_version == EOSC_CALI_MT6357_SERIES ||

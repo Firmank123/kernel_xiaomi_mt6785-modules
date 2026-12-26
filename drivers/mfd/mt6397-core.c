@@ -4,11 +4,13 @@
  * Author: Flora Fu, MediaTek
  */
 
+#include <linux/delay.h>
 #include <linux/interrupt.h>
 #include <linux/ioport.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
 #include <linux/of_irq.h>
+#include <linux/reboot.h>
 #include <linux/regmap.h>
 #include <linux/mfd/core.h>
 #include <linux/mfd/mt6323/core.h>
@@ -33,6 +35,9 @@
 
 #define MT6397_RTC_BASE		0xe000
 #define MT6397_RTC_SIZE		0x3e
+
+#define MT6359P_PPCCTL0		0x0a08
+#define MT6359P_RG_PWRHOLD	BIT(0)
 
 #define MT6323_PWRC_BASE	0x8000
 #define MT6323_PWRC_SIZE	0x40
@@ -767,6 +772,23 @@ static const struct chip_data mt6397_core = {
 	.irq_init = mt6397_irq_init,
 };
 
+static int mt6359p_power_off(struct sys_off_data *data)
+{
+	struct regmap *regmap = data->cb_data;
+	int ret;
+
+	pr_info("mt6359p: clearing RG_PWRHOLD for power off\n");
+	ret = regmap_update_bits(regmap, MT6359P_PPCCTL0,
+				 MT6359P_RG_PWRHOLD, 0);
+	if (ret)
+		pr_err("mt6359p: failed to clear RG_PWRHOLD (%d)\n", ret);
+
+	/* Allow PMIC rails to collapse before falling through to PSCI. */
+	mdelay(1000);
+
+	return NOTIFY_DONE;
+}
+
 static int mt6397_probe(struct platform_device *pdev)
 {
 	int ret;
@@ -823,10 +845,23 @@ static int mt6397_probe(struct platform_device *pdev)
 	if (ret) {
 		irq_domain_remove(pmic->irq_domain);
 		dev_err(&pdev->dev, "failed to add child devices: %d\n", ret);
+		return ret;
+	}
+
+	if (of_device_is_compatible(pdev->dev.of_node, "mediatek,mt6359p")) {
+		ret = devm_register_sys_off_handler(&pdev->dev,
+						    SYS_OFF_MODE_POWER_OFF,
+						    SYS_OFF_PRIO_HIGH,
+						    mt6359p_power_off,
+						    pmic->regmap);
+		if (ret)
+			dev_err(&pdev->dev,
+				"failed to register MT6359P power-off handler: %d\n",
+				ret);
 	}
 	pr_info("mt6397 probe success!n");
 
-	return ret;
+	return 0;
 }
 
 static const struct of_device_id mt6397_of_match[] = {

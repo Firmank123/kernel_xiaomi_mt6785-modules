@@ -411,9 +411,7 @@ static int mtk_wdt_probe(struct platform_device *pdev)
 
 	mtk_wdt_init(&mtk_wdt->wdt_dev);
 
-#if defined(CONFIG_MEDIATEK_WATCHDOG_STOP_ON_REBOOT)
 	watchdog_stop_on_reboot(&mtk_wdt->wdt_dev);
-#endif
 	err = devm_watchdog_register_device(dev, &mtk_wdt->wdt_dev);
 	if (unlikely(err))
 		return err;
