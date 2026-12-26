@@ -22,7 +22,11 @@
 #define TAG_CORE ""
 #include "goodix_ts_core.h"
 #include <linux/pinctrl/consumer.h>
+#include <linux/power_supply.h>
 #include <linux/gpio.h>
+
+#define GOODIX_CMD_CHARGER_ON	0x06
+#define GOODIX_CMD_CHARGER_OFF	0x07
 
 
 #if LINUX_VERSION_CODE > KERNEL_VERSION(2, 6, 38)
@@ -1959,6 +1963,9 @@ out:
 		ts_dev->hw_ops->send_cmd(ts_dev, &cmd);
 	}
 
+	atomic_set(&core_data->charger_resync, 1);
+	schedule_work(&core_data->charger_work);
+
 	ts_debug("Resume end");
 	return 0;
 }
@@ -2072,6 +2079,95 @@ int goodix_generic_noti_callback(struct notifier_block *self,
 exit:
 	return 0;
 
+}
+
+static bool goodix_psy_is_online(const char *name)
+{
+	struct power_supply *psy;
+	union power_supply_propval val = { 0 };
+	int ret;
+
+	psy = power_supply_get_by_name(name);
+	if (!psy)
+		return false;
+
+	ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_ONLINE, &val);
+	power_supply_put(psy);
+
+	return !ret && val.intval > 0;
+}
+
+static bool goodix_is_charger_online(void)
+{
+	return goodix_psy_is_online("primary_chg") ||
+	       goodix_psy_is_online("mtk-master-charger") ||
+	       goodix_psy_is_online("usb");
+}
+
+static int goodix_send_charger_cmd(struct goodix_ts_core *core_data, bool on)
+{
+	struct goodix_ts_device *ts_dev = core_data->ts_dev;
+	struct goodix_ts_cmd cmd;
+	u8 code = on ? GOODIX_CMD_CHARGER_ON : GOODIX_CMD_CHARGER_OFF;
+
+	if (!ts_dev || !ts_dev->hw_ops || !ts_dev->hw_ops->send_cmd ||
+	    !ts_dev->reg.command)
+		return -ENODEV;
+
+	memset(&cmd, 0, sizeof(cmd));
+	cmd.initialized = true;
+	cmd.cmd_reg = ts_dev->reg.command;
+	cmd.length = 3;
+	cmd.cmds[0] = code;
+	cmd.cmds[1] = 0x00;
+	cmd.cmds[2] = (u8)(0 - code);
+	return ts_dev->hw_ops->send_cmd(ts_dev, &cmd);
+}
+
+static void goodix_charger_work(struct work_struct *work)
+{
+	struct goodix_ts_core *core_data =
+		container_of(work, struct goodix_ts_core, charger_work);
+	bool online;
+	int ret;
+
+	if (atomic_read(&core_data->suspended))
+		return;
+
+	online = goodix_is_charger_online();
+	if (online == core_data->charger_mode &&
+	    !atomic_xchg(&core_data->charger_resync, 0))
+		return;
+
+	ret = goodix_send_charger_cmd(core_data, online);
+	if (!ret) {
+		if (online != core_data->charger_mode)
+			ts_info("charger mode %s",
+				online ? "enabled" : "disabled");
+		core_data->charger_mode = online;
+	} else {
+		atomic_set(&core_data->charger_resync, 1);
+	}
+}
+
+static int goodix_psy_notifier(struct notifier_block *nb,
+			       unsigned long event, void *ptr)
+{
+	struct goodix_ts_core *core_data =
+		container_of(nb, struct goodix_ts_core, psy_nb);
+	struct power_supply *psy = ptr;
+
+	if (event != PSY_EVENT_PROP_CHANGED || !psy || !psy->desc ||
+	    !psy->desc->name)
+		return NOTIFY_DONE;
+
+	if (!strcmp(psy->desc->name, "primary_chg") ||
+	    !strcmp(psy->desc->name, "mtk-master-charger") ||
+	    !strcmp(psy->desc->name, "usb"))
+		atomic_set(&core_data->charger_resync, 1);
+	schedule_work(&core_data->charger_work);
+
+	return NOTIFY_OK;
 }
 
 static int goodix_ts_start_fwupdate_module(struct goodix_ts_core *core)
@@ -2445,6 +2541,7 @@ static int goodix_ts_probe(struct platform_device *pdev)
 	/* create work queue for resume */
 	touch_resume_workqueue = create_singlethread_workqueue("touch_resume");
 	INIT_WORK(&touch_resume_work, resume_workqueue_callback);
+	INIT_WORK(&core_data->charger_work, goodix_charger_work);
 
 	/**
 	 * unified protocl
@@ -2473,6 +2570,15 @@ static int goodix_ts_probe(struct platform_device *pdev)
 	r = goodix_ts_start_fwupdate_module(core_data);
 	if (r)
 		ts_err("fw_module thread failed: %d", r);
+
+	core_data->psy_nb.notifier_call = goodix_psy_notifier;
+	if (power_supply_reg_notifier(&core_data->psy_nb)) {
+		ts_err("failed to register power_supply notifier");
+		core_data->psy_nb.notifier_call = NULL;
+	} else {
+		atomic_set(&core_data->charger_resync, 1);
+	schedule_work(&core_data->charger_work);
+	}
 
 	ts_info("%s OUT, r:%d", __func__, r);
 
@@ -2510,6 +2616,10 @@ static int goodix_ts_remove(struct platform_device *pdev)
 
 	if (!core_data)
 		return 0;
+
+	if (core_data->psy_nb.notifier_call)
+		power_supply_unreg_notifier(&core_data->psy_nb);
+	cancel_work_sync(&core_data->charger_work);
 
 	uninit_lct_tp_grip_area();
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
