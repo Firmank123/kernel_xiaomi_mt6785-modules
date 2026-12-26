@@ -312,10 +312,8 @@ EXPORT_SYMBOL_GPL(check_cm_mgr_status_mt6785);
 static int platform_cm_mgr_probe(struct platform_device *pdev)
 {
 	int ret;
-	struct device_node *node = pdev->dev.of_node;
-#if IS_ENABLED(CONFIG_MTK_DVFSRC)
 	int i;
-#endif /* CONFIG_MTK_DVFSRC */
+	struct device_node *node = pdev->dev.of_node;
 	struct icc_path *bw_path;
 
 	ret = cm_mgr_common_init();
@@ -346,7 +344,7 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 				ret * sizeof(u32),
 				GFP_KERNEL);
 
-		if (!ret) {
+		if (!cm_mgr_perfs) {
 			ret = -ENOMEM;
 			goto ERROR;
 		}
@@ -367,6 +365,23 @@ static int platform_cm_mgr_probe(struct platform_device *pdev)
 	if (ret) {
 		pr_info("[CM_MGR] FAILED TO GET DTS DATA(%d)\n", ret);
 		return ret;
+	}
+
+	cm_mgr_to_sspm_command(IPI_CM_MGR_DISABLE_FB,
+			cm_mgr_get_disable_fb());
+	for (i = 0; i < cm_mgr_get_num_array(); i++) {
+		cm_mgr_to_sspm_command(IPI_CM_MGR_CPU_POWER_RATIO_UP,
+				i << 16 | cpu_power_ratio_up[i]);
+		cm_mgr_to_sspm_command(IPI_CM_MGR_CPU_POWER_RATIO_DOWN,
+				i << 16 | cpu_power_ratio_down[i]);
+		cm_mgr_to_sspm_command(IPI_CM_MGR_VCORE_POWER_RATIO_UP,
+				i << 16 | vcore_power_ratio_up[i]);
+		cm_mgr_to_sspm_command(IPI_CM_MGR_VCORE_POWER_RATIO_DOWN,
+				i << 16 | vcore_power_ratio_down[i]);
+		cm_mgr_to_sspm_command(IPI_CM_MGR_DEBOUNCE_UP,
+				i << 16 | debounce_times_up_adb[i]);
+		cm_mgr_to_sspm_command(IPI_CM_MGR_DEBOUNCE_DOWN,
+				i << 16 | debounce_times_down_adb[i]);
 	}
 
 	if (debounce_times_perf_down_get() != 5) {
