@@ -152,18 +152,18 @@ int get_charger_vbat(struct mtk_battery_manager *bm)
 	psy = power_supply_get_by_name("mtk-master-charger");
 	if (psy) {
 		ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_CHARGE_NOW, &val);
-		if (ret >= 0)
+		if (ret >= 0 && val.intval > 0)
 			ret = val.intval / 1000;
 		else {
 			ret = gauge_get_int_property(bm->gm1,
-				GAUGE_PROP_BATTERY_VOLTAGE) / 10;
+				GAUGE_PROP_BATTERY_VOLTAGE);
 			pr_err("[%s] get POWER_SUPPLY_PROP_CHARGE_NOW fail\n", __func__);
 		}
 
 		power_supply_put(psy);
 	} else {
 		ret = gauge_get_int_property(bm->gm1,
-			GAUGE_PROP_BATTERY_VOLTAGE) / 10;
+			GAUGE_PROP_BATTERY_VOLTAGE);
 		pr_err("[%s] get charger power supply fail\n", __func__);
 	}
 
@@ -176,12 +176,13 @@ int bm_get_vsys(struct mtk_battery_manager *bm)
 
 	if (!IS_ERR(bm->chan_vsys)) {
 		ret = iio_read_channel_processed(bm->chan_vsys, &val);
-		if (ret < 0) {
-			pr_err("[%s]read fail,ret=%d use chg_vbat\n", __func__, ret);
+		if (ret < 0 || val <= 0) {
+			pr_err("[%s]read fail,ret=%d val=%d use chg_vbat\n",
+				__func__, ret, val);
 			val = get_charger_vbat(bm);
 		}
 	} else {
-		pr_err("[%s]chan error use chg_vbat\n", __func__);
+		pr_debug("[%s]chan error use chg_vbat\n", __func__);
 		val = get_charger_vbat(bm);
 	}
 
@@ -338,6 +339,9 @@ int disable_shutdown_cond(struct mtk_battery *gm, int shutdown_cond)
 	case LOW_BAT_VOLT:
 		sdu->shutdown_status.is_under_shutdown_voltage = false;
 		sdu->lowbatteryshutdown = false;
+		sdu->down_to_low_bat = 0;
+		sdu->ui_zero_time_flag = 0;
+		sdu->pre_time[LOW_BAT_VOLT] = 0;
 		pr_err("disable LOW_BAT_VOLT avgvbat %d ,threshold:%d %d %d\n",
 		sdu->avgvbat,
 		BAT_VOLTAGE_HIGH_BOUND,

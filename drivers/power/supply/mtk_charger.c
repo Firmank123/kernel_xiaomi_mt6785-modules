@@ -6514,6 +6514,21 @@ static const enum power_supply_usb_type charger_psy_usb_types[] = {
 	POWER_SUPPLY_USB_TYPE_PD_PPS,
 };
 
+static const enum power_supply_property master_charger_psy_properties[] = {
+	POWER_SUPPLY_PROP_ONLINE,
+	POWER_SUPPLY_PROP_PRESENT,
+	POWER_SUPPLY_PROP_VOLTAGE_MAX,
+	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+	POWER_SUPPLY_PROP_TEMP,
+	POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT_MAX,
+	POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT,
+	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT,
+	POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT_MAX,
+	POWER_SUPPLY_PROP_VOLTAGE_BOOT,
+	POWER_SUPPLY_PROP_USB_TYPE,
+	POWER_SUPPLY_PROP_CHARGE_NOW,
+};
+
 static const enum power_supply_property charger_psy_properties[] = {
 	POWER_SUPPLY_PROP_ONLINE,
 	POWER_SUPPLY_PROP_PRESENT,
@@ -6624,8 +6639,12 @@ static int psy_charger_get_property(struct power_supply *psy,
 		break;
 	}
 	case POWER_SUPPLY_PROP_CHARGE_NOW:
+		if (!info->chg1_dev)
+			return -ENODEV;
 		ret = charger_dev_get_adc(info->chg1_dev,
 			ADC_CHANNEL_VBAT, &chg_vbat, &vbat_max);
+		if (ret < 0)
+			return ret;
 		val->intval = chg_vbat;
 		break;
 	default:
@@ -7102,8 +7121,8 @@ static int mtk_charger_probe(struct platform_device *pdev)
 	info->psy_desc1.type = POWER_SUPPLY_TYPE_UNKNOWN;
 	info->psy_desc1.usb_types = charger_psy_usb_types;
 	info->psy_desc1.num_usb_types = ARRAY_SIZE(charger_psy_usb_types);
-	info->psy_desc1.properties = charger_psy_properties;
-	info->psy_desc1.num_properties = ARRAY_SIZE(charger_psy_properties);
+	info->psy_desc1.properties = master_charger_psy_properties;
+	info->psy_desc1.num_properties = ARRAY_SIZE(master_charger_psy_properties);
 	info->psy_desc1.get_property = psy_charger_get_property;
 	info->psy_desc1.set_property = psy_charger_set_property;
 	info->psy_desc1.property_is_writeable =
