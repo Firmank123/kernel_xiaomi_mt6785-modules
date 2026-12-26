@@ -3328,6 +3328,12 @@ void kbase_pm_clock_on(struct kbase_device *kbdev, bool is_resume)
 		return;
 	} else if (backend->callback_power_on) {
 		ret = backend->callback_power_on(kbdev);
+		if (ret < 0) {
+			dev_err(kbdev->dev,
+				"%s: callback_power_on failed (%d), keeping GPU powered off\n",
+				__func__, ret);
+			return;
+		}
 	}
 
 	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);

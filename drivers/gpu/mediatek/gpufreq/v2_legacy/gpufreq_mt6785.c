@@ -995,12 +995,17 @@ unsigned int mt_gpufreq_update_volt(unsigned int pmic_volt[], unsigned int array
 	mutex_lock(&gpufreq_lock);
 	if (__gpufreq_get_power_state() &&
 	    !(g_dvfs_state & DVFS_FIX_FREQ_VOLT)) {
-		_gpufreq_volt_switch_without_vsram_gpu(
-			g_gpu.cur_volt,
-			g_gpu.working_table[g_gpu.cur_oppidx].volt);
+		unsigned int target_volt =
+			g_gpu.working_table[g_gpu.cur_oppidx].volt;
+		unsigned int target_vsram =
+			g_gpu.working_table[g_gpu.cur_oppidx].vsram;
 
-		g_gpu.cur_volt = g_gpu.working_table[g_gpu.cur_oppidx].volt;
-		g_gpu.cur_vsram = g_gpu.working_table[g_gpu.cur_oppidx].vsram;
+		if (__gpufreq_volt_scale_gpu(g_gpu.cur_volt, target_volt,
+					     g_gpu.cur_vsram, target_vsram) ==
+		    GPUFREQ_SUCCESS) {
+			g_gpu.cur_volt = target_volt;
+			g_gpu.cur_vsram = target_vsram;
+		}
 	}
 	mutex_unlock(&gpufreq_lock);
 
@@ -2987,6 +2992,8 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 		ret = __gpufreq_clock_control(GPU_PWR_OFF);
 		if (unlikely(ret)) {
 			GPUFREQ_LOGE("fail to control CLOCK: Off (%d)", ret);
+			g_dvfs_state &= ~DVFS_POWEROFF;
+			g_gpu.power_count++;
 			ret = GPUFREQ_EINVAL;
 			goto done_unlock;
 		}
@@ -2996,6 +3003,9 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 		ret = __gpufreq_mtcmos_control(GPU_PWR_OFF);
 		if (unlikely(ret < 0)) {
 			GPUFREQ_LOGE("fail to control MTCMOS: Off (%d)", ret);
+			__gpufreq_clock_control(GPU_PWR_ON);
+			g_dvfs_state &= ~DVFS_POWEROFF;
+			g_gpu.power_count++;
 			ret = GPUFREQ_EINVAL;
 			goto done_unlock;
 		}
@@ -3005,6 +3015,10 @@ int __gpufreq_power_control(enum gpufreq_power_state power)
 		ret = __gpufreq_buck_control(GPU_PWR_OFF);
 		if (unlikely(ret)) {
 			GPUFREQ_LOGE("fail to control Buck: Off (%d)", ret);
+			__gpufreq_mtcmos_control(GPU_PWR_ON);
+			__gpufreq_clock_control(GPU_PWR_ON);
+			g_dvfs_state &= ~DVFS_POWEROFF;
+			g_gpu.power_count++;
 			ret = GPUFREQ_EINVAL;
 			goto done_unlock;
 		}
