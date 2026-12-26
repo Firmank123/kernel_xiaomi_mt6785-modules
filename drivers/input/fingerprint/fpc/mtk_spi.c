@@ -572,8 +572,7 @@ static int mtk6765_probe(struct spi_device *spidev)
 			pr_notice("%s: %d get chipid fail. now exit\n",
 				  __func__, __LINE__);
 			devm_pinctrl_put(fpc->pinctrl_fpc);
-			gpio_free(fpc->rst_gpio);
-			set_clks(fpc,false );
+			set_clks(fpc, false);
 			fpc1022_fp_exist = false;
 			return 0;
 	}
@@ -603,10 +602,8 @@ static int mtk6765_probe(struct spi_device *spidev)
 	fpc->wakeup_enabled = false;
 
 	irqf = IRQF_TRIGGER_RISING | IRQF_ONESHOT;
-	if (of_property_read_bool(dev->of_node, "fpc,enable-wakeup")) {
-		irqf |= IRQF_NO_SUSPEND;
+	if (of_property_read_bool(dev->of_node, "fpc,enable-wakeup"))
 		device_init_wakeup(dev, 1);
-	}
 	rc = devm_request_threaded_irq(dev, irq_num,
 		NULL, fpc_irq_handler, irqf,
 		dev_name(dev), fpc);
