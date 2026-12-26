@@ -350,11 +350,10 @@ int goodix_get_reg_and_cfg(struct goodix_ts_device *ts_dev,
 	for (i = 0; i < cfg_bin->head.pkg_num; i++) {
 		/*get ic type*/
 		if (!strncmp(cfg_bin->cfg_pkgs[i].cnst_info.ic_type, "nanjing",
-				sizeof(cfg_bin->cfg_pkgs[i].cnst_info.ic_type)))
+				strlen("nanjing")))
 			ts_dev->ic_type = IC_TYPE_NANJING;
 		else if (!strncmp(cfg_bin->cfg_pkgs[i].cnst_info.ic_type,
-				"normandy",
-				sizeof(cfg_bin->cfg_pkgs[i].cnst_info.ic_type)))
+				"normandy", strlen("normandy")))
 			ts_dev->ic_type = IC_TYPE_NORMANDY;
 		else
 			ts_err("get ic type FAILED,"
@@ -467,10 +466,10 @@ int goodix_get_reg_and_cfg(struct goodix_ts_device *ts_dev,
 	} else {
 		/*get ic type*/
 		if (!strncmp(normal_pkg->cnst_info.ic_type, "nanjing",
-					sizeof(normal_pkg->cnst_info.ic_type)))
+					strlen("nanjing")))
 			ts_dev->ic_type = IC_TYPE_NANJING;
 		else if (!strncmp(normal_pkg->cnst_info.ic_type, "normandy",
-					sizeof(normal_pkg->cnst_info.ic_type)))
+					strlen("normandy")))
 			ts_dev->ic_type = IC_TYPE_NORMANDY;
 		else
 			ts_err("get ic type FAILED, unknown ic type from"
