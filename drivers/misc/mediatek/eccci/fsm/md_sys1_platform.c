@@ -201,10 +201,10 @@ void md_cd_lock_modem_clock_src(int locked)
 				"md source release fail (0x%lX)\n", res.a0);
 	}
 
-	if (res.a0 && md_cd_plat_val_ptr.md_gen < 6295) {
-		CCCI_ERROR_LOG(-1, TAG, "[md_gen < 6295] using spm\n");
-		if (s_md_clock_src_callback)
-			s_md_clock_src_callback(locked);
+	if (res.a0 && s_md_clock_src_callback) {
+		CCCI_NORMAL_LOG(-1, TAG, "using spm mdsrc callback (%d)\n",
+				locked);
+		s_md_clock_src_callback(locked);
 		return;
 	}
 

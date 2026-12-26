@@ -64,7 +64,7 @@ bool spm_is_md1_sleep_ccci(void)
 {
 	struct arm_smccc_res res;
 
-	if ((md_cd_plat_val_ptr.md_gen < 6295) && s_spm_md_sleep_callback) {
+	if (s_spm_md_sleep_callback) {
 		CCCI_NORMAL_LOG(0, TAG, "[%s][%d] using spm\n",
 				__func__, md_cd_plat_val_ptr.md_gen);
 		return s_spm_md_sleep_callback();
