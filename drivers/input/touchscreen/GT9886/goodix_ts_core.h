@@ -474,6 +474,8 @@ struct goodix_ts_core {
 	struct work_struct charger_work;
 	atomic_t charger_resync;
 	bool charger_mode;
+	bool gesture_enable;
+	bool gesture_wake_enabled;
 	bool palm_sensor_enabled;
 	bool palm_sensor_changed;
 	int gtp_game;
@@ -788,6 +790,8 @@ int gt9886_touch_filter_register(void);
 int goodix_ts_core_init(void);
 void goodix_ts_core_exit(void);
 int goodix_fwu_module_init(void *data);
+int goodix_gsx_gesture_init(void);
+void goodix_gsx_gesture_exit(void);
 
 #if IS_ENABLED(CONFIG_TRUSTONIC_TRUSTED_UI)
 extern atomic_t gt9886_tui_flag;

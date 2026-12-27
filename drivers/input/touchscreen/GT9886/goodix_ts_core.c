@@ -24,6 +24,9 @@
 #include <linux/pinctrl/consumer.h>
 #include <linux/power_supply.h>
 #include <linux/gpio.h>
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_COMMON)
+#include <linux/input/tp_common.h>
+#endif
 
 #define GOODIX_CMD_CHARGER_ON	0x06
 #define GOODIX_CMD_CHARGER_OFF	0x07
@@ -1939,6 +1942,11 @@ static int goodix_ts_resume(struct goodix_ts_core *core_data)
 
 	goodix_ts_irq_enable(core_data, true);
 out:
+	if (core_data->gesture_wake_enabled) {
+		if (disable_irq_wake(core_data->irq))
+			ts_err("disable_irq_wake(%u) failed", core_data->irq);
+		core_data->gesture_wake_enabled = false;
+	}
 	/*
 	 * notify resume event, inform the esd protector
 	 * and charger detector to turn on the work
@@ -2443,6 +2451,39 @@ static int gtp_reset_mode(int mode)
 }
 #endif
 
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_COMMON)
+static ssize_t goodix_double_tap_show(struct kobject *kobj,
+				      struct kobj_attribute *attr, char *buf)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+
+	return sysfs_emit(buf, "%d\n", cd ? READ_ONCE(cd->gesture_enable) : 0);
+}
+
+static ssize_t goodix_double_tap_store(struct kobject *kobj,
+				       struct kobj_attribute *attr,
+				       const char *buf, size_t count)
+{
+	struct goodix_ts_core *cd = resume_core_data;
+	int val, ret;
+
+	if (!cd)
+		return -ENODEV;
+
+	ret = kstrtoint(buf, 10, &val);
+	if (ret)
+		return ret;
+
+	WRITE_ONCE(cd->gesture_enable, !!val);
+	return count;
+}
+
+static struct tp_common_ops goodix_double_tap_ops = {
+	.show = goodix_double_tap_show,
+	.store = goodix_double_tap_store,
+};
+#endif
+
 /**
  * goodix_ts_probe - called by kernel when a Goodix touch
  *  platform driver is added.
@@ -2571,6 +2612,14 @@ static int goodix_ts_probe(struct platform_device *pdev)
 	if (r)
 		ts_err("fw_module thread failed: %d", r);
 
+	device_init_wakeup(&core_data->pdev->dev, true);
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_COMMON)
+	if (tp_common_set_double_tap_ops(&goodix_double_tap_ops))
+		ts_err("failed to register double_tap node");
+#endif
+	if (goodix_gsx_gesture_init())
+		ts_err("failed to init gesture module");
+
 	core_data->psy_nb.notifier_call = goodix_psy_notifier;
 	if (power_supply_reg_notifier(&core_data->psy_nb)) {
 		ts_err("failed to register power_supply notifier");
@@ -2620,6 +2669,16 @@ static int goodix_ts_remove(struct platform_device *pdev)
 	if (core_data->psy_nb.notifier_call)
 		power_supply_unreg_notifier(&core_data->psy_nb);
 	cancel_work_sync(&core_data->charger_work);
+
+#if IS_ENABLED(CONFIG_TOUCHSCREEN_COMMON)
+	tp_common_unregister_double_tap_ops(&goodix_double_tap_ops);
+#endif
+	goodix_gsx_gesture_exit();
+	if (core_data->gesture_wake_enabled) {
+		disable_irq_wake(core_data->irq);
+		core_data->gesture_wake_enabled = false;
+	}
+	device_init_wakeup(&core_data->pdev->dev, false);
 
 	uninit_lct_tp_grip_area();
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
