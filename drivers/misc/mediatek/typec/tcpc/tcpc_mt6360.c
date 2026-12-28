@@ -2287,6 +2287,7 @@ static void mt6360_i2c_remove(struct i2c_client *client)
 static int mt6360_i2c_suspend(struct device *dev)
 {
 	struct mt6360_chip *chip = dev_get_drvdata(dev);
+	int ret;
 
 	dev_info(dev, "%s irq_gpio = %d\n",
 		      __func__, gpio_get_value(chip->irq_gpio));
@@ -2297,7 +2298,18 @@ static int mt6360_i2c_suspend(struct device *dev)
 
 	synchronize_irq(chip->irq);
 
-	return tcpm_suspend(chip->tcpc);
+	ret = tcpm_suspend(chip->tcpc);
+	if (ret) {
+		mutex_lock(&chip->irq_lock);
+		if (chip->irq_while_suspended) {
+			enable_irq(chip->irq);
+			chip->irq_while_suspended = false;
+		}
+		chip->is_suspended = false;
+		mutex_unlock(&chip->irq_lock);
+	}
+
+	return ret;
 }
 
 static int mt6360_i2c_resume(struct device *dev)
