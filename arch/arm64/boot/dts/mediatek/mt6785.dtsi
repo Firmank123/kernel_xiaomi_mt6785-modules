@@ -762,7 +762,7 @@
 		io-channel-names = "md-channel";
 	};
 
-	md1_sim1_hot_plug_eint: md1_sim1_hot_plug_eint {
+	md1_sim1_hot_plug_eint: MD1-SIM1-HOT-PLUG-EINT {
 		compatible = "mediatek,md1_sim1_hot_plug_eint-eint";
 		interrupts = <0 8>;
 		debounce = <0 50000>;
@@ -770,6 +770,18 @@
 		src_pin = <0 1>;
 		sockettype = <0 0>;
 		status = "okay";
+	};
+
+	gpio_usage_mapping: gpio_usage_mapping {
+		compatible = "mediatek,gpio_usage_mapping";
+		GPIO_SIM1_SIO = <&pio 128 0>;
+		GPIO_SIM1_SRST = <&pio 129 0>;
+		GPIO_SIM1_SCLK = <&pio 130 0>;
+		GPIO_SIM2_SCLK = <&pio 131 0>;
+		GPIO_SIM2_SRST = <&pio 132 0>;
+		GPIO_SIM2_SIO = <&pio 133 0>;
+		GPIO_SIM1_HOT_PLUG = <&pio 140 0>;
+		GPIO_SIM2_HOT_PLUG = <&pio 141 0>;
 	};
 
 	hwrng: hwrng {
