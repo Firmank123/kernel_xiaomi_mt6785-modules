@@ -4441,7 +4441,6 @@
 		no-sdio;
 		vmmc-supply = <&mt6360_ldo5>;
 		vqmmc-supply = <&mt6360_ldo3>;
-		mediatek,rename-externdevice;
 		status = "okay";
 	};
 

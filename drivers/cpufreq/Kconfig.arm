@@ -3,6 +3,14 @@
 # ARM CPU Frequency scaling drivers
 #
 
+config DEVICE_MODULES_ARM_MEDIATEK_CPUFREQ
+	tristate "MediaTek CPUFreq support (device module)"
+	depends on ARCH_MEDIATEK && REGULATOR
+	select PM_OPP
+	help
+	  This adds the CPUFreq driver support for MediaTek SoCs (MT6785, etc.)
+	  as an out-of-tree GKI device module.
+
 config DEVICE_MODULES_ARM_MEDIATEK_CPUFREQ_HW
 	tristate "MediaTek CPUFreq HW driver"
 	depends on ARCH_MEDIATEK || COMPILE_TEST

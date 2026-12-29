@@ -4,3 +4,4 @@ LINUXINCLUDE := -I$(DEVICE_MODULES_PATH)/include -I$(DEVICE_MODULES_PATH)/includ
 
 # DEVFREQ Drivers
 obj-$(CONFIG_MTK_DVFSRC_DEVFREQ)	+= mtk-dvfsrc-devfreq.o
+obj-$(CONFIG_DEVICE_MODULES_ARM_MEDIATEK_CCI_DEVFREQ)	+= mtk-cci-devfreq.o

@@ -29,6 +29,7 @@
 #include <net/sock.h>		/* netlink */
 #include <linux/suspend.h>
 #include "mtk_battery.h"
+#include <linux/power/ds28e16_verify.h>
 #include "mtk_cp_direct_charge.h"
 #include "mtk_battery_table.h"
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
@@ -189,29 +190,19 @@ int find_battery_id(const char *target)
  */
 static int fgauge_get_profile_id_for_maxim(struct mtk_battery *gm)
 {
-	struct power_supply *verify_psy;
-	union power_supply_propval pval = {0};
+	unsigned char page0[16] = {0};
 	int rc;
 
-	verify_psy = power_supply_get_by_name("batt_verify");
-	if (!verify_psy)
+	rc = ds28e16_get_chip_ok();
+	if (rc != 1)
 		return -1;
 
-	rc = power_supply_get_property(verify_psy,
-			POWER_SUPPLY_PROP_CHIP_OK, &pval);
-	if (rc < 0 || pval.intval != 1) {
-		power_supply_put(verify_psy);
-		return -1;
-	}
-
-	rc = power_supply_get_property(verify_psy,
-			POWER_SUPPLY_PROP_PAGE0_DATA, &pval);
-	power_supply_put(verify_psy);
+	rc = ds28e16_read_page0_data(page0, sizeof(page0));
 	if (rc < 0)
 		return -1;
 
-	bm_info(gm, "battery page0 tag: 0x%02x\n", pval.arrayval[0]);
-	switch (pval.arrayval[0]) {
+	bm_info(gm, "battery page0 tag: 0x%02x\n", page0[0]);
+	switch (page0[0]) {
 	case 'N':
 		return 0;	/* NVT */
 	case 'C':

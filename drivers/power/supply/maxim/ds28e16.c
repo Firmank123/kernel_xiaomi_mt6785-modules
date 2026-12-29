@@ -24,6 +24,7 @@
 #include <linux/jiffies.h>
 #include <linux/workqueue.h>
 #include <linux/power_supply.h>
+#include <linux/power/ds28e16_verify.h>
 #include <linux/uaccess.h>
 #include <linux/interrupt.h>
 #include <linux/gpio/consumer.h>
@@ -276,6 +277,7 @@ unsigned char mi_counter[16] = {0x00};
 int mi_auth_result = 0x00;
 
 static bool flag_battery_verify_process = false;
+static bool ds28e16_ready = false;
 
 unsigned char crc_low_first(unsigned char *ptr, unsigned char len)
 {
@@ -1386,9 +1388,46 @@ static enum power_supply_property verify_props[] = {
 	POWER_SUPPLY_PROP_MODEL_NAME,
 	POWER_SUPPLY_PROP_AUTHENTIC,
 	POWER_SUPPLY_PROP_CYCLE_COUNT,
-	POWER_SUPPLY_PROP_CHIP_OK,
-	POWER_SUPPLY_PROP_PAGE0_DATA,
 };
+
+int ds28e16_get_chip_ok(void)
+{
+	int ret;
+	int ok = 0;
+
+	if (!ds28e16_ready || flag_battery_verify_process)
+		return -ENODATA;
+
+	mutex_lock(&ds_cmd_lock);
+	ret = Read_RomID(mi_romid);
+	if (ret == DS_TRUE &&
+	    mi_romid[0] == FAMILY_CODE &&
+	    mi_romid[6] == CUSTOM_ID_MSB &&
+	    (mi_romid[5] & 0xf0) == CUSTOM_ID_LSB)
+		ok = 1;
+	mutex_unlock(&ds_cmd_lock);
+	return ok;
+}
+EXPORT_SYMBOL_GPL(ds28e16_get_chip_ok);
+
+int ds28e16_read_page0_data(unsigned char *buf, size_t len)
+{
+	unsigned char tmp[16];
+	int ret;
+
+	if (!buf || len == 0)
+		return -EINVAL;
+	if (!ds28e16_ready || flag_battery_verify_process)
+		return -ENODATA;
+
+	ret = DS28E16_cmd_readMemory(0, tmp);
+	if (ret != DS_TRUE)
+		return -EAGAIN;
+
+	memcpy(buf, tmp, min_t(size_t, len, sizeof(tmp)));
+	return 0;
+}
+EXPORT_SYMBOL_GPL(ds28e16_read_page0_data);
 
 static int verify_get_property(struct power_supply *psy, enum power_supply_property psp,
 					union power_supply_propval *val)
@@ -1418,28 +1457,6 @@ static int verify_get_property(struct power_supply *psy, enum power_supply_prope
 			val->intval = data->cycle_count;
 		else
 			return -ENODATA;
-		break;
-	case POWER_SUPPLY_PROP_CHIP_OK:
-		mutex_lock(&ds_cmd_lock);
-		ret = Read_RomID(mi_romid);
-		if (ret == DS_TRUE &&
-		    mi_romid[0] == FAMILY_CODE &&
-		    mi_romid[6] == CUSTOM_ID_MSB &&
-		    (mi_romid[5] & 0xf0) == CUSTOM_ID_LSB)
-			val->intval = 1;
-		else
-			val->intval = 0;
-		mutex_unlock(&ds_cmd_lock);
-		break;
-	case POWER_SUPPLY_PROP_PAGE0_DATA:
-		{
-			unsigned char buf[16];
-
-			ret = DS28E16_cmd_readMemory(0, buf);
-			if (ret != DS_TRUE)
-				return -EAGAIN;
-			memcpy(val->arrayval, buf, 16);
-		}
 		break;
 	default:
 		ds_err("unsupported property %d\n", psp);
@@ -2016,6 +2033,7 @@ static int ds28e16_probe(struct platform_device *pdev)
 		goto ds28e16_create_group_err;
 	}
 
+	ds28e16_ready = true;
 	return 0;
 
 ds28e16_create_group_err:
@@ -2030,6 +2048,7 @@ static void ds28e16_remove(struct platform_device *pdev)
 {
 	struct ds28e16_data *ds28e16_data = platform_get_drvdata(pdev);
 
+	ds28e16_ready = false;
 	cancel_delayed_work_sync(&ds28e16_data->battery_verify_work);
 	sysfs_remove_group(&ds28e16_data->dev->kobj, &ds_attr_group);
 	mutex_destroy(&ds_cmd_lock);

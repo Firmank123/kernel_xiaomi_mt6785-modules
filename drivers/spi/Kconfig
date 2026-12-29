@@ -14,4 +14,11 @@ config DEVICE_MODULES_SPI_MT65XX
 	  say Y or M here.If you are not sure, say N.
 	  SPI drivers for Mediatek MT65XX and MT81XX series ARM SoCs.
 
+config DEVICE_MODULES_SPI_SPIDEV
+	tristate "User mode SPI device driver support (IR blaster device module)"
+	depends on SPI
+	help
+	  User mode SPI device driver with ir,ir_spi compatible and large
+	  waveform buffer support for GKI device modules.
+
 endif # SPI

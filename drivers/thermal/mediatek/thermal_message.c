@@ -267,12 +267,37 @@ static void of_parse_thermal_message(void)
 	of_node_put(np);
 }
 
+static int thermal_message_dummy_get_temp(struct thermal_zone_device *tz, int *temp)
+{
+	*temp = 0;
+	return 0;
+}
+
+static struct thermal_zone_device_ops thermal_message_dummy_ops = {
+	.get_temp = thermal_message_dummy_get_temp,
+};
+
+static const struct class *thermal_message_get_class(void)
+{
+	struct thermal_zone_device *tz;
+	const struct class *tclass;
+
+	tz = thermal_zone_device_register_with_trips("tm_probe",
+		NULL, 0, 0, NULL, &thermal_message_dummy_ops, NULL, 0, 0);
+	if (IS_ERR(tz))
+		return NULL;
+
+	tclass = tz->device.class;
+	thermal_zone_device_unregister(tz);
+	return tclass;
+}
+
 static int __init thermal_message_init(void)
 {
-	struct class *tclass;
+	const struct class *tclass;
 	int ret;
 
-	tclass = thermal_get_class();
+	tclass = thermal_message_get_class();
 	if (!tclass) {
 		pr_warn("thermal_message: thermal_class not ready\n");
 		return -ENODEV;

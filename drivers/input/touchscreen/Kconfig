@@ -53,4 +53,37 @@ source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/synaptics_dsx_96851/Kconf
 source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/NT36532/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/GT9886/Kconfig"
 
+config TOUCHSCREEN_FOCALTECH_FT3418
+	tristate "FocalTech FT3418 incell AMOLED touchscreen"
+	depends on I2C
+	depends on OF
+	help
+	  Say Y or M here to enable support for the FocalTech FT3418 touchscreen
+	  controller, an incell part that sits behind AMOLED panels and reports
+	  up to ten contact points through its 63 byte frame. It identifies as
+	  0x54/0x52 and is not an FT5x06-family device.
+
+	  To compile this driver as a module, choose M here: the module will be
+	  called focaltech-ft3418.
+
+config TOUCHSCREEN_XIAOMI_TOUCHFEATURE
+	tristate "Xiaomi touch feature and palm sensor bridge"
+	help
+	  Say Y or M here to enable /dev/xiaomi-touch and
+	  /sys/class/touch/touch_dev/palm_sensor for Xiaomi touch drivers.
+
+config LCT_TP_GRIP_AREA
+	tristate "Longcheer /proc/tp_grip_area touchscreen rotation bridge"
+	depends on PROC_FS
+	help
+	  Say Y or M here to expose /proc/tp_grip_area for setting touchscreen
+	  grip/edge suppression orientation from userspace init.
+
+config TOUCHSCREEN_COMMON
+	tristate "Common /sys/touchpanel feature interface"
+	depends on SYSFS
+	help
+	  Say Y or M here to expose /sys/touchpanel/double_tap for touchscreen
+	  drivers to register double-tap-to-wake controls.
+
 endif

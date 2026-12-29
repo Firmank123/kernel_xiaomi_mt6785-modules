@@ -13,4 +13,12 @@ config MTK_DVFSRC_DEVFREQ
 	  The driver support to request dram frequency by DVFSRC and
 	  user can adjust dram frequency on userspace.
 
+config DEVICE_MODULES_ARM_MEDIATEK_CCI_DEVFREQ
+	tristate "MediaTek CCI DEVFREQ Driver (device module)"
+	depends on (ARCH_MEDIATEK && DEVICE_MODULES_ARM_MEDIATEK_CPUFREQ) || COMPILE_TEST
+	select DEVFREQ_GOV_PASSIVE
+	help
+	  This adds a devfreq driver for MediaTek Cache Coherent Interconnect
+	  which is shared the same regulators with the cpu cluster.
+
 endif # PM_DEVFREQ
