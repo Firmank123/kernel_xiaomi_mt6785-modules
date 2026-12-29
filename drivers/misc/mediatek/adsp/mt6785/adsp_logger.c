@@ -9,6 +9,9 @@
 #include <linux/mutex.h>
 #include <linux/io.h>
 #include <linux/slab.h>
+#ifdef CONFIG_MTK_AEE_FEATURE
+#include <mt-plat/aee.h>
+#endif
 #include "adsp_platform.h"
 #include "adsp_platform_driver.h"
 #include "adsp_reserved_mem.h"

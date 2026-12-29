@@ -856,6 +856,10 @@ static void aee_clk_data_rest(void)
 static int DBG_ID;
 static int DBG_STA;
 static int DBG_STEP;
+void __attribute__((weak)) print_enabled_clks_once(void)
+{
+}
+
 /*
  * ram console data0 define
  * [31:24] : DBG_ID

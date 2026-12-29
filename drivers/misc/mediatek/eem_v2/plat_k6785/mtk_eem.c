@@ -404,7 +404,7 @@ static int get_devinfo(void)
 		val[p->mtdes_index] |= (tmp << p->mtdes_shift);
 	}
 
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 	/*
 	 * One-line
 	 */
@@ -436,7 +436,7 @@ static int get_devinfo(void)
 #endif
 #endif
 
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 	aee_rr_rec_ptp_e0((unsigned int)val[0]);
 	aee_rr_rec_ptp_e1((unsigned int)val[1]);
 	aee_rr_rec_ptp_e2((unsigned int)val[2]);
@@ -528,7 +528,7 @@ static void mt_ptp_unlock(unsigned long *flags);
  * Local function definition
  *=============================================================
  */
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 static void _mt_eem_aee_init(void)
 {
 	aee_rr_rec_ptp_vboot(0xFFFFFFFFFFFFFFFF);
@@ -1276,7 +1276,7 @@ static void eem_calculate_aging_margin(struct eem_det *det,
 
 static void eem_save_final_volt_aee(struct eem_det *ndet)
 {
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 	int i;
 
 	if (ndet == NULL)
@@ -1470,7 +1470,7 @@ static void get_volt_table_in_thread(struct eem_det *det)
 #endif
 
 	for (i = 0; i < NR_FREQ; i++) {
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 		switch (ndet->ctrl_id) {
 		case EEM_CTRL_L:
 			if (i < 8) {
@@ -1911,7 +1911,7 @@ static int eem_volt_thread_handler(void *data)
 {
 	struct eem_ctrl *ctrl = (struct eem_ctrl *)data;
 	struct eem_det *det;
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 	int temp = -1;
 #endif
 #if ENABLE_LOO
@@ -1936,7 +1936,7 @@ static int eem_volt_thread_handler(void *data)
 				det->ops->set_volt) {
 
 			get_volt_table_in_thread(det);
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 			/* update set volt status for this bank */
 
 
@@ -1995,7 +1995,7 @@ static int eem_volt_thread_handler(void *data)
 
 
 			/* clear out set volt status for this bank */
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 			if (temp >= EEM_CPU_2_LITTLE_IS_SET_VOLT)
 				aee_rr_rec_ptp_status
 				(aee_rr_curr_ptp_status() & ~(1 << temp));
@@ -3005,7 +3005,7 @@ static inline void handle_mon_mode_isr(struct eem_det *det)
 {
 	unsigned int i;
 #ifdef CONFIG_THERMAL
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 	unsigned long long temp_long;
 	unsigned long long temp_cur =
 		(unsigned long long)aee_rr_curr_ptp_temp();
@@ -3024,7 +3024,7 @@ static inline void handle_mon_mode_isr(struct eem_det *det)
 		);
 #endif
 
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 	switch (det->ctrl_id) {
 	case EEM_CTRL_L:
 #ifdef CONFIG_THERMAL
@@ -3949,7 +3949,7 @@ static int eem_probe(struct platform_device *pdev)
 	}
 	eem_debug("Set EEM IRQ OK.\n");
 
-#ifdef CONFIG_EEM_AEE_RR_REC
+#if IS_ENABLED(CONFIG_EEM_AEE_RR_REC)
 		_mt_eem_aee_init();
 #endif
 
