@@ -50,7 +50,7 @@ config MTK_CCU_ISP6S
 	  a kernel module.
 
 config MTK_CCU_MT6785
-	bool "Build MT6785 CCU driver into kernel"
+	tristate "Build MT6785 CCU driver"
 	default n
 	depends on MTK_CCU
 	help
