@@ -2345,4 +2345,5 @@ UINT32 OV02B1BOFILM_MIPI_RAW_SensorInit(struct SENSOR_FUNCTION_STRUCT **pfFunc)
 	if (pfFunc!=NULL)
 		*pfFunc=&sensor_func;
 	return ERROR_NONE;
-}   
+}
+EXPORT_SYMBOL_GPL(ov02b1b_read_otp_info);

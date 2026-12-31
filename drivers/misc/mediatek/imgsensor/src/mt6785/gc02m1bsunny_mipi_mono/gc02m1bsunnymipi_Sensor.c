@@ -1694,3 +1694,4 @@ UINT32 GC02M1BSUNNY_MIPI_RAW_SensorInit(struct SENSOR_FUNCTION_STRUCT **pfFunc)
 		*pfFunc = &sensor_func;
 	return ERROR_NONE;
 }
+EXPORT_SYMBOL_GPL(gc02m1bofilm_mipi_raw_read_otp_info);
