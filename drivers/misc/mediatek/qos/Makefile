@@ -19,7 +19,7 @@ endif
 
 ccflags-y += -I$(srctree)/$(src)
 
-ifeq ($(CONFIG_MTK_QOS_LEGACY),y)
+ifneq ($(CONFIG_MTK_QOS_LEGACY),)
 obj-$(CONFIG_MTK_QOS_FRAMEWORK) += mtk_qos_legacy.o
 mtk_qos_legacy-objs := mtk_qos_common.o mtk_qos_bound.o mtk_qos_sysfs.o qos-legacy.o mtk_qos_ipi_v1.o
 else
