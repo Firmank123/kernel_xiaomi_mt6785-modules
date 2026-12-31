@@ -248,4 +248,4 @@ int mt6785_afe_gpio_request(struct mtk_base_afe *afe, bool enable,
 	mutex_unlock(&gpio_request_mutex);
 	return 0;
 }
-
+EXPORT_SYMBOL_GPL(mt6785_afe_gpio_request);

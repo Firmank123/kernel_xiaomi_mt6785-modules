@@ -891,3 +891,5 @@ int mt6785_init_clock(struct mtk_base_afe *afe)
 
 	return 0;
 }
+EXPORT_SYMBOL_GPL(get_cksys_reg);
+EXPORT_SYMBOL_GPL(set_cksys_reg);

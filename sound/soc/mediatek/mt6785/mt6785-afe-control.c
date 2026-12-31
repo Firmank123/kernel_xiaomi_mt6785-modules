@@ -11,7 +11,7 @@
 #include "../common/mtk-afe-external.h"
 #include "../common/mtk-sram-manager.h"
 
-#ifdef CONFIG_MTK_AUDIODSP_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
 #include "adsp_helper.h"
 #endif
 
@@ -274,7 +274,7 @@ bool mtk_audio_condition_enter_suspend(void)
 	if (afe_priv->dai_on[MT6785_DAI_CONNSYS_I2S])
 		return false;
 
-#ifdef CONFIG_MTK_AUDIODSP_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
 	if (is_adsp_ready(ADSP_A_ID))
 		return false;
 #endif
@@ -296,3 +296,7 @@ bool mtk_get_speech_status(void)
 	return (speech_en & PCM2_EN_MASK_SFT) ? true : false;
 }
 EXPORT_SYMBOL(mtk_get_speech_status);
+EXPORT_SYMBOL_GPL(mt6785_adda_dl_gain_control);
+EXPORT_SYMBOL_GPL(mt6785_enable_dc_compensation);
+EXPORT_SYMBOL_GPL(mt6785_set_lch_dc_compensation);
+EXPORT_SYMBOL_GPL(mt6785_set_rch_dc_compensation);

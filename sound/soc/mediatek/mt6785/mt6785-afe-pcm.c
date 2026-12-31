@@ -30,13 +30,13 @@
 #include "mt6785-afe-gpio.h"
 #include "mt6785-interconnection.h"
 
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 #include "../audio_dsp/mtk-dsp-common.h"
 #endif
 #if defined(CONFIG_SND_SOC_MTK_SCP_SMARTPA)
 #include "../scp_spk/mtk-scp-spk-common.h"
 #endif
-#if defined(CONFIG_MTK_ULTRASND_PROXIMITY)
+#if IS_ENABLED(CONFIG_MTK_ULTRASND_PROXIMITY)
 #include "../ultrasound/ultra_scp/mtk-scp-ultra-common.h"
 #endif
 
@@ -186,7 +186,7 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 		/* enable interrupt */
 		/* ADSP, SCP ultrasound, and VOW barge-in manage their own interrupts */
 		if (is_afe_need_triggered(memif))
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 			mtk_irq_set_enable(afe, irq_data, id);
 #else
 			mtk_regmap_update_bits(afe->regmap,
@@ -219,8 +219,8 @@ int mt6785_fe_trigger(struct snd_pcm_substream *substream, int cmd,
 
 		/* disable interrupt */
 		if (is_afe_need_triggered(memif)) {
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP) ||\
-	defined(CONFIG_MTK_VOW_SUPPORT)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP) ||\
+	IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 			mtk_irq_set_disable(afe, irq_data, id);
 #else
 			mtk_regmap_update_bits(afe->regmap,
@@ -276,7 +276,7 @@ int mt6785_get_memif_pbuf_size(struct snd_pcm_substream *substream)
 }
 
 
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 int mt6785_fe_prepare(struct snd_pcm_substream *substream,
 		      struct snd_soc_dai *dai)
 {
@@ -322,7 +322,7 @@ static const struct snd_soc_dai_ops mt6785_memif_dai_ops = {
 	.shutdown	= mt6785_fe_shutdown,
 	.hw_params	= mtk_afe_fe_hw_params,
 	.hw_free	= mtk_afe_fe_hw_free,
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 	.prepare	= mt6785_fe_prepare,
 #else
 	.prepare	= mtk_afe_fe_prepare,
@@ -1004,7 +1004,7 @@ static int mt6785_vow_barge_in_irq_id_get(struct snd_kcontrol *kcontrol,
 }
 
 
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 static int mt6785_adsp_ref_mem_get(struct snd_kcontrol *kcontrol,
 				   struct snd_ctl_elem_value *ucontrol)
 {
@@ -1294,7 +1294,7 @@ static const struct snd_kcontrol_new mt6785_pcm_kcontrols[] = {
 		       mt6785_sram_size_get, NULL),
 	SOC_SINGLE_EXT("vow_barge_in_irq_id", SND_SOC_NOPM, 0, 0x3ffff, 0,
 		       mt6785_vow_barge_in_irq_id_get, NULL),
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 	SOC_SINGLE_EXT("adsp_primary_sharemem_scenario",
 		       SND_SOC_NOPM, 0, 0x1, 0,
 		       mt6785_adsp_mem_get,
@@ -3092,7 +3092,7 @@ static bool mt6785_is_volatile_reg(struct device *dev, unsigned int reg)
 	case AFE_APLL1_TUNER_CFG:	/* [20:31] is monitor */
 	case AFE_APLL2_TUNER_CFG:	/* [20:31] is monitor */
 		return true;
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 	/* these control in dsp */
 	case AFE_DAC_CON0:
 	case AFE_IRQ_MCU_CON0:
@@ -5244,10 +5244,6 @@ static const struct file_operations mt6785_debugfs_ops = {
 };
 #endif
 
-static const struct snd_soc_component_driver mt6785_afe_pcm_component = {
-	.name = "mt6785-afe-pcm-dai",
-};
-
 static int mt6785_dai_memif_register(struct mtk_base_afe *afe)
 {
 	struct mtk_base_afe_dai *dai;
@@ -5447,40 +5443,27 @@ static int mt6785_afe_pcm_dev_probe(struct platform_device *pdev)
 					   S_IFREG | 0444, NULL,
 					   afe, &mt6785_debugfs_ops);
 #endif
-	dev_info(dev, "%s(), devm_snd_soc_register_platform\n", __func__);
-	/* register platform */
+	dev_info(dev, "%s(), devm_snd_soc_register_component\n", __func__);
 	ret = devm_snd_soc_register_component(&pdev->dev,
-					     &mt6785_afe_component, NULL, 0);
+					      &mt6785_afe_component,
+					      afe->dai_drivers,
+					      afe->num_dai_drivers);
 	if (ret) {
 		dev_warn(dev, "err_platform\n");
 		goto err_platform;
 	}
 
-	dev_info(dev, "%s(), devm_snd_soc_register_component\n", __func__);
-
-	ret = devm_snd_soc_register_component(&pdev->dev,
-					      &mt6785_afe_pcm_component,
-					      afe->dai_drivers,
-					      afe->num_dai_drivers);
-	if (ret) {
-		dev_warn(dev, "err_dai_component\n");
-		goto err_dai_component;
-	}
-
 	dev_info(dev, "%s(), --\n", __func__);
 
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP) ||\
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP) ||\
 	defined(CONFIG_SND_SOC_MTK_SCP_SMARTPA)
 	audio_set_dsp_afe(afe);
 #endif
-#if defined(CONFIG_MTK_ULTRASND_PROXIMITY)
+#if IS_ENABLED(CONFIG_MTK_ULTRASND_PROXIMITY)
 	ultra_set_dsp_afe(afe);
 #endif
 
 	return 0;
-
-err_dai_component:
-	snd_soc_unregister_component(&pdev->dev);
 
 err_platform:
 	snd_soc_unregister_component(&pdev->dev);

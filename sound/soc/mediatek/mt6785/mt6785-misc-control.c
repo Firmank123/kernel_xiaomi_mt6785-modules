@@ -1794,7 +1794,7 @@ static const struct snd_kcontrol_new mt6785_afe_speech_controls[] = {
 static int mt6785_afe_vow_bargein_get(struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
-#if defined(CONFIG_MTK_VOW_SUPPORT)
+#if IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
 	struct mtk_base_afe *afe = snd_soc_component_get_drvdata(cmpnt);
 	int id;
@@ -1808,7 +1808,7 @@ static int mt6785_afe_vow_bargein_get(struct snd_kcontrol *kcontrol,
 static int mt6785_afe_vow_bargein_set(struct snd_kcontrol *kcontrol,
 					struct snd_ctl_elem_value *ucontrol)
 {
-#if defined(CONFIG_MTK_VOW_SUPPORT)
+#if IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
 	struct mtk_base_afe *afe = snd_soc_component_get_drvdata(cmpnt);
 	int id;

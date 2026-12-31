@@ -99,7 +99,7 @@ static void audio_exthpamp_disable(void)
 }
 #endif
 
-#if defined(CONFIG_SND_SOC_AW87XXX)
+#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 static const char *const mode_function[] = { "Off", "Music", "Voice", "Fm", "Rcv" };
 static SOC_ENUM_SINGLE_EXT_DECL(aw87xxx_mode, mode_function);
 
@@ -302,22 +302,22 @@ static int mt6785_mt6359_spk_amp_event(struct snd_soc_dapm_widget *w,
 #if defined(CONFIG_SND_SOC_DSPK_LOL_HP)
 		if (1 == spk_amp_mode) {
 			pr_debug("%s(), aw87559_audio_krcv()\n", __func__);
-			#if defined(CONFIG_SND_SOC_AW87XXX)
+			#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_RCV_MODE, AW87XXX_RIGHT_CHANNEL);
 			#endif
 		} else if (2 == spk_amp_mode) {
 			pr_debug("%s(), aw87559_audio_kfm()\n", __func__);
-			#if defined(CONFIG_SND_SOC_AW87XXX)
+			#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_FM_MODE, AW87XXX_RIGHT_CHANNEL);
 			#endif
 		} else if (3 == spk_amp_mode) {
 			pr_debug("%s(), aw87559_audio_kvoice()\n", __func__);
-			#if defined(CONFIG_SND_SOC_AW87XXX)
+			#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_VOICE_MODE, AW87XXX_RIGHT_CHANNEL);
 			#endif
 		} else {
 			pr_debug("%s(), aw87559_audio_kspk()\n", __func__);
-			#if defined(CONFIG_SND_SOC_AW87XXX)
+			#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_MUSIC_MODE, AW87XXX_RIGHT_CHANNEL);
 			#endif
 		}
@@ -329,7 +329,7 @@ static int mt6785_mt6359_spk_amp_event(struct snd_soc_dapm_widget *w,
 // ALPS05007528 begin
 #if defined(CONFIG_SND_SOC_DSPK_LOL_HP)
 		pr_debug("%s(), aw87559_audio_off()\n", __func__);
-		#if defined(CONFIG_SND_SOC_AW87XXX)
+		#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 		aw87xxx_audio_scene_load(AW87XXX_OFF_MODE, AW87XXX_RIGHT_CHANNEL);
 		#endif
 #endif
@@ -358,22 +358,22 @@ static int mt6785_mt6359_rcv_amp_event(struct snd_soc_dapm_widget *w,
 		/* spk amp on control */
 		if (1 == rcv_amp_mode) {
 			pr_debug("%s(), aw87389_audio_drcv()\n", __func__);
-			#if defined(CONFIG_SND_SOC_AW87XXX)
+			#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_RCV_MODE, AW87XXX_LEFT_CHANNEL);
 			#endif
 		} else if (2 == rcv_amp_mode) {
 			pr_debug("%s(), aw87389_audio_dfm()\n", __func__);
-			#if defined(CONFIG_SND_SOC_AW87XXX)
+			#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_FM_MODE, AW87XXX_LEFT_CHANNEL);
 			#endif
 		} else if (3 == spk_amp_mode) {
 			pr_debug("%s(), aw87389_audio_kvoice()\n", __func__);
-			#if defined(CONFIG_SND_SOC_AW87XXX)
+			#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_VOICE_MODE, AW87XXX_LEFT_CHANNEL);
 			#endif
 		} else {
 			pr_debug("%s(), aw87389_audio_dspk()\n", __func__);
-			#if defined(CONFIG_SND_SOC_AW87XXX)
+			#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 			aw87xxx_audio_scene_load(AW87XXX_MUSIC_MODE, AW87XXX_LEFT_CHANNEL);
 			#endif
 		}
@@ -381,7 +381,7 @@ static int mt6785_mt6359_rcv_amp_event(struct snd_soc_dapm_widget *w,
 	case SND_SOC_DAPM_PRE_PMD:
 		/* spk amp off control */
 		pr_debug("%s(), aw87389_audio_off()\n", __func__);
-		#if defined(CONFIG_SND_SOC_AW87XXX)
+		#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 		aw87xxx_audio_scene_load(AW87XXX_OFF_MODE, AW87XXX_LEFT_CHANNEL);
 		#endif
 		break;
@@ -476,7 +476,7 @@ static const struct snd_kcontrol_new mt6785_mt6359_controls[] = {
 		     mt6785_spk_i2s_out_type_get, NULL),
 	SOC_ENUM_EXT("MTK_SPK_I2S_IN_TYPE_GET", mt6785_spk_type_enum[1],
 		     mt6785_spk_i2s_in_type_get, NULL),
-#if defined(CONFIG_SND_SOC_AW87XXX)
+#if IS_ENABLED(CONFIG_SND_SOC_AW87XXX)
 	SOC_ENUM_EXT("aw87xxx_rcv_switch",aw87xxx_mode ,
 			aw87389_mode_get, aw87389_mode_set),
 	SOC_ENUM_EXT("aw87xxx_spk_switch",aw87xxx_mode ,
@@ -710,7 +710,7 @@ static int mt6785_i2s_hw_params_fixup(struct snd_soc_pcm_runtime *rtd,
 	return 0;
 }
 
-#ifdef CONFIG_MTK_VOW_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 static const struct snd_pcm_hardware mt6785_mt6359_vow_hardware = {
 	.info = (SNDRV_PCM_INFO_MMAP | SNDRV_PCM_INFO_INTERLEAVED |
 		 SNDRV_PCM_INFO_MMAP_VALID),
@@ -763,7 +763,7 @@ static const struct snd_soc_ops mt6785_mt6359_vow_ops = {
 	.startup = mt6785_mt6359_vow_startup,
 	.shutdown = mt6785_mt6359_vow_shutdown,
 };
-#endif  // #ifdef CONFIG_MTK_VOW_SUPPORT
+#endif  // #if IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 
 #ifdef CONFIG_SND_SOC_CS35L41
 static int cirrus_prince_devs = 4;
@@ -1186,7 +1186,7 @@ SND_SOC_DAILINK_DEFS(mt6785_link_54,
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("18050000.mtk-btcvsd-snd")));
 #endif
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 #if defined(CONFIG_MTK_AUDIO_TUNNELING_SUPPORT)
 SND_SOC_DAILINK_DEFS(mt6785_link_55,
 	DAILINK_COMP_ARRAY(COMP_CPU("audio_task_offload_dai")),
@@ -1236,7 +1236,7 @@ SND_SOC_DAILINK_DEFS(mt6785_link_65,
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd-audio-dsp")));
 #endif
-#ifdef CONFIG_MTK_VOW_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 SND_SOC_DAILINK_DEFS(mt6785_link_66,
 	DAILINK_COMP_ARRAY(COMP_CPU("snd-soc-dummy-dai")),
 	DAILINK_COMP_ARRAY(COMP_CODEC(NULL, "mt6359-snd-codec-vow")),
@@ -1248,7 +1248,7 @@ SND_SOC_DAILINK_DEFS(mt6785_link_67,
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM("snd_scp_spk")));
 #endif
-#if defined(CONFIG_MTK_ULTRASND_PROXIMITY)
+#if IS_ENABLED(CONFIG_MTK_ULTRASND_PROXIMITY)
 SND_SOC_DAILINK_DEFS(mt6785_link_68,
 	DAILINK_COMP_ARRAY(COMP_CPU("snd-soc-dummy-dai")),
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
@@ -1755,7 +1755,7 @@ static struct snd_soc_dai_link mt6785_mt6359_dai_links[] = {
 		SND_SOC_DAILINK_REG(mt6785_link_54),
 	},
 #endif
-#if defined(CONFIG_SND_SOC_MTK_AUDIO_DSP)
+#if IS_ENABLED(CONFIG_SND_SOC_MTK_AUDIO_DSP)
 #if defined(CONFIG_MTK_AUDIO_TUNNELING_SUPPORT)
 	{
 		.name = "Offload_Playback",
@@ -1816,7 +1816,7 @@ static struct snd_soc_dai_link mt6785_mt6359_dai_links[] = {
 		SND_SOC_DAILINK_REG(mt6785_link_65),
 	},
 #endif
-#ifdef CONFIG_MTK_VOW_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 	{
 		.name = "VOW_Capture",
 		.stream_name = "VOW_Capture",
@@ -1824,7 +1824,7 @@ static struct snd_soc_dai_link mt6785_mt6359_dai_links[] = {
 		.ops = &mt6785_mt6359_vow_ops,
 		SND_SOC_DAILINK_REG(mt6785_link_66),
 	},
-#endif  // #ifdef CONFIG_MTK_VOW_SUPPORT
+#endif  // #if IS_ENABLED(CONFIG_MTK_VOW_SUPPORT)
 #if defined(CONFIG_SND_SOC_MTK_SCP_SMARTPA)
 	{
 		.name = "SCP_SPK_Playback",
@@ -1832,7 +1832,7 @@ static struct snd_soc_dai_link mt6785_mt6359_dai_links[] = {
 		SND_SOC_DAILINK_REG(mt6785_link_67),
 	},
 #endif
-#if defined(CONFIG_MTK_ULTRASND_PROXIMITY)
+#if IS_ENABLED(CONFIG_MTK_ULTRASND_PROXIMITY)
 	{
 		.name = "SCP_ULTRA_Playback",
 		.stream_name = "SCP_ULTRA_Playback",
