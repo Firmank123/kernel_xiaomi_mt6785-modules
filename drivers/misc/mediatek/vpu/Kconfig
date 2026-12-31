@@ -1,5 +1,5 @@
 config MTK_VPU_MT6785
-	bool "MediaTek MT6785 VPU Driver (3.0)"
+	tristate "MediaTek MT6785 VPU Driver (3.0)"
 	depends on ARCH_MEDIATEK || COMPILE_TEST
 	help
 	  Support image and vision processing on MediaTek MT6785 using the

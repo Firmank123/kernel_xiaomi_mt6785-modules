@@ -58,7 +58,7 @@ struct vpu_dmp {
 	uint8_t m_smi_cmn1[VPU_DMP_SZ];
 };
 
-#ifdef CONFIG_MTK_VPU_MT6785
+#if IS_ENABLED(CONFIG_MTK_VPU_MT6785)
 void vpu_dmp_init(int core);
 void vpu_dmp_exit(int core);
 int vpu_dmp_create_locked(int core, struct vpu_request *req,

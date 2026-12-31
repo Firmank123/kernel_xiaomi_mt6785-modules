@@ -1113,22 +1113,15 @@ static struct platform_driver apu_dvfs_driver = {
 	},
 };
 
-static int __init apu_dvfs_init(void)
+int __init apu_dvfs_init(void)
 {
-	int ret = 0;
-
-	ret = platform_driver_register(&apu_dvfs_driver);
-	return ret;
+	return platform_driver_register(&apu_dvfs_driver);
 }
-late_initcall(apu_dvfs_init)
 
-static void __exit apu_dvfs_exit(void)
+void apu_dvfs_exit(void)
 {
-	//int ret = 0;
-
 	platform_driver_unregister(&apu_dvfs_driver);
 }
-module_exit(apu_dvfs_exit)
 
 MODULE_LICENSE("GPL v2");
 MODULE_DESCRIPTION("apu dvfs driver");

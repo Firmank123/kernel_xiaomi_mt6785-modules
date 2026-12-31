@@ -1899,6 +1899,9 @@ unsigned long vpu_vcore_base(void)
 	return vpu_device->vpu_vcorecfg_base;
 }
 
+extern int __init apu_dvfs_init(void);
+extern void apu_dvfs_exit(void);
+
 static int __init VPU_INIT(void)
 {
 	int ret = 0, i = 0, j = 0;
@@ -1940,8 +1943,14 @@ static int __init VPU_INIT(void)
 	mutex_init(&debug_list_mutex);
 
 	LOG_DBG("platform_driver_register start\n");
+	ret = apu_dvfs_init();
+	if (ret) {
+		LOG_ERR("failed to register APU DVFS driver: %d", ret);
+		return ret;
+	}
 	if (platform_driver_register(&vpu_driver)) {
 		LOG_ERR("failed to register VPU driver");
+		apu_dvfs_exit();
 		return -ENODEV;
 	}
 	LOG_DBG("platform_driver_register finsish\n");
@@ -1953,6 +1962,7 @@ static int __init VPU_INIT(void)
 static void __exit VPU_EXIT(void)
 {
 	platform_driver_unregister(&vpu_driver);
+	apu_dvfs_exit();
 
 	kfree(vpu_device);
 }
@@ -1964,3 +1974,4 @@ module_exit(VPU_EXIT);
 MODULE_DESCRIPTION("MTK VPU Driver");
 MODULE_AUTHOR("SW6");
 MODULE_LICENSE("GPL");
+MODULE_IMPORT_NS(DMA_BUF);
