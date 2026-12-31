@@ -1380,3 +1380,4 @@ int elliptic_trigger_diagnostics_msg(void)
         ELLIPTIC_ULTRASOUND_SET_PARAMS,
         (const char *)msg, sizeof(msg));
 }
+EXPORT_SYMBOL_GPL(elliptic_add_component_controls);

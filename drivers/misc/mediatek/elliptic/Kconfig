@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0
 
 config MTK_ELLIPTIC_USND_PROXIMITY
-	bool "ELLIPTIC ultra sound proximity support"
+	tristate "ELLIPTIC ultra sound proximity support"
 	help
 	  For ultra sound proximity kernel driver config.
 	  This ultra sound proximity kernel driver
