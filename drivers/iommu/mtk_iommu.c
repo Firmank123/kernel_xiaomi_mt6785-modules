@@ -3072,7 +3072,7 @@ out:
 		disp_power_on |= of_property_read_bool(larbnode, "init-power-on");
 
 		plarbdev = of_find_device_by_node(larbnode);
-		if (!plarbdev || !device_is_bound(&plarbdev->dev)) {
+		if (!plarbdev || !plarbdev->dev.driver) {
 			if (!plarbdev)
 				dev_err(dev, "%s, can't find larb dev:%d !\n", __func__, i);
 			else
@@ -3128,7 +3128,7 @@ repeat:
 		}
 	}
 	pcommdev = of_find_device_by_node(smicomm_node);
-	if (!pcommdev || !device_is_bound(&pcommdev->dev)) {
+	if (!pcommdev || !pcommdev->dev.driver) {
 		if (pcommdev)
 			platform_device_put(pcommdev);
 		of_node_put(smicomm_node);
