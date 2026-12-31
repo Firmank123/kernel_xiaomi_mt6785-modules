@@ -9330,7 +9330,7 @@ static int mtk_drm_kms_init(struct drm_device *drm)
 	DDPINFO("%s+\n", __func__);
 
 	pdev = of_find_device_by_node(private->mutex_node);
-	if (!pdev || !device_is_bound(&pdev->dev)) {
+	if (!pdev || !pdev->dev.driver) {
 		if (!pdev)
 			dev_err(drm->dev, "Waiting for disp-mutex device %s\n",
 				private->mutex_node->full_name);
