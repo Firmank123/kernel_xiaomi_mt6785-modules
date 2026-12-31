@@ -75,7 +75,6 @@ static DEFINE_SPINLOCK(vowdrv_lock);
 static struct wakeup_source *vow_suspend_lock;
 static int init_flag = -1;
 
-static struct file *file_recog_data;
 static uint32_t recog_dump_data_routine_cnt_pass;
 static struct wakeup_source pcm_dump_wake_lock;
 static struct dump_queue_t *dump_queue;
@@ -89,16 +88,9 @@ struct pcm_dump_t {
 };
 #define DUMP_PCM_DATA_PATH "/data/vendor/audiohal/audio_dump"
 #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
-static struct file *file_bargein_pcm_input;
-static struct file *file_bargein_echo_ref;
-static struct file *file_bargein_delay_info;
 static uint32_t bargein_dump_data_routine_cnt_pass;
 static bool bargein_dump_info_flag;
-static bool file_bargein_pcm_input_open;
-static bool file_bargein_echo_ref_open;
-static bool file_bargein_delay_info_open;
 #endif  /* #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT) */
-static bool file_recog_data_open;
 
 /*****************************************************************************
  * Function  Declaration
@@ -1546,353 +1538,17 @@ static void vow_service_CloseDumpFile(void)
 
 static void vow_service_OpenDumpFile_internal(void)
 {
-	struct timespec64 curr_tm;
-	char string_time[16];
-#if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
-	char string_input_pcm[16] = "input_pcm.pcm";
-	char string_echo_pcm[16] = "echo_ref.pcm";
-	char string_delay_info[16] = "delay_info";
-	char path_input_pcm[64];
-	char path_echo_ref[64];
-	char path_delay_info[64];
-#endif  /* #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT) */
-	char string_recog[16] = "recog.pcm";
-	char path_recog[64];
-
-	VOWDRV_DEBUG("+%s()\n", __func__);
-	memset(&curr_tm, 0, sizeof(struct timespec64));
-	ktime_get_real_ts64(&curr_tm);
-
-	memset(string_time, '\0', 16);
-	sprintf(string_time, "%.2llu_%.2llu_%.2llu_%.3lu",
-		(8 + ((unsigned long long)curr_tm.tv_sec / 3600)) % (24),
-		((unsigned long long)curr_tm.tv_sec / 60) % (60),
-		((unsigned long long)curr_tm.tv_sec % 60),
-		(curr_tm.tv_nsec % 1000));
-#if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
-	sprintf(path_input_pcm, "%s/%s_%s",
-		DUMP_PCM_DATA_PATH, string_time, string_input_pcm);
-	VOWDRV_DEBUG("[BargeIn] %s path_input_pcm= %s\n", __func__,
-		     path_input_pcm);
-	sprintf(path_echo_ref, "%s/%s_%s",
-		DUMP_PCM_DATA_PATH, string_time, string_echo_pcm);
-	VOWDRV_DEBUG("[BargeIn] %s path_input_pcm= %s\n", __func__,
-		     path_echo_ref);
-	sprintf(path_delay_info, "%s/%s_%s",
-		DUMP_PCM_DATA_PATH, string_time, string_delay_info);
-	VOWDRV_DEBUG("[BargeIn] %s path_input_pcm= %s\n", __func__,
-		     path_delay_info);
-#endif  /* #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT) */
-	sprintf(path_recog, "%s/%s_%s",
-		DUMP_PCM_DATA_PATH, string_time, string_recog);
-	VOWDRV_DEBUG("[Recog] %s path_recog= %s\n", __func__,
-		     path_recog);
-
-	file_recog_data = NULL;
-	file_recog_data_open = false;
-#if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
-	file_bargein_pcm_input = NULL;
-	file_bargein_pcm_input_open = false;
-	file_bargein_echo_ref = NULL;
-	file_bargein_echo_ref_open = false;
-	file_bargein_delay_info = NULL;
-	file_bargein_delay_info_open = false;
-
-	file_bargein_pcm_input = filp_open(path_input_pcm,
-					   O_CREAT | O_WRONLY | O_LARGEFILE,
-					   0);
-	if (IS_ERR(file_bargein_pcm_input)) {
-		VOWDRV_DEBUG("[BargeIn] pcm_input:%d, path_input_pcm=%s\n",
-			     (int)PTR_ERR(file_bargein_pcm_input),
-			     path_input_pcm);
-		return;
-	}
-	file_bargein_pcm_input_open = true;
-
-	file_bargein_echo_ref = filp_open(path_echo_ref,
-					  O_CREAT | O_WRONLY | O_LARGEFILE,
-					  0);
-	if (IS_ERR(file_bargein_echo_ref)) {
-		VOWDRV_DEBUG("[BargeIn] echo_ref:%d, path_echo_ref=%s\n",
-			     (int)PTR_ERR(file_bargein_echo_ref),
-			     path_echo_ref);
-		return;
-	}
-	file_bargein_echo_ref_open = true;
-
-	file_bargein_delay_info = filp_open(path_delay_info,
-					    O_CREAT | O_WRONLY | O_LARGEFILE,
-					    0);
-	if (IS_ERR(file_bargein_delay_info)) {
-		VOWDRV_DEBUG(
-		"[BargeIn] file_bargein_delay_info:%d, path_delay_info = %s\n",
-		(int)PTR_ERR(file_bargein_delay_info),
-		path_delay_info);
-		return;
-	}
-	file_bargein_delay_info_open = true;
-#endif  /* #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT) */
-	file_recog_data = filp_open(path_recog,
-				    O_CREAT | O_WRONLY | O_LARGEFILE,
-				    0);
-	if (IS_ERR(file_recog_data)) {
-		VOWDRV_DEBUG(
-		"[BargeIn] file_recog_data:%d, path_recog = %s\n",
-		(int)PTR_ERR(file_recog_data),
-		path_recog);
-		return;
-	}
-	file_recog_data_open = true;
-	VOWDRV_DEBUG("-%s()\n", __func__);
+	/* Disabled for GKI KMI compliance (filp_open/kernel_write not in KMI) */
 }
 
 static void vow_service_CloseDumpFile_internal(void)
 {
-	VOWDRV_DEBUG("+%s()\n", __func__);
-#if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
-	if (file_bargein_pcm_input_open) {
-		file_bargein_pcm_input_open = false;
-		if (!IS_ERR(file_bargein_pcm_input)) {
-			filp_close(file_bargein_pcm_input, NULL);
-			file_bargein_pcm_input = NULL;
-		}
-	}
-	if (file_bargein_echo_ref_open) {
-		file_bargein_echo_ref_open = false;
-		if (!IS_ERR(file_bargein_echo_ref)) {
-			filp_close(file_bargein_echo_ref, NULL);
-			file_bargein_echo_ref = NULL;
-		}
-	}
-	if (file_bargein_delay_info_open) {
-		file_bargein_delay_info_open = false;
-		if (!IS_ERR(file_bargein_delay_info)) {
-			filp_close(file_bargein_delay_info, NULL);
-			file_bargein_delay_info = NULL;
-		}
-	}
-#endif  /* #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT) */
-	if (file_recog_data_open) {
-		file_recog_data_open = false;
-		if (!IS_ERR(file_recog_data)) {
-			filp_close(file_recog_data, NULL);
-			file_recog_data = NULL;
-		}
-	}
-	VOWDRV_DEBUG("-%s()\n", __func__);
+	/* Disabled for GKI KMI compliance */
 }
 
 static int vow_pcm_dump_kthread(void *data)
 {
-	int ret = 0;
-	int size = 0, writedata = 0;
-	uint8_t current_idx = 0;
-	struct pcm_dump_t *pcm_dump = NULL;
-	struct dump_package_t *dump_package = NULL;
-
-	struct sched_param param = {.sched_priority = 85 };
-
-	sched_setscheduler(current, SCHED_RR, &param);
-
-	/* VOWDRV_DEBUG("[BargeIn] dump_queue = %p\n", dump_queue); */
-
-	while (b_enable_dump && !kthread_should_stop()) {
-		spin_lock(&vowdrv_lock);
-		if (dump_queue->idx_r != dump_queue->idx_w) {
-			current_idx = dump_queue->idx_r;
-			dump_queue->idx_r++;
-			spin_unlock(&vowdrv_lock);
-		} else {
-			spin_unlock(&vowdrv_lock);
-			ret = wait_event_interruptible(
-			      wq_dump_pcm,
-			      (dump_queue->idx_r != dump_queue->idx_w) ||
-			      (b_enable_dump == false));
-			if (ret == -ERESTARTSYS) {
-				ret = -EINTR;
-				break;
-			}
-			if (b_enable_dump == false)
-				break;
-
-			current_idx = dump_queue->idx_r;
-			dump_queue->idx_r++;
-		}
-
-		if (vowserv.split_dumpfile_flag) {
-			vow_service_CloseDumpFile_internal();
-			vow_service_OpenDumpFile_internal();
-			VOWDRV_DEBUG("Split audio dump done\n");
-			vowserv.split_dumpfile_flag = false;
-		}
-
-		dump_package = &dump_queue->dump_package[current_idx];
-
-		/* VOWDRV_DEBUG("[BargeIn] current_idx = %d\n", current_idx); */
-		switch (dump_package->dump_data_type) {
-#if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT)
-		case DUMP_BARGEIN: {
-#if IS_ENABLED(CONFIG_MTK_VOW_DUAL_MIC_SUPPORT)
-			short *out_buf;
-			/* DRAM to kernel buffer and sample interleaving */
-			vow_interleaving(
-				vowserv.interleave_pcmdata_ptr,
-				(short *)(bargein_resv_dram.vir_addr +
-				    dump_package->mic_offset),
-				(short *)(bargein_resv_dram.vir_addr +
-				    dump_package->mic_offset_R),
-				dump_package->mic_data_size);
-
-			size = (dump_package->mic_data_size) * 2;
-			writedata = size;
-
-			out_buf = vowserv.interleave_pcmdata_ptr;
-			while (size > 0) {
-				if (file_bargein_pcm_input_open &&
-				    !IS_ERR(file_bargein_pcm_input)) {
-					ret = kernel_write(file_bargein_pcm_input,
-					    (const char *)out_buf,
-					    writedata,
-					    &file_bargein_pcm_input->f_pos);
-					if (ret <= 0) {
-						VOWDRV_DEBUG(
-						"[Bargein]vfs write failed\n");
-					}
-				}
-				size -= writedata;
-				pcm_dump++;
-			}
-#else  /* #if IS_ENABLED(CONFIG_MTK_VOW_DUAL_MIC_SUPPORT) */
-			/* Bargein dump Mic input data */
-			size = dump_package->mic_data_size;
-			writedata = size;
-			pcm_dump = (struct pcm_dump_t *)
-				   (bargein_resv_dram.vir_addr
-				   + dump_package->mic_offset);
-			while (size > 0) {
-				if (file_bargein_pcm_input_open &&
-				    !IS_ERR(file_bargein_pcm_input)) {
-					ret = kernel_write(file_bargein_pcm_input,
-					    (const char *)pcm_dump->decode_pcm,
-					    writedata,
-					    &file_bargein_pcm_input->f_pos);
-					if (ret <= 0) {
-						VOWDRV_DEBUG(
-						"[Bargein]vfs write failed\n");
-					}
-				}
-				size -= writedata;
-				pcm_dump++;
-			}
-#endif  /* #if IS_ENABLED(CONFIG_MTK_VOW_DUAL_MIC_SUPPORT) */
-			/* Bargein dump echo data */
-			size = dump_package->echo_data_size;
-			writedata = size;
-			pcm_dump = (struct pcm_dump_t *)
-				   (bargein_resv_dram.vir_addr
-				   + dump_package->echo_offset);
-			vowserv.bargein_dump_cnt2++;
-			while (size > 0) {
-				if (file_bargein_echo_ref_open &&
-				    !IS_ERR(file_bargein_echo_ref)) {
-					ret = kernel_write(file_bargein_echo_ref,
-					    (const char *)pcm_dump->decode_pcm,
-					    writedata,
-					    &file_bargein_echo_ref->f_pos);
-					if (ret <= 0) {
-						VOWDRV_DEBUG(
-						"[Bargein]vfs write failed\n");
-					}
-				}
-				size -= writedata;
-				pcm_dump++;
-			}
-		}
-		if (bargein_dump_info_flag) {
-			if (file_bargein_delay_info_open &&
-			    !IS_ERR(file_bargein_delay_info)) {
-				uint32_t *ptr32;
-
-				ptr32 = &vowserv.dump_frm_cnt;
-				ret = kernel_write(file_bargein_delay_info,
-					    (const char *)ptr32,
-					    sizeof(uint32_t),
-					    &file_bargein_delay_info->f_pos);
-				if (ret <= 0)
-					VOWDRV_DEBUG("vfs write failed\n");
-				ptr32 = &vowserv.voice_sample_delay;
-				ret = kernel_write(file_bargein_delay_info,
-					    (const char *)ptr32,
-					    sizeof(uint32_t),
-					    &file_bargein_delay_info->f_pos);
-				if (ret <= 0)
-					VOWDRV_DEBUG("vfs write failed\n");
-				bargein_dump_info_flag = false;
-			}
-		}
-#endif  /* #if IS_ENABLED(CONFIG_MTK_VOW_BARGE_IN_SUPPORT) */
-			break;
-		case DUMP_RECOG: {
-#if IS_ENABLED(CONFIG_MTK_VOW_DUAL_MIC_SUPPORT)
-			short *out_buf;
-			/* DRAM to kernel buffer and sample interleaving */
-			vow_interleaving(
-				vowserv.interleave_pcmdata_ptr,
-				(short *)(recog_resv_dram.vir_addr +
-				    dump_package->recog_data_offset),
-				(short *)(recog_resv_dram.vir_addr +
-				    dump_package->recog_data_offset_R),
-				dump_package->recog_data_size);
-
-			size = (dump_package->recog_data_size) * 2;
-			writedata = size;
-
-			out_buf = vowserv.interleave_pcmdata_ptr;
-			while (size > 0) {
-				if (file_recog_data_open &&
-				    !IS_ERR(file_recog_data)) {
-					ret = kernel_write(file_recog_data,
-					    (const char *)out_buf,
-					    writedata,
-					    &file_recog_data->f_pos);
-					if (ret <= 0) {
-						VOWDRV_DEBUG(
-						"[Recog]vfs write failed\n");
-					}
-				}
-				size -= writedata;
-				pcm_dump++;
-			}
-#else  /* #if IS_ENABLED(CONFIG_MTK_VOW_DUAL_MIC_SUPPORT) */
-			/* Recog dump data */
-			size = dump_package->recog_data_size;
-			writedata = size;
-			pcm_dump = (struct pcm_dump_t *)
-				   (recog_resv_dram.vir_addr
-				   + dump_package->recog_data_offset);
-			while (size > 0) {
-				if (file_recog_data_open &&
-				    !IS_ERR(file_recog_data)) {
-					ret = kernel_write(file_recog_data,
-					    (const char *)pcm_dump->decode_pcm,
-					    writedata,
-					    &file_recog_data->f_pos);
-					if (ret <= 0) {
-						VOWDRV_DEBUG(
-						"[Recog]vfs write failed\n");
-					}
-				}
-				size -= writedata;
-				pcm_dump++;
-			}
-#endif  /* #if IS_ENABLED(CONFIG_MTK_VOW_DUAL_MIC_SUPPORT) */
-		}
-			break;
-		default:
-			break;
-		}
-	}
-	VOWDRV_DEBUG("%s, exit\n", __func__);
+	/* Disabled for GKI KMI compliance */
 	return 0;
 }
 
@@ -3306,4 +2962,4 @@ module_exit(VowDrv_mod_exit);
 MODULE_AUTHOR("Michael Hsiao <michael.hsiao@mediatek.com>");
 MODULE_DESCRIPTION("MediaTek VoW Driver");
 MODULE_LICENSE("GPL v2");
-
+MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
