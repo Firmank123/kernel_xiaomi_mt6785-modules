@@ -21,6 +21,51 @@
 
 #include <dt-bindings/clock/mt6785-clk.h>
 
+static struct clk_onecell_data *mt6785_top_clk_data;
+static struct clk_onecell_data *mt6785_infra_clk_data;
+
+struct clk *mt6785_clk_lookup(const char *name)
+{
+	struct clk_onecell_data *sets[2] = {
+		mt6785_top_clk_data,
+		mt6785_infra_clk_data,
+	};
+	int s, i;
+
+	if (!name)
+		return NULL;
+
+	for (s = 0; s < 2; s++) {
+		if (!sets[s])
+			continue;
+		for (i = 0; i < sets[s]->clk_num; i++) {
+			struct clk *c = sets[s]->clks[i];
+
+			if (!IS_ERR_OR_NULL(c) &&
+			    !strcmp(__clk_get_name(c), name))
+				return c;
+		}
+	}
+	return NULL;
+}
+EXPORT_SYMBOL_GPL(mt6785_clk_lookup);
+
+static unsigned int mt6785_cam_if_on(void)
+{
+	static void __iomem *spm_pwr_base;
+	u32 sta, sta_s;
+
+	if (!spm_pwr_base) {
+		spm_pwr_base = ioremap(0x10006000, 0x1000);
+		if (!spm_pwr_base)
+			return 0;
+	}
+	sta = readl(spm_pwr_base + 0x160);
+	sta_s = readl(spm_pwr_base + 0x164);
+	return ((sta & BIT(25)) && (sta_s & BIT(25))) ? 1 : 0;
+}
+
+
 #define MT_CCF_BRINGUP	0
 #ifdef CONFIG_ARM64
 #define IOMEM(a)	((void __force __iomem *)((a)))
@@ -1590,7 +1635,7 @@ static int mtk_cg_enable_check(struct clk_hw *hw)
 {
 	unsigned int cam_mux_pdn = clk_readl(CLK_CFG_1) >> TOPCK_CAM_PDN;
 
-	if ((!cam_mux_pdn) && cam_if_on())
+	if ((!cam_mux_pdn) && mt6785_cam_if_on())
 		mtk_cg_clr_bit(hw);
 
 	return 0;
@@ -1621,7 +1666,7 @@ static void mtk_cg_disable_check(struct clk_hw *hw)
 {
 	unsigned int cam_mux_pdn = clk_readl(CLK_CFG_1) >> TOPCK_CAM_PDN;
 
-	if ((!cam_mux_pdn) && cam_if_on())
+	if ((!cam_mux_pdn) && mt6785_cam_if_on())
 		mtk_cg_set_bit(hw);
 }
 
@@ -3200,6 +3245,7 @@ static int  mtk_topckgen_init(struct platform_device *pdev)
 	}
 
 	clk_data = mtk_alloc_clk_data(TOP_NR_CLK);
+	mt6785_top_clk_data = clk_data;
 
 	mtk_clk_register_fixed_clks(fixed_clks,
 		ARRAY_SIZE(fixed_clks), clk_data);
@@ -3282,6 +3328,7 @@ static int mtk_infracfg_ao_init(struct platform_device *pdev)
 	}
 
 	clk_data = mtk_alloc_clk_data(INFRACFG_AO_NR_CLK);
+	mt6785_infra_clk_data = clk_data;
 	if (!clk_data) {
 		pr_notice("%s(): alloc clk data failed\n", __func__);
 		return -ENOMEM;
@@ -4482,12 +4529,46 @@ static const struct mtk_composite mcu_muxes[] = {
 	MUX(MCU_ARMPLL_BUS, "mcu_armpll_bus", mcu_armpll_bus_parents, 0x2e0, 9, 2),
 };
 
+static struct clk_ops mt6785_mcu_mux_ops;
+
+/*
+ * SSPM / coprocessor firmware can clear CLK_MISC_CFG_0 bit 4 (armpll_div_pll1)
+ * outside Linux CCF while CCF still holds an active enable_count. Switching
+ * mcu_armpll_{ll,bl,bus} to armpll_div_pll1/2 when the hardware gate is off
+ * immediately freezes the cluster. Atomically verify and re-enable the gate
+ * bit before writing the mcusys mux register.
+ */
+static int mt6785_mcu_mux_set_parent(struct clk_hw *hw, u8 index)
+{
+	struct clk_mux *mux = to_clk_mux(hw);
+	unsigned long flags;
+	u32 val, bit = 0;
+
+	if (index == 2)
+		bit = BIT(4); /* TOP_ARMPLL_DIV_PLL1 */
+	else if (index == 3)
+		bit = BIT(5); /* TOP_ARMPLL_DIV_PLL2 */
+
+	spin_lock_irqsave(mux->lock, flags);
+	if (bit && cksys_base && !(clk_readl(CLK_MISC_CFG_0) & bit)) {
+		clk_writel(CLK_MISC_CFG_0, clk_readl(CLK_MISC_CFG_0) | bit);
+		(void)clk_readl(CLK_MISC_CFG_0);
+	}
+	val = readl(mux->reg);
+	val &= ~(mux->mask << mux->shift);
+	val |= ((u32)index << mux->shift);
+	writel(val, mux->reg);
+	spin_unlock_irqrestore(mux->lock, flags);
+
+	return 0;
+}
+
 static int mtk_mcusys_init(struct platform_device *pdev)
 {
 	struct clk_onecell_data *clk_data;
 	void __iomem *base;
 	struct device_node *node = pdev->dev.of_node;
-	int r;
+	int i, r;
 
 	base = of_iomap(node, 0);
 	if (!base) {
@@ -4499,13 +4580,48 @@ static int mtk_mcusys_init(struct platform_device *pdev)
 	if (!clk_data)
 		return -ENOMEM;
 
-	mtk_clk_register_composites(mcu_muxes, ARRAY_SIZE(mcu_muxes),
-		base, &mt6785_clk_lock, clk_data);
+	mt6785_mcu_mux_ops = clk_mux_ops;
+	mt6785_mcu_mux_ops.set_parent = mt6785_mcu_mux_set_parent;
+
+	for (i = 0; i < ARRAY_SIZE(mcu_muxes); i++) {
+		const struct mtk_composite *mc = &mcu_muxes[i];
+		struct clk_init_data init = {};
+		struct clk_mux *mux;
+
+		mux = kzalloc(sizeof(*mux), GFP_KERNEL);
+		if (!mux) {
+			r = -ENOMEM;
+			goto err_free;
+		}
+
+		mux->reg = base + mc->mux_reg;
+		mux->mask = BIT(mc->mux_width) - 1;
+		mux->shift = mc->mux_shift;
+		mux->lock = &mt6785_clk_lock;
+		mux->flags = mc->mux_flags;
+
+		init.name = mc->name;
+		init.ops = &mt6785_mcu_mux_ops;
+		init.flags = mc->flags;
+		init.parent_names = mc->parent_names;
+		init.num_parents = mc->num_parents;
+		mux->hw.init = &init;
+
+		r = clk_hw_register(NULL, &mux->hw);
+		if (r) {
+			pr_err("Failed to register mcu mux %s: %d\n",
+			       mc->name, r);
+			kfree(mux);
+			continue;
+		}
+		clk_data->clks[mc->id] = mux->hw.clk;
+	}
 
 	r = of_clk_add_provider(node, of_clk_src_onecell_get, clk_data);
 	if (r) {
 		pr_notice("%s(): could not register clock provider: %d\n",
 			__func__, r);
+err_free:
 		kfree(clk_data);
 	}
 
@@ -4607,3 +4723,7 @@ module_exit(clk_mt6785_exit);
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("MTK");
 MODULE_DESCRIPTION("MTK CCF  Driverv1.0");
+EXPORT_SYMBOL_GPL(check_mm0_clk_sts);
+EXPORT_SYMBOL_GPL(check_img_clk_sts);
+EXPORT_SYMBOL_GPL(check_ven_clk_sts);
+EXPORT_SYMBOL_GPL(check_cam_clk_sts);

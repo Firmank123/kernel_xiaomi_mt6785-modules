@@ -20,6 +20,7 @@
 #include <linux/platform_device.h>
 #include "clkchk.h"
 #include "clk-mt6785-pg.h"
+extern struct clk *mt6785_clk_lookup(const char *name);
 
 #include <dt-bindings/clock/mt6785-clk.h>
 
@@ -4932,7 +4933,7 @@ static int init_clk_scpsys(void __iomem *infracfg_reg,
 		struct mtk_power_gate *pg = &scp_clks[i];
 
 		pre_clk = pg->pre_clk_name ?
-			__clk_lookup(pg->pre_clk_name) : NULL;
+			mt6785_clk_lookup(pg->pre_clk_name) : NULL;
 
 		clk = mt_clk_register_power_gate(pg->name, pg->parent_name,
 			pre_clk, pg->pd_id);
@@ -5263,7 +5264,7 @@ static const char * const *get_vdec_clk_names(size_t *num)
 
 static void dump_cg_state(const char *clkname)
 {
-	struct clk *c = __clk_lookup(clkname);
+	struct clk *c = mt6785_clk_lookup(clkname);
 
 	if (IS_ERR_OR_NULL(c)) {
 		pr_notice("[%17s: NULL]\n", clkname);
@@ -5272,7 +5273,7 @@ static void dump_cg_state(const char *clkname)
 
 	pr_notice("[%-17s: %3d]\n",
 		__clk_get_name(c),
-		__clk_get_enable_count(c));
+		__clk_is_enabled(c));
 }
 
 unsigned int cam_if_on(void)
