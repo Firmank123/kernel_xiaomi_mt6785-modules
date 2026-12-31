@@ -270,6 +270,7 @@ unsigned char aw87xxx_show_current_mode(int32_t channel)
 
 	return ret;
 }
+EXPORT_SYMBOL(aw87xxx_show_current_mode);
 
 int aw87xxx_audio_scene_load(uint8_t mode, int32_t channel)
 {
@@ -339,6 +340,7 @@ int aw87xxx_audio_scene_load(uint8_t mode, int32_t channel)
 	}
 	return ret;
 }
+EXPORT_SYMBOL(aw87xxx_audio_scene_load);
 
 /****************************************************************************
 * aw873xx firmware cfg update
