@@ -13,6 +13,8 @@ subdir-ccflags-y += -Werror=implicit-function-declaration \
 		-I$(srctree)/$(src)/include \
 		-I$(srctree)/$(src)/include/uapi
 
+obj-y += drivers/irqchip/
+
 obj-y += drivers/memory/
 
 obj-y += drivers/iio/adc/
@@ -86,6 +88,7 @@ obj-y += drivers/tee/
 obj-y += drivers/gpu/drm/mediatek/
 
 obj-y += drivers/input/touchscreen/
+obj-y += drivers/input/fingerprint/
 
 obj-y += drivers/gpu/drm/panel/
 
@@ -104,6 +107,7 @@ obj-y += drivers/net/phy/
 obj-y += drivers/devfreq/
 
 obj-y += drivers/misc/mediatek/
+obj-y += drivers/misc/aw8622_haptic/
 
 obj-y += sound/soc/codecs/
 
@@ -115,11 +119,5 @@ obj-y += drivers/pci/controller/
 
 obj-y += drivers/video/backlight/
 
-#TN Begin modified by yang.chen1/860621 20240605 CR/EKLAMU-4
-obj-y += oem/
-#TN End modified by yang.chen1/860621 20240605 CR/EKLAMU-4
 
-#TN Begin modified by hao.jia/809321 20240702 CR/EKLAMU-202
-obj-y += oem/tinno_charger/
-#TN End modified by hao.jia/809321 20240702 CR/EKLAMU-202
 endif

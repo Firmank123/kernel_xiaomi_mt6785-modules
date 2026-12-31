@@ -9,7 +9,8 @@ subdir-ccflags-y += -Werror=implicit-function-declaration \
 		-I$(DEVICE_MODULES_PATH)/include \
 		-I$(DEVICE_MODULES_PATH)/include/uapi
 
-obj-y += $(dm_prefix)drivers/memory/
+obj-y += $(dm_prefix)drivers/irqchip/
+obj-y += $(DEVICE_MODULES_REL_DIR)/drivers/memory/
 obj-y += $(dm_prefix)drivers/iio/adc/
 obj-y += $(dm_prefix)drivers/mfd/
 obj-y += $(dm_prefix)drivers/nvmem/
