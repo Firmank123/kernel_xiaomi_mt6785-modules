@@ -1054,7 +1054,7 @@ static void __mt_gpufreq_calculate_power(unsigned int idx, unsigned int freq,
 
 	p_dynamic = __gpufreq_get_dyn_pgpu(freq, volt);
 
-#ifdef CONFIG_MTK_STATIC_POWER_LEGACY
+#if IS_ENABLED(CONFIG_MTK_STATIC_POWER_LEGACY)
 	p_leakage = mt_spower_get_leakage(MTK_SPOWER_GPU, (volt / 100), temp);
 	if (p_leakage < 0)
 		p_leakage = 0;
