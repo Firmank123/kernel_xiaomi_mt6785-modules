@@ -1226,3 +1226,4 @@ arch_initcall(mboot_params_proc_init);
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("MediaTek AED Driver");
 MODULE_AUTHOR("MediaTek Inc.");
+EXPORT_SYMBOL_GPL(aee_rr_rec_clk);
