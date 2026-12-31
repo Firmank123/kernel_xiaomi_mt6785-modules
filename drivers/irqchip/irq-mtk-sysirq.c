@@ -14,6 +14,7 @@
 #include <linux/slab.h>
 #include <linux/spinlock.h>
 #include <linux/module.h>
+#include <linux/platform_device.h>
 
 struct mtk_sysirq_chip_data {
 	raw_spinlock_t lock;
@@ -121,7 +122,7 @@ static const struct irq_domain_ops sysirq_domain_ops = {
 	.free		= irq_domain_free_irqs_common,
 };
 
-static int __init mtk_sysirq_of_init(struct device_node *node,
+static int mtk_sysirq_of_init(struct device_node *node,
 				     struct device_node *parent)
 {
 	struct irq_domain *domain, *domain_parent;
@@ -138,8 +139,12 @@ static int __init mtk_sysirq_of_init(struct device_node *node,
 	if (!chip_data)
 		return -ENOMEM;
 
-	while (of_get_address(node, i++, NULL, NULL))
-		nr_intpol_bases++;
+	{
+		struct resource tmp_res;
+
+		while (!of_address_to_resource(node, i++, &tmp_res))
+			nr_intpol_bases++;
+	}
 
 	if (nr_intpol_bases == 0) {
 		pr_err("mtk_sysirq: base address not specified\n");
@@ -233,35 +238,50 @@ out_free_chip:
 	kfree(chip_data);
 	return ret;
 }
+#if !defined(MODULE)
 IRQCHIP_PLATFORM_DRIVER_BEGIN(mtk_sysirq)
 IRQCHIP_MATCH("mediatek,mt6577-sysirq", mtk_sysirq_of_init)
 IRQCHIP_PLATFORM_DRIVER_END(mtk_sysirq)
-
-#if !defined(MODULE)
 IRQCHIP_DECLARE(mtk_sysirq, "mediatek,mt6577-sysirq", mtk_sysirq_of_init);
 #else
-static int __init mtk_sysirq_module_init(void)
+static int mtk_sysirq_probe(struct platform_device *pdev)
 {
-	struct device_node *node, *gic_node;
+	struct device_node *node = pdev->dev.of_node;
+	struct device_node *gic_node;
 
-	pr_info("sysirq was loaded\n");
-
-	node = of_find_compatible_node(NULL, NULL, "mediatek,mt6577-sysirq");
-	if (!node) {
-		pr_err("sysirq could not find the device node\n");
+	if (!node)
 		return -ENODEV;
+
+	if (irq_find_host(node)) {
+		dev_info(&pdev->dev, "sysirq domain already registered, skipping\n");
+		return 0;
 	}
 
 	gic_node = of_irq_find_parent(node);
 	if (!gic_node) {
-		pr_err("sysirq failed to find the GIC node\n");
+		dev_err(&pdev->dev, "sysirq failed to find the GIC node\n");
 		return -ENODEV;
 	}
 
+	dev_info(&pdev->dev, "sysirq registering irq domain\n");
 	return mtk_sysirq_of_init(node, gic_node);
 }
 
-module_init(mtk_sysirq_module_init);
+static const struct of_device_id mtk_sysirq_of_match[] = {
+	{ .compatible = "mediatek,mt6577-sysirq" },
+	{ /* sentinel */ }
+};
+MODULE_DEVICE_TABLE(of, mtk_sysirq_of_match);
+
+static struct platform_driver mtk_sysirq_driver = {
+	.probe = mtk_sysirq_probe,
+	.driver = {
+		.name = "mtk-sysirq",
+		.of_match_table = mtk_sysirq_of_match,
+		.suppress_bind_attrs = true,
+	},
+};
+module_platform_driver(mtk_sysirq_driver);
 
 MODULE_LICENSE("GPL v2");
 #endif
