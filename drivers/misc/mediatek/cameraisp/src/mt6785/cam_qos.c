@@ -9,6 +9,7 @@
 #include <linux/interconnect.h>
 #include <linux/kernel.h>
 #include <linux/limits.h>
+#include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/regulator/consumer.h>
 #include <linux/types.h>
@@ -167,6 +168,8 @@ static void cam_qos_commit_clk_locked(unsigned int clk_mhz)
 	}
 }
 
+EXPORT_SYMBOL_GPL(cam_qos_init);
+
 int ISP_SetPMQOS(enum E_QOS_OP cmd, enum ISP_IRQ_TYPE_ENUM module,
 		 unsigned int *pvalue)
 {
@@ -252,6 +255,8 @@ int ISP_SetPMQOS(enum E_QOS_OP cmd, enum ISP_IRQ_TYPE_ENUM module,
 	}
 }
 
+EXPORT_SYMBOL_GPL(ISP_SetPMQOS);
+
 int SV_SetPMQOS(enum E_QOS_OP cmd, enum ISP_IRQ_TYPE_ENUM module,
 		unsigned int *pvalue)
 {
@@ -318,3 +323,6 @@ int SV_SetPMQOS(enum E_QOS_OP cmd, enum ISP_IRQ_TYPE_ENUM module,
 		return -EINVAL;
 	}
 }
+EXPORT_SYMBOL_GPL(SV_SetPMQOS);
+
+MODULE_LICENSE("GPL");

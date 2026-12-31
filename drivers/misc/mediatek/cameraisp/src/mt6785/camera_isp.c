@@ -9342,4 +9342,5 @@ module_init(ISP_Init);
 module_exit(ISP_Exit);
 MODULE_DESCRIPTION("Camera ISP driver");
 MODULE_AUTHOR("SW2");
+MODULE_IMPORT_NS(DMA_BUF);
 MODULE_LICENSE("GPL");
