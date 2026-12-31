@@ -18,10 +18,11 @@ obj-$(CONFIG_MTK_IPI) += mtk_tinysys_ipi.o
 obj-$(CONFIG_MTK_MBOX) += mtk-mbox.o
 obj-$(CONFIG_DEVICE_MODULES_MTK_PMIC_WRAP) += mtk-pmic-wrap.o
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys.o mtk-pm-domain-disable-unused.o
-ifneq ($(filter m,$(CONFIG_DEVICE_MODULES_MTK_SCPSYS)),)
-obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += scpsys-dummy.o
-scpsys-dummy-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-dummy.o
-endif
+# scpsys-dummy exports duplicate symbols with mtk-scpsys (init_scp, etc.)
+# ifneq ($(filter m,$(CONFIG_DEVICE_MODULES_MTK_SCPSYS)),)
+# obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += scpsys-dummy.o
+# scpsys-dummy-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-dummy.o
+# endif
 ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6768.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6768.o mtk-scpsys-bringup.o
 endif
@@ -88,4 +89,5 @@ obj-$(CONFIG_MTK_MMDVFS) += mtk-mmdvfs-v3.o
 endif
 obj-$(CONFIG_DEVICE_MODULES_MTK_MMSYS) += mtk-mutex.o
 obj-$(CONFIG_MTK_SOCINFO) += mtk-socinfo.o
+CFLAGS_mtk-spm-suspend-mt6785.o := -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/cpuidle
 obj-$(CONFIG_MTK_SPM_SUSPEND_MT6785) += mtk-spm-suspend-mt6785.o

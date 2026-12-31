@@ -16,12 +16,13 @@
 #include <linux/bitops.h>
 #include <linux/delay.h>
 #include <linux/init.h>
+#include <linux/module.h>
 #include <linux/interrupt.h>
 #include <linux/io.h>
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
-#include <linux/psci.h>
+#include <mtk_cpuidle.h>
 #include <linux/sched/clock.h>
 #include <linux/spinlock.h>
 #include <linux/suspend.h>
@@ -318,7 +319,7 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 	if (state != PM_SUSPEND_MEM)
 		return -EINVAL;
 
-	if (!psci_ops.cpu_suspend || !mt6785_spm_base)
+	if (!mt6785_spm_base)
 		return -EOPNOTSUPP;
 
 	if (mt6785_spm_fw_status() < 1) {
@@ -346,7 +347,9 @@ static int mt6785_spm_suspend_enter(suspend_state_t state)
 		       MTK_SPM_SUSPEND_PCM_FLAGS1,
 		       MTK_SPM_TIMER_VAL, 0);
 
-	ret = psci_cpu_suspend_enter(MTK_SUSPEND_PSCI_PARAM);
+	ret = mtk_enter_idle_state(MTK_SUSPEND_MODE);
+	if (ret >= 0)
+		ret = 0;
 
 	mt6785_spm_sspm_notify(MTK_SPM_SSPM_CMD_RESUME);
 
@@ -443,3 +446,6 @@ static int __init mt6785_spm_suspend_init(void)
 	return 0;
 }
 late_initcall(mt6785_spm_suspend_init);
+
+MODULE_LICENSE("GPL");
+MODULE_DESCRIPTION("MediaTek MT6785 SPM Deep-Sleep Suspend Driver");

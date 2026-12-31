@@ -126,7 +126,7 @@ config MTK_SOCINFO
 	  variant to user space.
 
 config MTK_SPM_SUSPEND_MT6785
-	bool "MediaTek MT6785 SPM Deep-Sleep Suspend Support"
+	tristate "MediaTek MT6785 SPM Deep-Sleep Suspend Support"
 	depends on ARCH_MEDIATEK && PM_SLEEP && ARM_PSCI_FW && CPU_IDLE
 	help
 	  Say Y here to kick ATF's MT6785 SPM suspend firmware at boot and
