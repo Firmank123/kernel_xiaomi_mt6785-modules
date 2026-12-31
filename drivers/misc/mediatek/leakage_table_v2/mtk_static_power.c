@@ -671,3 +671,4 @@ module_exit(mt_spower_exit);
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("MediaTek spower Driver v0.3.1");
 MODULE_AUTHOR("Mediatek Inc");
+EXPORT_SYMBOL_GPL(mt_spower_init);
