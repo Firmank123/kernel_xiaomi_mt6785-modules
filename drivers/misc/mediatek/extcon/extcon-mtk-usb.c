@@ -859,6 +859,14 @@ static int mtk_usb_extcon_probe(struct platform_device *pdev)
 #endif
 	int ret;
 
+#if IS_ENABLED(CONFIG_TCPC_CLASS)
+	if (of_property_read_string(dev->of_node, "tcpc", &tcpc_name) == 0 &&
+	    !tcpc_dev_get_by_name(tcpc_name)) {
+		dev_info(dev, "tcpc %s not ready yet, deferring probe\n", tcpc_name);
+		return -EPROBE_DEFER;
+	}
+#endif
+
 	extcon = devm_kzalloc(&pdev->dev, sizeof(*extcon), GFP_KERNEL);
 	if (!extcon)
 		return -ENOMEM;
