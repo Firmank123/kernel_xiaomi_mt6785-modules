@@ -773,3 +773,4 @@ module_exit(situation_exit);
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("situation sensor driver");
 MODULE_AUTHOR("hongxu.zhao@mediatek.com");
+EXPORT_SYMBOL_GPL(sar_data_report_t);
