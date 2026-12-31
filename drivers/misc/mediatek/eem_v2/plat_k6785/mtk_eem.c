@@ -557,7 +557,7 @@ static void _mt_eem_aee_init(void)
 }
 #endif
 
-#ifdef CONFIG_THERMAL
+#if defined(CONFIG_THERMAL) && !defined(MODULE)
 /* common part in thermal */
 int __attribute__((weak))
 tscpu_get_temp_by_bank(enum thermal_bank_name ts_bank)
@@ -4927,6 +4927,7 @@ static void __exit eem_exit(void)
 }
 
 late_initcall(eem_init); /* late_initcall */
+module_exit(eem_exit);
 #endif /* EN_EEM */
 
 MODULE_DESCRIPTION("MediaTek EEM Driver v0.3");

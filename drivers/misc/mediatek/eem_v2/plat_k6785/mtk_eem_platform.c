@@ -493,7 +493,7 @@ int get_volt_gpu(struct eem_det *det)
 {
 	FUNC_ENTER(FUNC_LV_HELP);
 
-#ifdef CONFIG_MTK_GPU_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_GPU_SUPPORT)
 	/* eem_debug("get_volt_gpu=%d\n",mt_gpufreq_get_cur_volt()); */
 
 	return mt_gpufreq_get_cur_volt(); /* unit  mv * 100 = 10uv */
@@ -538,7 +538,7 @@ void restore_default_volt_gpu(struct eem_det *det)
 {
 	FUNC_ENTER(FUNC_LV_HELP);
 
-#ifdef CONFIG_MTK_GPU_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_GPU_SUPPORT)
 	mt_gpufreq_restore_default_volt();
 #endif
 
@@ -547,7 +547,7 @@ void restore_default_volt_gpu(struct eem_det *det)
 
 void get_freq_table_gpu(struct eem_det *det)
 {
-#ifdef CONFIG_MTK_GPU_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_GPU_SUPPORT)
 	int i = 0, curfreq = 0;
 
 	memset(det->freq_tbl, 0, sizeof(det->freq_tbl));
@@ -611,7 +611,7 @@ void get_freq_table_gpu(struct eem_det *det)
 
 void get_orig_volt_table_gpu(struct eem_det *det)
 {
-#ifdef CONFIG_MTK_GPU_SUPPORT
+#if IS_ENABLED(CONFIG_MTK_GPU_SUPPORT)
 #if SET_PMIC_VOLT_TO_DVFS
 	int i = 0, volt = 0;
 
