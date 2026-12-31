@@ -482,7 +482,7 @@ static long device_ioctl(struct file *filp,
 	}
 
 	switch (cmd) {
-#if defined(CONFIG_MTK_FPSGO_V3)
+#if IS_ENABLED(CONFIG_MTK_FPSGO_V3)
 	case FPSGO_QUEUE:
 		if (fpsgo_notify_qudeq_fp)
 			ret = fpsgo_notify_qudeq_fp(1,

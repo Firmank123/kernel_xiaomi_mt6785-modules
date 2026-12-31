@@ -10,7 +10,7 @@
 #include <linux/ktime.h>
 #include <linux/fs.h>
 
-#if defined(CONFIG_MTK_FPSGO_V3)
+#if IS_ENABLED(CONFIG_MTK_FPSGO_V3)
 enum FPSGO_TRACE_TYPE {
 	FPSGO_DEBUG_MANDATORY = 0,
 	FPSGO_DEBUG_FBT,
