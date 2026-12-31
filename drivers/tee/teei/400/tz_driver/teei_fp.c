@@ -48,3 +48,4 @@ release_1:
 	IMSG_INFO("TEEI end of %s\n", __func__);
 	return ret;
 }
+EXPORT_SYMBOL_GPL(uuid_fp);
