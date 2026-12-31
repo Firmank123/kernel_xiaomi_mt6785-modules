@@ -685,3 +685,5 @@ static void __exit fpc_sensor_exit(void)
 module_exit(fpc_sensor_exit);
 
 MODULE_LICENSE("GPL");
+EXPORT_SYMBOL_GPL(fpc1022_fp_exist);
+EXPORT_SYMBOL_GPL(spi_fingerprint);

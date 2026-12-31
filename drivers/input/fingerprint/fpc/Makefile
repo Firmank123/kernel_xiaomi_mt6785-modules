@@ -2,7 +2,10 @@
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/include
-ccflags-$(CONFIG_DEVICE_MODULES_SPI_MT65XX) += -DCONFIG_SPI_MT65XX
+ifneq ($(CONFIG_DEVICE_MODULES_SPI_MT65XX),)
+ccflags-y += -DCONFIG_SPI_MT65XX
+endif
 
-obj-$(CONFIG_FPC_FINGERPRINT)	+= mtk_spi.o
+obj-$(CONFIG_FPC_FINGERPRINT)	+= fpc_mtk_spi.o
+fpc_mtk_spi-y := mtk_spi.o
 

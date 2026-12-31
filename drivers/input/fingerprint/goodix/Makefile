@@ -10,9 +10,14 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
 ccflags-y += -I$(DEVICE_MODULES_PATH)/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/tee/teei/400/tz_driver/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/tee/teei/400/common/include/
-ccflags-$(CONFIG_DEVICE_MODULES_SPI_MT65XX) += -DCONFIG_SPI_MT65XX
-ccflags-$(CONFIG_DRM_MEDIATEK_V2) += -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2/
+ifneq ($(CONFIG_DEVICE_MODULES_SPI_MT65XX),)
+ccflags-y += -DCONFIG_SPI_MT65XX
+endif
+ifneq ($(CONFIG_DRM_MEDIATEK_V2),)
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2/
+endif
 
-obj-$(CONFIG_GOODIX_FINGERPRINT)	+= gf_spi_tee.o gf_spi_factory.o
+obj-$(CONFIG_GOODIX_FINGERPRINT)	+= goodix_fp.o
+goodix_fp-y := gf_spi_tee.o gf_spi_factory.o
 
 
