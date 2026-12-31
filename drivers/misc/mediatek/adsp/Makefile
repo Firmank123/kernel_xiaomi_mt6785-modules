@@ -11,7 +11,7 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/clk/mediatek
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/aee/aed
 
 # target object
-ifeq ($(CONFIG_MTK_ADSP_MT6785),y)
+ifneq ($(CONFIG_MTK_ADSP_MT6785),)
 obj-${CONFIG_MTK_AUDIODSP_SUPPORT} += mt6785/
 else
 obj-${CONFIG_MTK_AUDIODSP_SUPPORT} += adsp.o

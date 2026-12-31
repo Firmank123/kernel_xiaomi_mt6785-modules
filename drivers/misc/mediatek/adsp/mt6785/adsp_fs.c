@@ -396,4 +396,4 @@ const struct file_operations adsp_core_file_ops = {
 	.open = adsp_driver_open,
 	.poll = adsp_driver_poll,
 };
-
+EXPORT_SYMBOL_GPL(reset_hal_feature_table);

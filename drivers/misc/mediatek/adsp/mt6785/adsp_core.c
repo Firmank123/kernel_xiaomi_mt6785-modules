@@ -525,8 +525,26 @@ static int __init adsp_late_init(void)
 
 	return 0;
 }
+#ifdef MODULE
+static int __init adsp_combined_init(void)
+{
+	int ret;
+
+	ret = adsp_init();
+	if (ret < 0)
+		return ret;
+	ret = adsp_module_init();
+	if (ret < 0)
+		return ret;
+	adsp_late_init();
+	return 0;
+}
+module_init(adsp_combined_init);
+module_exit(adsp_exit);
+#else
 subsys_initcall(adsp_init);
 module_init(adsp_module_init);
 module_exit(adsp_exit);
 late_initcall(adsp_late_init);
-
+#endif
+MODULE_LICENSE("GPL");

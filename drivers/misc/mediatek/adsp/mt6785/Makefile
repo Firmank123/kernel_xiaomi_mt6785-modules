@@ -8,7 +8,7 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/spm
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/aee/aed
 
-obj-$(CONFIG_MTK_ADSP_MT6785) += adsp.o
+obj-$(CONFIG_MTK_AUDIODSP_SUPPORT) += adsp.o
 adsp-objs := \
 	adsp_core.o \
 	adsp_fs.o \
