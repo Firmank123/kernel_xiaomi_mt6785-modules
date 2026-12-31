@@ -138,8 +138,8 @@ config CHARGER_LN8000
 
 config MTK_CP_DIRECT_CHARGE
 	bool "MTK charge-pump direct charging"
-	depends on MTK_CHARGER = y && MTK_XIAOMI_PD_AUTH = y && CHARGER_BQ2597X = y
-	depends on BATTERY_MT6359P = y
+	depends on MTK_CHARGER && MTK_XIAOMI_PD_AUTH && CHARGER_BQ2597X
+	depends on BATTERY_MT6359P
 	help
 	  Enable USB PD PPS and QC3 direct charging through the BQ25968 or
 	  LN8000 switched-capacitor charge pump on MT6785. Uses 4.19-parity

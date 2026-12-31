@@ -931,3 +931,7 @@ module_platform_driver(xiaomi_pd_driver);
 
 MODULE_DESCRIPTION("Xiaomi USB-PD adapter authentication interface");
 MODULE_LICENSE("GPL");
+EXPORT_SYMBOL_GPL(xiaomi_pd_is_verified);
+EXPORT_SYMBOL_GPL(xiaomi_pd_direct_session);
+EXPORT_SYMBOL_GPL(xiaomi_pd_direct_request);
+EXPORT_SYMBOL_GPL(xiaomi_pd_direct_exit);

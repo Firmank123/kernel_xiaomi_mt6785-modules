@@ -851,4 +851,13 @@ void battery_update(struct mtk_battery_manager *bm)
 
 	power_supply_changed(bat_psy);
 }
-
+EXPORT_SYMBOL_GPL(bat_get_debug_level);
+EXPORT_SYMBOL_GPL(bat_get_gauge_name);
+EXPORT_SYMBOL_GPL(battery_get_int_property);
+EXPORT_SYMBOL_GPL(battery_set_property);
+EXPORT_SYMBOL_GPL(battery_update);
+EXPORT_SYMBOL_GPL(bm_get_vsys);
+EXPORT_SYMBOL_GPL(gauge_get_int_property);
+EXPORT_SYMBOL_GPL(gauge_get_property_control);
+EXPORT_SYMBOL_GPL(get_charger_vbat);
+EXPORT_SYMBOL_GPL(wake_up_power_misc);

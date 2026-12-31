@@ -3590,3 +3590,4 @@ int battery_init(struct platform_device *pdev)
 
 	return 0;
 }
+EXPORT_SYMBOL_GPL(mtk_battery_get_fresh_temp);
