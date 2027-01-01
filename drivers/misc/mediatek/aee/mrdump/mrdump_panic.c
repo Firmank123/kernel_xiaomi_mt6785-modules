@@ -15,6 +15,7 @@
 #include <linux/sched/clock.h>
 #include <linux/slab.h>
 #include <linux/smp.h>
+#include <linux/version.h>
 #include <asm/cacheflush.h>
 #include <asm/kexec.h>
 #include <asm/memory.h>
@@ -57,7 +58,7 @@ static void aee_exception_reboot(int reboot_reason)
 }
 
 
-#if defined(CONFIG_RANDOMIZE_BASE) && defined(CONFIG_ARM64)
+#if defined(CONFIG_RANDOMIZE_BASE) && defined(CONFIG_ARM64) && LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static inline void show_kaslr(void)
 {
 	u64 const kaslr_off = kaslr_offset();
