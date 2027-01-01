@@ -2188,7 +2188,10 @@ static void gf_remove(struct platform_device *pdev)
 
 	FUNC_ENTRY();
 
-	wakeup_source_unregister(fp_wakelock);
+	if (fp_wakelock) {
+		wakeup_source_unregister(fp_wakelock);
+		fp_wakelock = NULL;
+	}
 	if (proc_entry) {
 		remove_proc_entry(PROC_NAME, NULL);
 		proc_entry = NULL;
@@ -2242,8 +2245,10 @@ static void gf_remove(struct platform_device *pdev)
 	gf_spi_clk_enable(gf_dev, 0);
 
 	spin_lock_irq(&gf_dev->spi_lock);
-	spi_set_drvdata(gf_dev->spi, NULL);
-	gf_dev->spi = NULL;
+	if (gf_dev->spi) {
+		spi_set_drvdata(gf_dev->spi, NULL);
+		gf_dev->spi = NULL;
+	}
 	spin_unlock_irq(&gf_dev->spi_lock);
 
 	mutex_destroy(&gf_dev->buf_lock);
@@ -2296,8 +2301,11 @@ err_buf:
 	gf_hw_power_enable(gf_dev, 0);
 	gf_spi_clk_enable(gf_dev, 0);
 	kfree(gf_dev->spi_buffer);
-	mutex_destroy(&gf_dev->buf_lock);
-	mutex_destroy(&gf_dev->release_lock);
+	gf_dev->spi_buffer = NULL;
+	if (!gf_dev->probe_finish) {
+		mutex_destroy(&gf_dev->buf_lock);
+		mutex_destroy(&gf_dev->release_lock);
+	}
 
 	return -1;
 }
