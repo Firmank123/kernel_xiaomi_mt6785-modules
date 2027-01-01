@@ -3041,6 +3041,108 @@ _out:
 }
 
 
+static int mtk_battery_ocv_to_soc_tenths(struct mtk_battery *gm, int ocv)
+{
+	struct fuel_gauge_table_custom_data *ptable = &gm->fg_table_cust_data;
+	int table_cnt = ptable->active_table_number;
+	int temp = force_get_tbat(gm, true);
+	int best_idx = -1;
+	int best_diff = INT_MAX;
+	struct fuel_gauge_table *tbl;
+	struct fuelgauge_profile_struct *profile_p;
+	int size, i, dod;
+
+	if (table_cnt <= 0)
+		table_cnt = 1;
+	if (table_cnt > MAX_TABLE)
+		table_cnt = MAX_TABLE;
+
+	for (i = 0; i < table_cnt; i++) {
+		int diff;
+
+		if (ptable->fg_profile[i].size < 2)
+			continue;
+		diff = abs(ptable->fg_profile[i].temperature - temp);
+		if (diff < best_diff) {
+			best_diff = diff;
+			best_idx = i;
+		}
+	}
+
+	if (best_idx < 0)
+		return -1;
+
+	tbl = &ptable->fg_profile[best_idx];
+	profile_p = tbl->fg_profile;
+	size = tbl->size;
+	if (size > 100)
+		size = 100;
+
+	if (ocv >= profile_p[0].voltage)
+		return clamp(10000 - profile_p[0].percentage, 0, 10000);
+	if (ocv <= profile_p[size - 1].voltage)
+		return clamp(10000 - profile_p[size - 1].percentage, 0, 10000);
+
+	for (i = 1; i < size; i++) {
+		if (profile_p[i].voltage <= ocv) {
+			int v_high = profile_p[i - 1].voltage;
+			int v_low = profile_p[i].voltage;
+			int p_low = profile_p[i - 1].percentage;
+			int p_high = profile_p[i].percentage;
+
+			if (v_high <= v_low)
+				dod = p_high;
+			else
+				dod = p_low + (p_high - p_low) * (v_high - ocv) /
+					(v_high - v_low);
+			return clamp(10000 - dod, 0, 10000);
+		}
+	}
+
+	return clamp(10000 - profile_p[size - 1].percentage, 0, 10000);
+}
+
+static int mtk_battery_sanitize_rtc_uisoc(struct mtk_battery *gm, int rtc_ui_soc)
+{
+	int ptim_v, ptim_i = 0, rac, ocv, ocv_soc, resync;
+	union power_supply_propval val = {0};
+
+	if (gm->gauge->hw_status.rtc_invalid != 0)
+		return rtc_ui_soc;
+	if (rtc_ui_soc <= 0 || rtc_ui_soc > 100)
+		return rtc_ui_soc;
+
+	ptim_v = gauge_get_int_property(gm, GAUGE_PROP_PTIM_BATTERY_VOLTAGE) * 10;
+	if (ptim_v <= 0)
+		ptim_v = gauge_get_int_property(gm, GAUGE_PROP_BATTERY_VOLTAGE) * 10;
+	if (ptim_v < 25000 || ptim_v > 46000)
+		return rtc_ui_soc;
+
+	if (gm->gauge->psy != NULL) {
+		power_supply_get_property(gm->gauge->psy,
+			POWER_SUPPLY_PROP_CURRENT_MAX, &val);
+		ptim_i = val.intval;
+	}
+	if (abs(ptim_i) >= 8000)
+		return rtc_ui_soc;
+
+	rac = clamp(gauge_get_int_property(gm, GAUGE_PROP_PTIM_RESIST), 0, 300);
+	ocv = ptim_v + clamp(ptim_i * rac / 1000, -1500, 1500);
+	ocv_soc = mtk_battery_ocv_to_soc_tenths(gm, ocv);
+	if (ocv_soc < 0)
+		return rtc_ui_soc;
+
+	if (abs(rtc_ui_soc * 100 - ocv_soc) > 2000) {
+		resync = clamp((ocv_soc + 50) / 100, 1, 100);
+		bm_err(gm, "[%s] resync stale rtc_ui_soc %d -> %d (ocv=%d ocv_soc=%d ptim_i=%d rac=%d)\n",
+			__func__, rtc_ui_soc, resync, ocv, ocv_soc, ptim_i, rac);
+		gauge_set_property(gm, GAUGE_PROP_RTC_UI_SOC, resync);
+		return resync;
+	}
+
+	return rtc_ui_soc;
+}
+
 static void mtk_battery_daemon_handler(struct mtk_battery *gm, void *nl_data,
 	struct afw_header *ret_msg)
 {
@@ -4143,6 +4245,7 @@ static void mtk_battery_daemon_handler(struct mtk_battery *gm, void *nl_data,
 
 		if (gm->bm->gm_no <=1) {
 			rtc_ui_soc = gauge_get_int_property(gm, GAUGE_PROP_RTC_UI_SOC);
+			rtc_ui_soc = mtk_battery_sanitize_rtc_uisoc(gm, rtc_ui_soc);
 
 			ret_msg->data_len += sizeof(rtc_ui_soc);
 			memcpy(ret_msg->data, &rtc_ui_soc,

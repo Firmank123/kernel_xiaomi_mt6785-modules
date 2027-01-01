@@ -1663,8 +1663,8 @@ static const char * const BatteryId[BATTERY_ID_NUMBER] = {
 #define VBAT_OLDOCV_DIFF			1000
 #define SWOCV_OLDOCV_DIFF_EMB		1000	/* 100mV */
 
-#define VIR_OLDOCV_DIFF_EMB			10000	/* 1000mV */
-#define VIR_OLDOCV_DIFF_EMB_LT		10000	/* 1000mV */
+#define VIR_OLDOCV_DIFF_EMB			2000	/* 200mV */
+#define VIR_OLDOCV_DIFF_EMB_LT		2000	/* 200mV */
 #define VIR_OLDOCV_DIFF_EMB_TMP		5
 
 #define TNEW_TOLD_PON_DIFF			5
