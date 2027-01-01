@@ -2472,7 +2472,11 @@ static int imgsensor_probe(struct platform_device *pplatform_device)
 	return 0;
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int imgsensor_remove(struct platform_device *pplatform_device)
+#else
+static void imgsensor_remove(struct platform_device *pplatform_device)
+#endif
 {
 	struct IMGSENSOR *pimgsensor = &gimgsensor;
 
@@ -2486,7 +2490,9 @@ static int imgsensor_remove(struct platform_device *pplatform_device)
 	class_destroy(pimgsensor->pclass);
 	imgsensor_proc_exit();
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	return 0;
+#endif
 }
 
 static int imgsensor_suspend(struct platform_device *pdev, pm_message_t mesg)

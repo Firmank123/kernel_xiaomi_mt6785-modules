@@ -3070,7 +3070,7 @@ EXIT:
 /******************************************************************************
  * Called when the device is being detached from the driver
  ******************************************************************************/
-static signed int OWE_remove(struct platform_device *pDev)
+static void OWE_remove(struct platform_device *pDev)
 {
 	/*struct resource *pRes;*/
 	signed int IrqNum;
@@ -3105,7 +3105,6 @@ static signed int OWE_remove(struct platform_device *pDev)
 	class_destroy(pOWEClass);
 	pOWEClass = NULL;
 	/*  */
-	return 0;
 }
 
 /******************************************************************************

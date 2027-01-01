@@ -96,7 +96,11 @@ static int imgsensor_get_temp(struct thermal_zone_device *tz, int *temperature)
 	s32 temp;
 
 	ret = Get_Camera_Temperature(
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		(enum CAMERA_DUAL_CAMERA_SENSOR_ENUM)tz->devdata,
+#else
+		(enum CAMERA_DUAL_CAMERA_SENSOR_ENUM)(uintptr_t)thermal_zone_device_priv(tz),
+#endif
 		&valid, &temp);
 
 	if (ret != IMGSENSOR_RETURN_SUCCESS ||

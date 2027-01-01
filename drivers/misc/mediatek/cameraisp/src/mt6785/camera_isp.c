@@ -5588,7 +5588,7 @@ EXIT:
 /**********************************************************
  * Called when the device is being detached from the driver
  **********************************************************/
-static int ISP_remove(struct platform_device *pDev)
+static void ISP_remove(struct platform_device *pDev)
 {
 	/*    struct resource *pRes;*/
 	int IrqNum;
@@ -5613,7 +5613,6 @@ static int ISP_remove(struct platform_device *pDev)
 	class_destroy(pIspClass);
 	pIspClass = NULL;
 	/*  */
-	return 0;
 }
 
 static int ISP_suspend(
@@ -9342,5 +9341,5 @@ module_init(ISP_Init);
 module_exit(ISP_Exit);
 MODULE_DESCRIPTION("Camera ISP driver");
 MODULE_AUTHOR("SW2");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_LICENSE("GPL");

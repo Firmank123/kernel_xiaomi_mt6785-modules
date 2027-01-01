@@ -3298,7 +3298,7 @@ EXIT:
 /******************************************************************************
  * Called when the device is being detached from the driver
  ******************************************************************************/
-static signed int MFB_remove(struct platform_device *pDev)
+static void MFB_remove(struct platform_device *pDev)
 {
 	/*struct resource *pRes;*/
 	signed int IrqNum;
@@ -3331,7 +3331,6 @@ static signed int MFB_remove(struct platform_device *pDev)
 	class_destroy(pMFBClass);
 	pMFBClass = NULL;
 	/*  */
-	return 0;
 }
 
 /******************************************************************************

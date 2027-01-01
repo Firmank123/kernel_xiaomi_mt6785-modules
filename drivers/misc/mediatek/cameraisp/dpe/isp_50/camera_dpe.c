@@ -215,8 +215,8 @@ static struct Tasklet_table DPE_tasklet[DPE_IRQ_TYPE_AMOUNT] = {
 static DEFINE_MUTEX(gDpeDveMutex);
 static DEFINE_MUTEX(gDpeDveDequeMutex);
 
-static DEFINE_MUTEX(gDpeWmfeMutex);
-static DEFINE_MUTEX(gDpeWmfeDequeMutex);
+static __maybe_unused DEFINE_MUTEX(gDpeWmfeMutex);
+static __maybe_unused DEFINE_MUTEX(gDpeWmfeDequeMutex);
 
 #ifdef CONFIG_OF
 
@@ -3411,7 +3411,7 @@ EXIT:
 /******************************************************************************
  * Called when the device is being detached from the driver
  ******************************************************************************/
-static signed int DPE_remove(struct platform_device *pDev)
+static void DPE_remove(struct platform_device *pDev)
 {
 	/*struct resource *pRes;*/
 	signed int IrqNum;
@@ -3444,7 +3444,6 @@ static signed int DPE_remove(struct platform_device *pDev)
 	class_destroy(pDPEClass);
 	pDPEClass = NULL;
 	/*  */
-	return 0;
 }
 
 /******************************************************************************

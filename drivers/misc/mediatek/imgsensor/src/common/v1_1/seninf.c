@@ -672,7 +672,11 @@ static MINT32 seninf_probe(struct platform_device *pDev)
 	return ret;
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static MINT32 seninf_remove(struct platform_device *pDev)
+#else
+static void seninf_remove(struct platform_device *pDev)
+#endif
 {
 	struct SENINF *pseninf = &gseninf;
 
@@ -703,7 +707,9 @@ static MINT32 seninf_remove(struct platform_device *pDev)
 	class_destroy(pseninf->pclass);
 	pseninf->pclass = NULL;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	return 0;
+#endif
 }
 
 static MINT32 seninf_suspend(struct platform_device *pDev, pm_message_t mesg)

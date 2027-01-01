@@ -1,3 +1,4 @@
+#include <linux/of.h>
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Copyright (c) 2015 MediaTek Inc.
@@ -1130,7 +1131,7 @@ EXIT:
 /*******************************************************************************
  * Called when the device is being detached from the driver
  ******************************************************************************/
-static int cam_mem_remove(struct platform_device *pDev)
+static void cam_mem_remove(struct platform_device *pDev)
 {
 	LOG_NOTICE("+\n");
 
@@ -1145,7 +1146,6 @@ static int cam_mem_remove(struct platform_device *pDev)
 
 	remove_proc_entry("driver/cam_mem_buf_list", NULL);
 
-	return 0;
 }
 
 /*******************************************************************************
@@ -1293,5 +1293,5 @@ module_init(cam_mem_Init);
 module_exit(cam_mem_Exit);
 MODULE_DESCRIPTION("Camera Mem driver");
 MODULE_AUTHOR("SW7");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_LICENSE("GPL");
