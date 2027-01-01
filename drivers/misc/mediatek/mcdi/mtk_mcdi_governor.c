@@ -12,6 +12,7 @@
 #include <linux/tick.h>
 #include <linux/time64.h>
 #include <linux/context_tracking.h>
+#include <linux/version.h>
 
 #include "mtk_idle.h"
 #include "mtk_mcdi.h"
@@ -513,7 +514,9 @@ int mcdi_governor_select(int cpu, int cluster_idx)
 	struct cpuidle_driver *drv = cpuidle_get_driver();
 	s64 latency_req = cpuidle_governor_latency_req(cpu);
 	struct timespec64 uptime;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ktime_t delta_next;
+#endif
 	unsigned long val;
 
 	if (!(drv->states[MCDI_STATE_CPU_OFF].flags & CPUIDLE_FLAG_RCU_IDLE))
@@ -563,7 +566,11 @@ int mcdi_governor_select(int cpu, int cluster_idx)
 	mcdi_sta->valid         = true;
 	mcdi_sta->enter_time_us = idle_get_current_time_us();
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	mcdi_sta->next_timer_us = tbl->states[MCDI_STATE_CPU_OFF].target_residency;
+#else
 	mcdi_sta->next_timer_us = ktime_to_us(tick_nohz_get_sleep_length(&delta_next));
+#endif
 
 	mcdi_sta->predict_us    = mcdi_sta->next_timer_us;
 
@@ -769,7 +776,6 @@ void set_mcdi_s_state(int state)
 
 static void mcdi_cluster_init(void)
 {
-	mcdi_cluster.timer.function = mcdi_hrtimer_func;
 	mcdi_cluster.use_max_remain = true;
 	mcdi_cluster.owner = -1;
 	mcdi_cluster.chk_res_each_core = false;
@@ -779,7 +785,7 @@ static void mcdi_cluster_init(void)
 	else
 		mcdi_cluster.tmr_en = false;
 
-	hrtimer_init(&mcdi_cluster.timer,
+	hrtimer_setup(&mcdi_cluster.timer, mcdi_hrtimer_func,
 			CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 }
 
