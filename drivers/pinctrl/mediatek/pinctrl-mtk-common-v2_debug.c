@@ -1,3 +1,6 @@
+#ifndef GPIO_DYNAMIC_BASE
+#define GPIO_DYNAMIC_BASE 512
+#endif
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Copyright (C) 2021 MediaTek Inc.
