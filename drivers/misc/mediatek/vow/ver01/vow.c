@@ -2796,11 +2796,10 @@ static int VowDrv_probe(struct platform_device *dev)
 	return 0;
 }
 
-static int VowDrv_remove(struct platform_device *dev)
+static void VowDrv_remove(struct platform_device *dev)
 {
 	VOWDRV_DEBUG("%s()\n", __func__);
 	wakeup_source_unregister(vow_suspend_lock);
-	return 0;
 }
 
 static void VowDrv_shutdown(struct platform_device *dev)
@@ -2962,4 +2961,4 @@ module_exit(VowDrv_mod_exit);
 MODULE_AUTHOR("Michael Hsiao <michael.hsiao@mediatek.com>");
 MODULE_DESCRIPTION("MediaTek VoW Driver");
 MODULE_LICENSE("GPL v2");
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");

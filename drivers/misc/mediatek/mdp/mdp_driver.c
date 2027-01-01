@@ -4,6 +4,7 @@
  */
 
 #include "mdp_ioctl_ex.h"
+#include <linux/vmalloc.h>
 #include "mdp_driver.h"
 #include "cmdq_struct.h"
 #include "cmdq_virtual.h"
@@ -1228,11 +1229,10 @@ static int cmdq_probe(struct platform_device *pDevice)
 }
 
 
-static int cmdq_remove(struct platform_device *pDevice)
+static void cmdq_remove(struct platform_device *pDevice)
 {
 	cmdq_core_remove();
 	disable_irq(cmdq_dev_get_irq_id());
-	return 0;
 }
 
 

@@ -261,7 +261,7 @@ int vvpu2_cpe_result;
 
 
 static DEFINE_MUTEX(vpu_opp_lock);
-static DEFINE_MUTEX(apu_power_count_lock);
+static __maybe_unused DEFINE_MUTEX(apu_power_count_lock);
 static DEFINE_MUTEX(power_check_lock);
 
 static void get_vvpu_from_efuse(void);
@@ -1077,10 +1077,9 @@ static int apu_dvfs_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int apu_dvfs_remove(struct platform_device *pdev)
+static void apu_dvfs_remove(struct platform_device *pdev)
 {
 	apu_dvfs_remove_interface(&pdev->dev);
-	return 0;
 }
 
 static const struct of_device_id apu_dvfs_of_match[] = {

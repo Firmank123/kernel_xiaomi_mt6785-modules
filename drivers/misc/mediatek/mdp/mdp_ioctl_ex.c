@@ -4,6 +4,7 @@
  */
 
 #include <linux/cdev.h>
+#include <linux/of_platform.h>
 #include <linux/dma-buf.h>
 #include <linux/errno.h>
 #include <linux/fs.h>
@@ -1634,7 +1635,7 @@ static int mdpsys_con_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int mdpsys_con_remove(struct platform_device *pdev)
+static void mdpsys_con_remove(struct platform_device *pdev)
 {
 	CMDQ_LOG("%s\n", __func__);
 
@@ -1644,7 +1645,6 @@ static int mdpsys_con_remove(struct platform_device *pdev)
 
 	CMDQ_LOG("%s done\n", __func__);
 
-	return 0;
 }
 
 static const struct of_device_id mdpsyscon_of_ids[] = {
@@ -1679,5 +1679,5 @@ void mdpsyscon_deinit(void)
 	platform_driver_unregister(&mdpsyscon);
 }
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_LICENSE("GPL");

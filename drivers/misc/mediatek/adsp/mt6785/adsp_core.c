@@ -6,6 +6,7 @@
 #include <linux/module.h>       /* needed by all modules */
 #include <linux/init.h>         /* needed by module macros */
 #include <linux/device.h>
+#include <linux/vmalloc.h>
 #include <linux/io.h>
 #include <linux/interrupt.h>
 #include "adsp_clk.h"

@@ -202,8 +202,16 @@ static int __init adsp_reserve_mem_of_init(struct reserved_mem *rmem)
 	return 0;
 }
 
+static int __init adsp_reserve_mem_of_node_init(unsigned long node,
+						struct reserved_mem *rmem)
+{
+	return adsp_reserve_mem_of_init(rmem);
+}
+static const struct reserved_mem_ops adsp_reserve_mem_ops = {
+	.node_init = adsp_reserve_mem_of_node_init,
+};
 RESERVEDMEM_OF_DECLARE(adsp_reserve_mem_init,
-		       ADSP_MEM_RESERVED_KEY, adsp_reserve_mem_of_init);
+		       ADSP_MEM_RESERVED_KEY, &adsp_reserve_mem_ops);
 #endif  /* defined(CONFIG_OF_RESERVED_MEM) */
 
 void adsp_update_mpu_memory_info(struct adsp_priv *pdata)

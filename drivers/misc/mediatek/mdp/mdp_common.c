@@ -4,6 +4,7 @@
  */
 
 #include "mdp_common.h"
+#include <linux/vmalloc.h>
 #include "cmdq_device.h"
 #include "cmdq_record.h"
 #include "cmdq_reg.h"

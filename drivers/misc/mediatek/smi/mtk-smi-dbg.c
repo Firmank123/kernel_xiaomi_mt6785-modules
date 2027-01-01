@@ -548,7 +548,7 @@ static int mtk_smi_put(struct mtk_smi_dbg_node *node)
 
 	switch (dbg_version) {
 	case SMI_DBG_VER_1:
-		ret = pm_runtime_put(node->dev);
+		pm_runtime_put(node->dev);
 		break;
 	default:
 		break;
@@ -1274,10 +1274,10 @@ static void smi_dbg_init_v2(struct mtk_smi_dbg_node *node)
 {
 	u32 id, i = 0;
 	struct device *dev = node->dev;
-	struct property *prop;
-	const __be32 *cur;
+	struct property *prop __maybe_unused;
+	const __be32 *cur __maybe_unused;
 
-	of_property_for_each_u32(dev->of_node, "smi-user-id", prop, cur, id) {
+	of_property_for_each_u32(dev->of_node, "smi-user-id", id) {
 		if (i == ARRAY_SIZE(node->user)) {
 			dev_notice(dev, "%s: user exceed max limit!\n", __func__);
 			break;

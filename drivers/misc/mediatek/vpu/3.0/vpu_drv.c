@@ -70,7 +70,7 @@ EXPORT_SYMBOL(vpu_read_devinfo);
 
 static int vpu_probe(struct platform_device *dev);
 
-static int vpu_remove(struct platform_device *dev);
+static void vpu_remove(struct platform_device *dev);
 
 static int vpu_suspend(struct platform_device *dev, pm_message_t mesg);
 
@@ -1829,7 +1829,7 @@ out:
 }
 
 
-static int vpu_remove(struct platform_device *pDev)
+static void vpu_remove(struct platform_device *pDev)
 {
 	/*    struct resource *pRes;*/
 	int irq_num, i;
@@ -1858,7 +1858,6 @@ static int vpu_remove(struct platform_device *pDev)
 
 	for (i = 0 ; i < MTK_VPU_CORE ; i++)
 		vpu_dmp_exit(i);
-	return 0;
 }
 
 static int vpu_suspend(struct platform_device *pdev, pm_message_t mesg)
@@ -1974,4 +1973,4 @@ module_exit(VPU_EXIT);
 MODULE_DESCRIPTION("MTK VPU Driver");
 MODULE_AUTHOR("SW6");
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

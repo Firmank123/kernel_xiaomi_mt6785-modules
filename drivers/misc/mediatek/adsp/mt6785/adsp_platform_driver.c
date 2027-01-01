@@ -36,7 +36,7 @@ struct workqueue_struct *adsp_wq;
 struct adsp_com adsp_common;
 struct adsp_priv *adsp_cores[ADSP_CORE_TOTAL];
 static u32 adsp_load;
-static struct syscore_ops adsp_syscore_ops;
+static struct syscore adsp_syscore_ops_wrap;
 
 static int adsp_core0_init(struct adsp_priv *pdata);
 static int adsp_core0_suspend(void);
@@ -344,16 +344,18 @@ static int adsp_common_drv_probe(struct platform_device *pdev)
 
 	adsp_register_notify(&adsp_uevent_notifier);
 
-	register_syscore_ops(&adsp_syscore_ops);
+	register_syscore(&adsp_syscore_ops_wrap);
 
 	pr_info("%s, success\n", __func__);
 ERROR:
 	return ret;
 }
 
-static int adsp_common_drv_remove(struct platform_device *pdev)
+static void adsp_common_drv_remove(struct platform_device *pdev)
 {
-	return 0;
+	unregister_syscore(&adsp_syscore_ops_wrap);
+	adsp_unregister_notify(&adsp_uevent_notifier);
+	misc_deregister(&adsp_common_device);
 }
 
 static int adsp_core_drv_probe(struct platform_device *pdev)
@@ -442,9 +444,8 @@ ERROR:
 	return ret;
 }
 
-static int adsp_core_drv_remove(struct platform_device *pdev)
+static void adsp_core_drv_remove(struct platform_device *pdev)
 {
-	return 0;
 }
 
 static int adsp_ap_suspend(struct device *dev)
@@ -479,7 +480,7 @@ static int adsp_ap_resume(struct device *dev)
 	return 0;
 }
 
-static int adsp_syscore_suspend(void)
+static int adsp_syscore_suspend(void *data)
 {
 	if (!is_adsp_system_running()) {
 		adsp_bus_sleep_protect(true);
@@ -488,7 +489,7 @@ static int adsp_syscore_suspend(void)
 	return 0;
 }
 
-static void adsp_syscore_resume(void)
+static void adsp_syscore_resume(void *data)
 {
 	if (!is_adsp_system_running()) {
 		spm_adsp_mem_unprotect();
@@ -505,6 +506,7 @@ static struct syscore_ops adsp_syscore_ops = {
 	.resume = adsp_syscore_resume,
 	.suspend = adsp_syscore_suspend,
 };
+static struct syscore adsp_syscore_ops_wrap = { .ops = &adsp_syscore_ops };
 
 static struct platform_driver adsp_common_driver = {
 	.probe = adsp_common_drv_probe,
@@ -543,7 +545,14 @@ int create_adsp_drivers(void)
 	int ret = 0;
 
 	ret = platform_register_drivers(drivers, ARRAY_SIZE(drivers));
+	if (ret)
+		return 0;
 
-	return (is_adsp_load() && adsp_cores[0] && ~ret);
+	if (!is_adsp_load() || !adsp_cores[0]) {
+		platform_unregister_drivers(drivers, ARRAY_SIZE(drivers));
+		return 0;
+	}
+
+	return 1;
 }
 

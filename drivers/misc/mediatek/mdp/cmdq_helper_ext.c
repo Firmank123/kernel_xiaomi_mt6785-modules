@@ -1,3 +1,4 @@
+#include <linux/hex.h>
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Copyright (c) 2015 MediaTek Inc.
@@ -49,7 +50,7 @@ struct cmdq_cmd_struct {
 
 /* mutex and spinlock in core, first define first lock */
 static DEFINE_MUTEX(cmdq_clock_mutex);
-static DEFINE_MUTEX(cmdq_res_mutex);
+static __maybe_unused DEFINE_MUTEX(cmdq_res_mutex);
 static DEFINE_MUTEX(cmdq_handle_list_mutex);
 static DEFINE_MUTEX(cmdq_thread_mutex);
 static DEFINE_MUTEX(cmdq_inst_check_mutex);

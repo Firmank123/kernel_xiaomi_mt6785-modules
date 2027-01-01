@@ -203,8 +203,7 @@ static enum hrtimer_restart vpu_profile_polling(struct hrtimer *timer)
 
 static int vpu_profile_timer_start(void)
 {
-	hrtimer_init(&hr_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	hr_timer.function = vpu_profile_polling;
+	hrtimer_setup(&hr_timer, vpu_profile_polling, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	hrtimer_start(&hr_timer, ns_to_ktime(DEFAULT_POLLING_PERIOD_NS),
 			HRTIMER_MODE_REL);
 	return 0;
