@@ -442,8 +442,8 @@ static int aw8622_state_init(struct aw8622_haptic *haptic) {
 static int aw8622_set_pwm_defalut_state(struct aw8622_haptic *haptic)
 {
 	int err = 0;
-	pr_info("%s\n",__func__);
-	pr_info("%s pwm call  mt_pwm_disable", __func__);
+	pr_debug("%s\n",__func__);
+	pr_debug("%s pwm call  mt_pwm_disable", __func__);
 	mt_pwm_disable(aw8622_pwm_old_mode_config.pwm_no, aw8622_pwm_old_mode_config.pmic_pad);
 	mt_pwm_clk_sel_hal(aw8622_pwm_old_mode_config.pwm_no, CLK_26M);
 	aw8622_pwm_old_mode_config.clk_div = CLK_DIV1;
@@ -549,7 +549,7 @@ static enum hrtimer_restart aw8622_haptic_timer_func(struct hrtimer *timer)
 	struct aw8622_haptic *haptic = container_of(timer, struct aw8622_haptic,
 					     timer);
 
-	pr_info("%s enter\n", __func__);
+	pr_debug("%s enter\n", __func__);
 	queue_work(haptic->aw8622_wq,&haptic->stop_play_work);
 
 	return HRTIMER_NORESTART;

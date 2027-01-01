@@ -87,7 +87,7 @@ void mtk_check_ta_status(struct mtk_charger *info)
 	if (info->protocol_state == FIRST_HANDSHAKE ||
 		(info->wait_times > 0 && !info->select_adapter)) {
 		state = mtk_adapter_switch_control(info);
-		adapter_switch_err("%s ret_ta_switch:%d, prtocol_state:%d\n",
+		adapter_switch_dbg("%s ret_ta_switch:%d, prtocol_state:%d\n",
 			__func__, state, info->protocol_state);
 		mtk_selected_adapter_ready(info);
 	}
@@ -219,7 +219,7 @@ int mtk_adapter_switch_control(struct mtk_charger *info)
 	break;
 	}
 
-	adapter_switch_err("%s pd_type:%d, ufcs_type:%d, ret:%d, state: %d, set_pri:%d, cnt:%d\n"
+	adapter_switch_dbg("%s pd_type:%d, ufcs_type:%d, ret:%d, state: %d, set_pri:%d, cnt:%d\n"
 		, __func__, info->ta_status[PD], info->ta_status[UFCS], ret
 		, info->protocol_state, info->setting.adapter_priority, info->wait_times);
 

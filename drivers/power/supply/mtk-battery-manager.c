@@ -787,7 +787,7 @@ static void bm_update_status(struct mtk_battery_manager *bm)
 		car1 = gauge_get_int_property(bm->gm1,
 				GAUGE_PROP_COULOMB);
 
-		pr_err("[%s] uisoc:%d %d soc:%d vbat:%d ibat:%d car:%d\n", __func__,
+		pr_debug("[%s] uisoc:%d %d soc:%d vbat:%d ibat:%d car:%d\n", __func__,
 			bm->uisoc, bm->gm1->ui_soc,
 			bm->gm1->soc,
 			vbat1, ibat1, car1);

@@ -359,7 +359,7 @@ int wakeup_fg_algo(struct mtk_battery *gm, unsigned int flow_state)
 
 bool is_recovery_mode(struct mtk_battery *gm)
 {
-	bm_err(gm, "%s, bootmdoe = %d\n", __func__, gm->bootmode);
+	bm_debug(gm, "%s, bootmdoe = %d\n", __func__, gm->bootmode);
 
 	/* RECOVERY_BOOT */
 	if (gm->bootmode == 2)

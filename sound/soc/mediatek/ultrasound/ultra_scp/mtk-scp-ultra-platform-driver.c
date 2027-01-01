@@ -227,10 +227,10 @@ int notify_ultra_afe_hw_free_event(struct notifier_block *nb, unsigned long even
 	struct mtk_base_scp_ultra *scp_ultra = get_scp_ultra_base();
 
 	if (event == NOTIFIER_ULTRA_AFE_HW_FREE) {
-		pr_info("%s(), ultra received afe hw free event.\n", __func__);
+		pr_debug("%s(), ultra received afe hw free event.\n", __func__);
 		if ((scp_ultra->usnd_state == SCP_ULTRA_STATE_OFF) ||
 				(scp_ultra->usnd_state == SCP_ULTRA_STATE_STOP)) {
-			pr_info("%s(), ultra already stopped, do nothing.\n", __func__);
+			pr_debug("%s(), ultra already stopped, do nothing.\n", __func__);
 			return status;
 		}
 		if (ultra_stop_memif_and_irq(scp_ultra) == 0) {
@@ -503,7 +503,7 @@ static int mtk_scp_ultra_engine_state_set(struct snd_kcontrol *kcontrol,
 	scp_ultra->usnd_state = val;
 	ultra_mem->ultra_dl_memif_id = scp_ultra_memif_dl_id;
 	ultra_mem->ultra_ul_memif_id = scp_ultra_memif_ul_id;
-	pr_info("%s() new state=%d, memdl=%d, memul=%d\n",
+	pr_debug("%s() new state=%d, memdl=%d, memul=%d\n",
 		__func__, scp_ultra->usnd_state,
 		scp_ultra_memif_dl_id,
 		scp_ultra_memif_ul_id);

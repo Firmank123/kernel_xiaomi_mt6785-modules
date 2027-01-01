@@ -284,7 +284,7 @@ int battery_set_property(struct mtk_battery *gm, enum battery_property bp,
 
 bool is_kernel_power_off_charging(struct mtk_battery *gm)
 {
-	pr_err("%s, bootmdoe = %u\n", __func__,gm->bootmode);
+	pr_debug("%s, bootmdoe = %u\n", __func__, gm->bootmode);
 
 	/* KERNEL_POWER_OFF_CHARGING_BOOT */
 	if (gm->bootmode == 8)

@@ -2293,7 +2293,7 @@ static int mt6360_i2c_suspend(struct device *dev)
 	struct mt6360_chip *chip = dev_get_drvdata(dev);
 	int ret;
 
-	dev_info(dev, "%s irq_gpio = %d\n",
+	dev_dbg(dev, "%s irq_gpio = %d\n",
 		      __func__, gpio_get_value(chip->irq_gpio));
 
 	mutex_lock(&chip->irq_lock);
@@ -2320,7 +2320,7 @@ static int mt6360_i2c_resume(struct device *dev)
 {
 	struct mt6360_chip *chip = dev_get_drvdata(dev);
 
-	dev_info(dev, "%s irq_gpio = %d\n",
+	dev_dbg(dev, "%s irq_gpio = %d\n",
 		      __func__, gpio_get_value(chip->irq_gpio));
 
 	tcpm_resume(chip->tcpc);

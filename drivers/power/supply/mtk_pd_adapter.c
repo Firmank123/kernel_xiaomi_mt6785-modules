@@ -163,13 +163,13 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 	int idx = pd_nb - info->pd_nb;
 	uint8_t old_state = TYPEC_UNATTACHED, new_state = TYPEC_UNATTACHED;
 
-	dev_info(info->dev, "%s event = %lu, idx = %d\n", __func__, event, idx);
+	dev_dbg(info->dev, "%s event = %lu, idx = %d\n", __func__, event, idx);
 
 	switch (event) {
 	case TCP_NOTIFY_PD_STATE:
 		if (noti->pd_state.connected == PD_CONNECT_NEW_SRC_CAP)
 			break;
-		dev_info(info->dev, "%s pd state = %d\n",
+		dev_dbg(info->dev, "%s pd state = %d\n",
 				    __func__, noti->pd_state.connected);
 		mutex_lock(&info->idx_lock);
 		if (noti->pd_state.connected >= ARRAY_SIZE(pd_connect_tbl))
@@ -207,7 +207,7 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 					 &noti->wd_status.water_detected);
 		break;
 	case TCP_NOTIFY_SINK_VBUS:
-		dev_info(info->dev, "%s: sink vbus mv:%d, ma:%d, type:%d\n",
+		dev_dbg(info->dev, "%s: sink vbus mv:%d, ma:%d, type:%d\n",
 			__func__, noti->vbus_state.mv, noti->vbus_state.ma,
 			noti->vbus_state.type);
 		if (noti->vbus_state.type & TCP_VBUS_CTRL_PD_DETECT)

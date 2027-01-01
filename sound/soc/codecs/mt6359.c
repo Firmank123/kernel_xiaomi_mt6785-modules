@@ -1820,7 +1820,7 @@ static int mt_adc_clk_gen_event(struct snd_soc_dapm_widget *w,
 	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
-	dev_info(priv->dev, "%s(), event 0x%x, vow_enable %d\n",
+	dev_dbg(priv->dev, "%s(), event 0x%x, vow_enable %d\n",
 		 __func__, event, priv->vow_enable);
 
 	switch (event) {
@@ -1875,7 +1875,7 @@ static int mt_dcc_clk_event(struct snd_soc_dapm_widget *w,
 	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
-	dev_info(priv->dev, "%s(), event 0x%x\n", __func__, event);
+	dev_dbg(priv->dev, "%s(), event 0x%x\n", __func__, event);
 
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
@@ -1915,7 +1915,7 @@ static int mt_mic_bias_0_event(struct snd_soc_dapm_widget *w,
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	unsigned int mic_type = priv->mux_select[MUX_MIC_TYPE_0];
 
-	dev_info(priv->dev, "%s(), event 0x%x, mic_type %d, vow_enable: %d\n",
+	dev_dbg(priv->dev, "%s(), event 0x%x, mic_type %d, vow_enable: %d\n",
 		 __func__, event, mic_type, priv->vow_enable);
 
 	switch (event) {
@@ -1967,7 +1967,7 @@ static int mt_mic_bias_1_event(struct snd_soc_dapm_widget *w,
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	unsigned int mic_type = priv->mux_select[MUX_MIC_TYPE_1];
 
-	dev_info(priv->dev, "%s(), event 0x%x, mic_type %d, vow_enable: %d\n",
+	dev_dbg(priv->dev, "%s(), event 0x%x, mic_type %d, vow_enable: %d\n",
 		 __func__, event, mic_type, priv->vow_enable);
 
 	switch (event) {
@@ -2001,7 +2001,7 @@ static int mt_mic_bias_2_event(struct snd_soc_dapm_widget *w,
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	unsigned int mic_type = priv->mux_select[MUX_MIC_TYPE_2];
 
-	dev_info(priv->dev, "%s(), event 0x%x, mic_type %d, vow_enable: %d\n",
+	dev_dbg(priv->dev, "%s(), event 0x%x, mic_type %d, vow_enable: %d\n",
 		 __func__, event, mic_type, priv->vow_enable);
 
 	switch (event) {
@@ -2052,7 +2052,7 @@ static int mt_vow_aud_lpw_event(struct snd_soc_dapm_widget *w,
 	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
-	dev_info(priv->dev, "%s(), event 0x%x, single mic select: %d, vow_channel: %d\n",
+	dev_dbg(priv->dev, "%s(), event 0x%x, single mic select: %d, vow_channel: %d\n",
 		 __func__, event, priv->vow_single_mic_select, priv->vow_channel);
 
 	switch (event) {
@@ -2256,7 +2256,7 @@ static int mt_vow_periodic_cfg_event(struct snd_soc_dapm_widget *w,
 	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
-	dev_info(priv->dev, "%s(), event 0x%x\n", __func__, event);
+	dev_dbg(priv->dev, "%s(), event 0x%x\n", __func__, event);
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMU:
 		/* Periodic On/Off */

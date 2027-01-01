@@ -17,7 +17,7 @@
 /*****************************************************************************
  * VOW Type Define
  *****************************************************************************/
-#define DEBUG_VOWDRV 1
+#define DEBUG_VOWDRV 0
 
 #if DEBUG_VOWDRV
 #define VOWDRV_DEBUG(format, args...) pr_info(format, ##args)
