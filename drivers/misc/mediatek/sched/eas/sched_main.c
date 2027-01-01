@@ -224,7 +224,7 @@ void mtk_check_d_tasks(void *data, struct task_struct *p,
 {
 	unsigned long pending_stime = 0;
 	unsigned long switch_count = p->nvcsw + p->nivcsw;
-	struct mig_task_struct *migts = &((struct mtk_task *)p->android_vendor_data1)->mig_task;
+	struct mig_task_struct *migts = &mtk_get_task_data(p)->mig_task;
 	struct cpumask cpus;
 	struct set_affinity_pending *my_pending = NULL;
 	struct task_struct *dest_task;
@@ -296,7 +296,7 @@ void mtk_setscheduler_uclamp(void *data, struct task_struct *tsk,
 		task_cpu(tsk), task_on_rq_queued(tsk), clamp_id, value);
 }
 
-static void mtk_sched_pelt_multiplier(void *data, unsigned int old_pelt,
+static void __maybe_unused mtk_sched_pelt_multiplier(void *data, unsigned int old_pelt,
 				      unsigned int new_pelt, int *ret)
 {
 	int pelt_weight __maybe_unused = 0, pelt_sum __maybe_unused = 0;
@@ -385,7 +385,7 @@ static void mtk_post_init_entity_util_avg(void *data, struct sched_entity *se)
 static void mtk_set_cpus_allowed_ptr(void *data, struct task_struct *p,
 	struct affinity_context *ctx, bool *skip_user_ptr)
 {
-	struct cpumask *kernel_allowed_mask = &((struct mtk_task *) p->android_vendor_data1)->kernel_allowed_mask;
+	struct cpumask *kernel_allowed_mask = &mtk_get_task_data(p)->kernel_allowed_mask;
 	struct rq *rq = task_rq(p);
 	cpumask_t new_mask;
 
@@ -986,13 +986,29 @@ void exit_flt_platform(void)
 }
 #endif
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+static void mtk_free_task_vendor_data(void *unused, struct task_struct *p)
+{
+	struct mtk_task *mt = (struct mtk_task *)(unsigned long)xchg(&p->android_vendor_data1[0], 0);
+
+	kfree(mt);
+}
+#endif
+
 static int __init mtk_scheduler_init(void)
 {
 	struct proc_dir_entry *pe, *parent;
 	int ret = 0;
 
 	/* compile time checks for vendor data size */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	MTK_VENDOR_DATA_SIZE_TEST(struct mtk_task, struct task_struct);
+#else
+	MTK_VENDOR_DATA_SIZE_TEST(struct mtk_task *, struct task_struct);
+	ret = register_trace_android_vh_free_task(mtk_free_task_vendor_data, NULL);
+	if (ret)
+		pr_info("register free_task hook failed, returned %d\n", ret);
+#endif
 	MTK_VENDOR_DATA_SIZE_TEST(struct mtk_tg, struct task_group);
 
 	/* build cpu_array for hints-based gear search*/
@@ -1061,20 +1077,24 @@ static int __init mtk_scheduler_init(void)
 	if (ret)
 		return ret;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ret = register_trace_android_rvh_find_busiest_group(
 			mtk_find_busiest_group, NULL);
 	if (ret)
 		pr_info("register android_rvh_find_busiest_group failed\n");
+#endif
 
 	ret = register_trace_android_rvh_can_migrate_task(
 			mtk_can_migrate_task, NULL);
 	if (ret)
 		pr_info("register android_rvh_can_migrate_task failed\n");
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ret = register_trace_android_rvh_find_energy_efficient_cpu(
 			mtk_find_energy_efficient_cpu, NULL);
 	if (ret)
 		pr_info("register android_rvh_find_energy_efficient_cpu failed\n");
+#endif
 
 	ret = register_trace_android_rvh_cpu_overutilized(
 			mtk_cpu_overutilized, NULL);
@@ -1125,9 +1145,11 @@ static int __init mtk_scheduler_init(void)
 
 #endif
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ret = register_trace_android_rvh_cpu_util_cfs_boost(mtk_cpu_util_cfs_boost_hook, NULL);
 	if (ret)
 		pr_info("register mtk_cpu_util_cfs_boost_hook hooks failed, returned %d\n", ret);
+#endif
 
 	ret = register_trace_android_vh_scheduler_tick(hook_scheduler_tick, NULL);
 	if (ret)
@@ -1155,6 +1177,7 @@ static int __init mtk_scheduler_init(void)
 	if (ret)
 		pr_info("register find_lowest_rq hooks failed, returned %d\n", ret);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ret = register_trace_android_vh_sched_pelt_multiplier(mtk_sched_pelt_multiplier, NULL);
 	if (ret)
 		pr_info("register mtk_sched_pelt_multiplier hooks failed, returned %d\n", ret);
@@ -1162,6 +1185,7 @@ static int __init mtk_scheduler_init(void)
 	ret = register_trace_android_vh_dump_throttled_rt_tasks(throttled_rt_tasks_debug, NULL);
 	if (ret)
 		pr_info("register dump_throttled_rt_tasks hooks failed, returned %d\n", ret);
+#endif
 
 	ret = register_trace_android_rvh_post_init_entity_util_avg(
 		mtk_post_init_entity_util_avg, NULL);

@@ -182,7 +182,7 @@ void task_check_for_rotation(struct rq *src_rq)
 	int i, src_cpu = cpu_of(src_rq);
 	struct rq *dst_rq;
 	struct task_rotate_work *wr = NULL;
-	struct root_domain *rd = cpu_rq(smp_processor_id())->rd;
+	struct root_domain *rd __maybe_unused = cpu_rq(smp_processor_id())->rd;
 	int force = 0;
 	struct cpumask src_eff;
 	struct cpumask dst_eff;
@@ -206,10 +206,12 @@ void task_check_for_rotation(struct rq *src_rq)
 		return;
 	}
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	if (!(rd->android_vendor_data1)) {
 		irq_log_store();
 		return;
 	}
+#endif
 
 	irq_log_store();
 	wc = ktime_get_raw_ns();
@@ -235,7 +237,7 @@ void task_check_for_rotation(struct rq *src_rq)
 		if (dst_ls && !cpumask_test_cpu(src_cpu, &dst_eff))
 			continue;
 
-		rts = &((struct mtk_task *) rq->curr->android_vendor_data1)->rot_task;
+		rts = &mtk_get_task_data(rq->curr)->rot_task;
 		wait = wc - READ_ONCE(rts->ktime_ns);
 
 		if (wait > max_wait) {
@@ -273,7 +275,7 @@ void task_check_for_rotation(struct rq *src_rq)
 		if (dst_ls && !cpumask_test_cpu(src_cpu, &dst_eff))
 			continue;
 
-		rts = &((struct mtk_task *) rq->curr->android_vendor_data1)->rot_task;
+		rts = &mtk_get_task_data(rq->curr)->rot_task;
 		run = wc - READ_ONCE(rts->ktime_ns);
 
 		if (run < TASK_ROTATION_THRESHOLD_NS)
@@ -368,7 +370,7 @@ EXPORT_SYMBOL_GPL(set_big_task_rotation);
 void rotat_after_enqueue_task(void __always_unused *data, struct rq *rq,
 				struct task_struct *p)
 {
-	struct rot_task_struct *rts = &((struct mtk_task *)p->android_vendor_data1)->rot_task;
+	struct rot_task_struct *rts = &mtk_get_task_data(p)->rot_task;
 
 	WRITE_ONCE(rts->ktime_ns, ktime_get_raw_ns());
 }
@@ -376,7 +378,7 @@ void rotat_after_enqueue_task(void __always_unused *data, struct rq *rq,
 void rotat_task_stats(void __always_unused *data,
 				struct task_struct *p)
 {
-	struct rot_task_struct *rts = &((struct mtk_task *)p->android_vendor_data1)->rot_task;
+	struct rot_task_struct *rts = &mtk_get_task_data(p)->rot_task;
 
 	if (!get_eas_hook())
 		return;
@@ -385,9 +387,9 @@ void rotat_task_stats(void __always_unused *data,
 }
 
 void rotat_task_newtask(void __always_unused *data,
-				struct task_struct *p, unsigned long clone_flags)
+				struct task_struct *p, u64 clone_flags)
 {
-	struct rot_task_struct *rts = &((struct mtk_task *)p->android_vendor_data1)->rot_task;
+	struct rot_task_struct *rts = &mtk_get_task_data(p)->rot_task;
 
 	if (!get_eas_hook())
 		return;

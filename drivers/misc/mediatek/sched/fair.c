@@ -69,8 +69,13 @@ MODULE_LICENSE("GPL");
 /* Runqueue only has SCHED_IDLE tasks enqueued */
 static int sched_idle_rq(struct rq *rq)
 {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	return unlikely(rq->nr_running == rq->cfs.idle_h_nr_running &&
 			rq->nr_running);
+#else
+	return unlikely(rq->nr_running == rq->cfs.h_nr_idle &&
+			rq->nr_running);
+#endif
 }
 
 #ifdef CONFIG_SMP
@@ -364,8 +369,8 @@ static inline void eenv_init(struct energy_env *eenv, struct task_struct *p,
 		pd_idx = cpu = cpumask_first(cpus);
 		eenv->gear_idx = topology_cluster_id(pd_idx);
 		cpu_thermal_cap = arch_scale_cpu_capacity(cpu);
-		/* copy arch_scale_thermal_pressure() code and add read_once to avoid data-racing */
-		cpu_thermal_cap -= READ_ONCE(per_cpu(thermal_pressure, cpu));
+		/* copy arch_scale_hw_pressure() code and add read_once to avoid data-racing */
+		cpu_thermal_cap -= READ_ONCE(per_cpu(hw_pressure, cpu));
 
 		eenv->pds_cpu_cap[pd_idx] = cpu_thermal_cap;
 		eenv->pds_cap[pd_idx] = 0;
@@ -699,6 +704,7 @@ unsigned int get_uclamp_min_ls(void)
 }
 EXPORT_SYMBOL_GPL(get_uclamp_min_ls);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 /*
  * attach_task() -- attach the task detached by detach_task() to its new rq.
  */
@@ -724,12 +730,12 @@ static void attach_one_task(struct rq *rq, struct task_struct *p)
 	attach_task(rq, p);
 	rq_unlock(rq, &rf);
 }
+#endif
 
 #if IS_ENABLED(CONFIG_MTK_EAS)
 static void __sched_fork_init(struct task_struct *p)
 {
-	struct soft_affinity_task *sa_task = &((struct mtk_task *)
-		p->android_vendor_data1)->sa_task;
+	struct soft_affinity_task *sa_task = &mtk_get_task_data(p)->sa_task;
 
 	sa_task->latency_sensitive = false;
 	cpumask_copy(&sa_task->soft_cpumask, cpu_possible_mask);
@@ -758,10 +764,12 @@ void init_task_soft_affinity(void)
 		pr_info("register sched_fork_init hooks failed, returned %d\n", ret);
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static inline struct task_group *css_tg(struct cgroup_subsys_state *css)
 {
 	return css ? container_of(css, struct task_group, css) : NULL;
 }
+#endif
 
 void _init_tg_mask(struct cgroup_subsys_state *css)
 {
@@ -934,7 +942,7 @@ void set_task_ls(int pid)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		sa_task = &((struct mtk_task *) p->android_vendor_data1)->sa_task;
+		sa_task = &mtk_get_task_data(p)->sa_task;
 		sa_task->latency_sensitive = true;
 		put_task_struct(p);
 	}
@@ -951,7 +959,7 @@ void unset_task_ls(int pid)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		sa_task = &((struct mtk_task *) p->android_vendor_data1)->sa_task;
+		sa_task = &mtk_get_task_data(p)->sa_task;
 		sa_task->latency_sensitive = false;
 		put_task_struct(p);
 	}
@@ -969,7 +977,7 @@ void set_task_ls_prefer_cpus(int pid, unsigned int cpumask_val)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		sa_task = &((struct mtk_task *) p->android_vendor_data1)->sa_task;
+		sa_task = &mtk_get_task_data(p)->sa_task;
 		sa_task->latency_sensitive = true;
 		cpumask_copy(&sa_task->soft_cpumask, to_cpumask(&cpumask_ulval));
 		put_task_struct(p);
@@ -988,7 +996,7 @@ void unset_task_ls_prefer_cpus(int pid)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		sa_task = &((struct mtk_task *) p->android_vendor_data1)->sa_task;
+		sa_task = &mtk_get_task_data(p)->sa_task;
 		sa_task->latency_sensitive = false;
 		cpumask_copy(&sa_task->soft_cpumask, to_cpumask(&cpumask_ulval));
 		put_task_struct(p);
@@ -1035,7 +1043,7 @@ inline bool is_task_latency_sensitive(struct task_struct *p)
 	struct soft_affinity_task *sa_task;
 	bool latency_sensitive = false;
 
-	sa_task = &((struct mtk_task *) p->android_vendor_data1)->sa_task;
+	sa_task = &mtk_get_task_data(p)->sa_task;
 	rcu_read_lock();
 	latency_sensitive = sa_task->latency_sensitive || is_task_ls_uclamp(p);
 	rcu_read_unlock();
@@ -1062,7 +1070,7 @@ inline void compute_effective_softmask(struct task_struct *p,
 	tg = container_of(css, struct task_group, css);
 	tg_mask = &((struct mtk_tg *) tg->android_vendor_data1)->sa_tg.soft_cpumask;
 
-	task_mask = &((struct mtk_task *) p->android_vendor_data1)->sa_task.soft_cpumask;
+	task_mask = &mtk_get_task_data(p)->sa_task.soft_cpumask;
 
 	if (!cpumask_and(dst_mask, task_mask, tg_mask)) {
 		cpumask_copy(dst_mask, tg_mask);
@@ -1216,7 +1224,7 @@ static unsigned long cpu_load(struct rq *rq)
 	return cfs_rq_load_avg(&rq->cfs);
 }
 
-#if IS_ENABLED(CONFIG_FAIR_GROUP_SCHED)
+#if IS_ENABLED(CONFIG_FAIR_GROUP_SCHED) && LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static void update_cfs_rq_h_load(struct cfs_rq *cfs_rq)
 {
 	struct rq *rq = rq_of(cfs_rq);
@@ -1259,10 +1267,12 @@ unsigned long task_h_load(struct task_struct *p)
 			cfs_rq_load_avg(cfs_rq) + 1);
 }
 #else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static unsigned long task_h_load(struct task_struct *p)
 {
 	return p->se.avg.load_avg;
 }
+#endif
 #endif
 
 static int mtk_wake_affine_weight(struct task_struct *p, int this_cpu, int prev_cpu, int sync)
@@ -1284,7 +1294,11 @@ static int mtk_wake_affine_weight(struct task_struct *p, int this_cpu, int prev_
 	this_eff_load = cpu_load(cpu_rq(this_cpu));
 
 	if (sync) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		unsigned long current_load = task_h_load(current);
+#else
+		unsigned long current_load = mtk_task_h_load(current);
+#endif
 
 		if (current_load > this_eff_load)
 			return this_cpu;
@@ -1292,7 +1306,11 @@ static int mtk_wake_affine_weight(struct task_struct *p, int this_cpu, int prev_
 		this_eff_load -= current_load;
 	}
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	task_load = task_h_load(p);
+#else
+	task_load = mtk_task_h_load(p);
+#endif
 
 	this_eff_load += task_load;
 	if (sched_feat(WA_BIAS))
@@ -1399,7 +1417,7 @@ static inline bool task_can_skip_this_cpu(struct task_struct *p, unsigned long p
 {
 	bool cpu_in_bcpus;
 	unsigned long task_util;
-	struct task_gear_hints *ghts = &((struct mtk_task *) p->android_vendor_data1)->gear_hints;
+	struct task_gear_hints *ghts = &mtk_get_task_data(p)->gear_hints;
 
 	if (prio_is_vip(vip_prio, NOT_VIP))
 		return 0;
@@ -1451,7 +1469,7 @@ void init_gear_hints(void)
 
 void __set_gear_indices(struct task_struct *p, int gear_start, int num_gear, int reverse)
 {
-	struct task_gear_hints *ghts = &((struct mtk_task *) p->android_vendor_data1)->gear_hints;
+	struct task_gear_hints *ghts = &mtk_get_task_data(p)->gear_hints;
 
 	ghts->gear_start = gear_start;
 	ghts->num_gear   = num_gear;
@@ -1521,7 +1539,7 @@ EXPORT_SYMBOL_GPL(unset_gear_indices);
 
 void __get_gear_indices(struct task_struct *p, int *gear_start, int *num_gear, int *reverse)
 {
-	struct task_gear_hints *ghts = &((struct mtk_task *) p->android_vendor_data1)->gear_hints;
+	struct task_gear_hints *ghts = &mtk_get_task_data(p)->gear_hints;
 
 	*gear_start = ghts->gear_start;
 	*num_gear = ghts->num_gear;
@@ -1738,7 +1756,7 @@ inline int util_fits_capacity(unsigned long util, unsigned long uclamp_min,
 
 	/* Change fit status from 1 to -1 only if uclamp min raise util. */
 	uclamp_min = min(uclamp_min, uclamp_max);
-	capacity_orig_thermal = min(cap_after_ceiling, (capacity_orig - arch_scale_thermal_pressure(cpu)));
+	capacity_orig_thermal = min(cap_after_ceiling, (capacity_orig - arch_scale_hw_pressure(cpu)));
 	if (fit && (util < uclamp_min) && (uclamp_min > capacity_orig_thermal))
 		fit = -1;
 
@@ -1780,7 +1798,7 @@ inline int util_fits_capacity(unsigned long util, unsigned long uclamp_min,
 	fit = fits_capacity(util, capacity, sugov_margin);
 
 	/* Change fit status from 0 to 1 only if uclamp max restrict util. */
-	capacity_orig_thermal = (capacity_orig - arch_scale_thermal_pressure(cpu));
+	capacity_orig_thermal = (capacity_orig - arch_scale_hw_pressure(cpu));
 	uclamp_max_fits = (capacity_orig == SCHED_CAPACITY_SCALE) && (uclamp_max == SCHED_CAPACITY_SCALE);
 	uclamp_max_fits = !uclamp_max_fits && (uclamp_max <= capacity_orig);
 	fit = fit || uclamp_max_fits;
@@ -1813,7 +1831,7 @@ void mtk_get_gear_indicies(struct task_struct *p, int *order_index, int *end_ind
 		int *reverse)
 {
 	int i = 0;
-	struct task_gear_hints *ghts = &((struct mtk_task *) p->android_vendor_data1)->gear_hints;
+	struct task_gear_hints *ghts = &mtk_get_task_data(p)->gear_hints;
 	int max_num_gear = -1;
 
 	*order_index = 0;
@@ -2143,7 +2161,7 @@ void mtk_find_energy_efficient_cpu(void *data, struct task_struct *p, int prev_c
 	int vip_prio = NOT_VIP;
 	struct cpumask vip_candidate;
 #if IS_ENABLED(CONFIG_MTK_SCHED_VIP_TASK)
-	struct vip_task_struct *vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(p)->vip_task;
 
 	vip_prio = get_vip_task_prio(p);
 	is_vip = prio_is_vip(vip_prio, NOT_VIP);
@@ -2464,8 +2482,7 @@ done:
 				latency_sensitive, sync, &effective_softmask);
 	}
 	if (trace_sched_effective_mask_enabled()) {
-		struct soft_affinity_task *sa_task = &((struct mtk_task *)
-			p->android_vendor_data1)->sa_task;
+		struct soft_affinity_task *sa_task = &mtk_get_task_data(p)->sa_task;
 		struct cgroup_subsys_state *css = task_css(p, cpu_cgrp_id);
 		struct cpumask softmask;
 
@@ -2497,12 +2514,16 @@ static struct task_struct *detach_a_hint_task(struct rq *src_rq, int dst_cpu)
 	unsigned int task_util;
 	bool latency_sensitive = false, in_many_heavy_tasks;
 	struct cpumask effective_softmask;
-	struct root_domain *rd = cpu_rq(smp_processor_id())->rd;
+	struct root_domain *rd __maybe_unused = cpu_rq(smp_processor_id())->rd;
 
 	lockdep_assert_rq_held(src_rq);
 
 	rcu_read_lock();
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	in_many_heavy_tasks = rd->android_vendor_data1;
+#else
+	in_many_heavy_tasks = false;
+#endif
 	src_capacity = capacity_orig_of(src_rq->cpu);
 	dst_capacity = cpu_cap_ceiling(dst_cpu);
 	list_for_each_entry_reverse(p,
@@ -2513,6 +2534,12 @@ static struct task_struct *detach_a_hint_task(struct rq *src_rq, int dst_cpu)
 
 		if (task_on_cpu(src_rq, p))
 			continue;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+		if (p->se.sched_delayed || task_is_blocked(p) ||
+		    task_current_donor(src_rq, p))
+			continue;
+#endif
 
 		task_util = uclamp_task_util(p);
 
@@ -2567,6 +2594,12 @@ static int mtk_active_load_balance_cpu_stop(void *data)
 
 	if (!task_on_rq_queued(target_task))
 		goto out_unlock;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	if (target_task->se.sched_delayed || task_is_blocked(target_task) ||
+	    task_current_donor(busiest_rq, target_task))
+		goto out_unlock;
+#endif
 
 	if (!cpu_active(busiest_cpu) || !cpu_active(target_cpu))
 		goto out_unlock;
@@ -2684,7 +2717,13 @@ void try_to_pull_VVIP(int this_cpu, bool *had_pull_vvip, struct rq_flags *src_rf
 			if (src_rq->curr)
 				update_rq_clock(src_rq);
 			p = next_vip_runnable_in_cpu(src_rq, VVIP);
-			if (p && cpumask_test_cpu(this_cpu, p->cpus_ptr)) {
+			if (p && cpumask_test_cpu(this_cpu, p->cpus_ptr)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+			    && !p->se.sched_delayed && !task_is_blocked(p) &&
+			    !task_on_cpu(src_rq, p) &&
+			    !task_current_donor(src_rq, p)
+#endif
+			   ) {
 				deactivate_task(src_rq, p, DEQUEUE_NOCLOCK);
 				set_task_cpu(p, this_cpu);
 				rq_unlock_irqrestore(src_rq, src_rf);
@@ -2838,12 +2877,21 @@ out:
 	 * have been enqueued in the meantime. Since we're not going idle,
 	 * pretend we pulled a task.
 	 */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	if (this_rq->cfs.h_nr_running && !*pulled_task)
 		*pulled_task = 1;
 
 	/* Is there a task of a high priority class? */
 	if (this_rq->nr_running != this_rq->cfs.h_nr_running)
 		*pulled_task = -1;
+#else
+	if (this_rq->cfs.h_nr_queued && !*pulled_task)
+		*pulled_task = 1;
+
+	/* Is there a task of a high priority class? */
+	if (this_rq->nr_running != this_rq->cfs.h_nr_queued)
+		*pulled_task = -1;
+#endif
 
 	if (*pulled_task)
 		this_rq->idle_stamp = 0;

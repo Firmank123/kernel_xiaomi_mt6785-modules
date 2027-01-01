@@ -356,7 +356,7 @@ EXPORT_SYMBOL_GPL(prio_is_vip);
 
 bool task_is_vip(struct task_struct *p, int type)
 {
-	struct vip_task_struct *vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(p)->vip_task;
 
 	if (rt_task(p))
 		return false;
@@ -373,7 +373,7 @@ EXPORT_SYMBOL_GPL(task_is_vip);
 
 static inline unsigned int vip_task_limit(struct task_struct *p)
 {
-	struct vip_task_struct *vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(p)->vip_task;
 
 	return vts->throttle_time;
 }
@@ -446,7 +446,7 @@ static void insert_vip_task(struct rq *rq, struct vip_task_struct *vts,
 
 static void deactivate_vip_task(struct task_struct *p, struct rq *rq)
 {
-	struct vip_task_struct *vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(p)->vip_task;
 	struct vip_rq *vrq = &per_cpu(vip_rq, cpu_of(rq));
 	struct list_head *prev = vts->vip_list.prev;
 	struct list_head *next = vts->vip_list.next;
@@ -614,7 +614,7 @@ void set_task_vvip_and_throttle(int pid, unsigned int throttle_time)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->vvip = true;
 		vts->throttle_time = min(throttle_time * 1000000, VIP_TIME_LIMIT_MAX);
 		done = 1;
@@ -637,7 +637,7 @@ void set_task_vvip(int pid)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->vvip = true;
 		done = 1;
 		put_task_struct(p);
@@ -659,7 +659,7 @@ void unset_task_vvip(int pid)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->vvip = false;
 		vts->throttle_time = VIP_TIME_LIMIT_DEFAULT;
 		done = 1;
@@ -685,7 +685,7 @@ void set_task_priority_based_vip_and_throttle(int pid, int prio, unsigned int th
 	prio = clamp(prio, MIN_PRIORITY_BASED_VIP, MAX_PRIORITY_BASED_VIP);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->priority_based_prio = prio;
 		vts->throttle_time = min(throttle_time * 1000000, VIP_TIME_LIMIT_MAX);
 		done = 1;
@@ -709,7 +709,7 @@ void set_task_priority_based_vip(int pid, int prio)
 	prio = clamp(prio, MIN_PRIORITY_BASED_VIP, MAX_PRIORITY_BASED_VIP);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->priority_based_prio = prio;
 		done = 1;
 		put_task_struct(p);
@@ -731,7 +731,7 @@ void unset_task_priority_based_vip(int pid)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->priority_based_prio = NOT_VIP;
 		vts->throttle_time = VIP_TIME_LIMIT_DEFAULT;
 		done = 1;
@@ -754,9 +754,9 @@ void set_tgid_basic_vip(int tgid)
 	rcu_read_lock();
 	group_leader = find_task_by_vpid(tgid);
 	if (group_leader) {
-		list_for_each_entry(p, &group_leader->thread_group, thread_group) {
+		for_each_thread(group_leader, p) {
 			get_task_struct(p);
-			vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+			vts = &mtk_get_task_data(p)->vip_task;
 			vts->basic_vip = true;
 			put_task_struct(p);
 		}
@@ -773,9 +773,9 @@ void unset_tgid_basic_vip(int tgid)
 	rcu_read_lock();
 	group_leader = find_task_by_vpid(tgid);
 	if (group_leader) {
-		list_for_each_entry(p, &group_leader->thread_group, thread_group) {
+		for_each_thread(group_leader, p) {
 			get_task_struct(p);
-			vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+			vts = &mtk_get_task_data(p)->vip_task;
 			vts->basic_vip = false;
 			put_task_struct(p);
 		}
@@ -883,7 +883,7 @@ void set_task_basic_vip_and_throttle(int pid, unsigned int throttle_time)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->basic_vip = true;
 		vts->throttle_time = min(throttle_time * 1000000, VIP_TIME_LIMIT_MAX);
 		done = 1;
@@ -906,7 +906,7 @@ void set_task_basic_vip(int pid)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->basic_vip = true;
 		done = 1;
 		put_task_struct(p);
@@ -928,7 +928,7 @@ void unset_task_basic_vip(int pid)
 	p = find_task_by_vpid(pid);
 	if (p) {
 		get_task_struct(p);
-		vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+		vts = &mtk_get_task_data(p)->vip_task;
 		vts->basic_vip = false;
 		vts->throttle_time = VIP_TIME_LIMIT_DEFAULT;
 		done = 1;
@@ -949,7 +949,7 @@ EXPORT_SYMBOL(unset_task_basic_vip);
 inline int get_vip_task_prio(struct task_struct *p)
 {
 	int vip_prio = NOT_VIP;
-	struct vip_task_struct *vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(p)->vip_task;
 
 	if (rt_task(p))
 		return NOT_VIP;
@@ -982,7 +982,7 @@ EXPORT_SYMBOL_GPL(get_vip_task_prio);
 
 void vip_enqueue_task(struct rq *rq, struct task_struct *p)
 {
-	struct vip_task_struct *vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(p)->vip_task;
 	int vip_prio = get_vip_task_prio(p);
 
 	if (unlikely(!vip_enable))
@@ -1019,7 +1019,7 @@ void vip_enqueue_task(struct rq *rq, struct task_struct *p)
  */
 static void account_vip_runtime(struct rq *rq, struct task_struct *curr)
 {
-	struct vip_task_struct *vts = &((struct mtk_task *) curr->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(curr)->vip_task;
 	struct vip_rq *vrq = &per_cpu(vip_rq, cpu_of(rq));
 	s64 delta;
 	unsigned int limit;
@@ -1081,13 +1081,13 @@ void vip_check_preempt_wakeup(void *unused, struct rq *rq, struct task_struct *p
 				int next_buddy_marked)
 {
 	struct vip_rq *vrq = &per_cpu(vip_rq, cpu_of(rq));
-	struct vip_task_struct *vts_p = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts_p = &mtk_get_task_data(p)->vip_task;
 	struct task_struct *c = rq->curr;
 	struct vip_task_struct *vts_c;
 	bool resched = false;
 	bool p_is_vip, curr_is_vip;
 
-	vts_c = &((struct mtk_task *) rq->curr->android_vendor_data1)->vip_task;
+	vts_c = &mtk_get_task_data(rq->curr)->vip_task;
 
 	if (unlikely(!vip_enable))
 		return;
@@ -1133,7 +1133,7 @@ void vip_cfs_tick(struct rq *rq)
 	struct vip_task_struct *vts;
 	struct rq_flags rf;
 
-	vts = &((struct mtk_task *) rq->curr->android_vendor_data1)->vip_task;
+	vts = &mtk_get_task_data(rq->curr)->vip_task;
 
 	if (unlikely(!vip_enable))
 		return;
@@ -1147,7 +1147,11 @@ void vip_cfs_tick(struct rq *rq)
 	 * If the current is not VIP means, we have to re-schedule to
 	 * see if we can run any other task including VIP tasks.
 	 */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	if ((vrq->vip_tasks.next != &vts->vip_list) && rq->cfs.h_nr_running > 1)
+#else
+	if ((vrq->vip_tasks.next != &vts->vip_list) && rq->cfs.h_nr_queued > 1)
+#endif
 		resched_curr(rq);
 
 out:
@@ -1180,7 +1184,9 @@ void vip_scheduler_tick(void *unused, struct rq *rq)
 	for (; se; se = NULL)
 #endif
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 extern void set_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *se);
+#endif
 void vip_replace_next_task_fair(void *unused, struct rq *rq, struct task_struct **p,
 				struct sched_entity **se, bool *repick, bool simple,
 				struct task_struct *prev)
@@ -1208,15 +1214,22 @@ void vip_replace_next_task_fair(void *unused, struct rq *rq, struct task_struct 
 	*repick = true;
 
 	if (simple) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		for_each_sched_entity((*se))
 			set_next_entity(cfs_rq_of(*se), *se);
+#endif
 	}
 }
 
 __no_kcsan
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 void vip_dequeue_task(void *unused, struct rq *rq, struct task_struct *p, int flags)
+#else
+void vip_dequeue_task(void *unused, struct rq *rq, struct task_struct *p, int flags,
+		      bool *dequeue_task_result)
+#endif
 {
-	struct vip_task_struct *vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(p)->vip_task;
 
 	if (unlikely(!vip_enable))
 		return;
@@ -1242,7 +1255,7 @@ inline bool vip_fair_task(struct task_struct *p)
 
 void init_vip_task_struct(struct task_struct *p)
 {
-	struct vip_task_struct *vts = &((struct mtk_task *) p->android_vendor_data1)->vip_task;
+	struct vip_task_struct *vts = &mtk_get_task_data(p)->vip_task;
 
 	INIT_LIST_HEAD(&vts->vip_list);
 	vts->sum_exec_snapshot = 0;
@@ -1257,7 +1270,7 @@ void init_vip_task_struct(struct task_struct *p)
 
 void init_task_gear_hints(struct task_struct *p)
 {
-	struct task_gear_hints *ghts = &((struct mtk_task *) p->android_vendor_data1)->gear_hints;
+	struct task_gear_hints *ghts = &mtk_get_task_data(p)->gear_hints;
 
 	ghts->gear_start = GEAR_HINT_UNSET;
 	ghts->num_gear   = GEAR_HINT_UNSET;
@@ -1311,7 +1324,7 @@ void vip_push_runnable(struct rq *src_rq)
 	if (cpumask_weight(task_to_pushed->cpus_ptr) <= 1)
 		goto put_task;
 
-	vts = &((struct mtk_task *) task_to_pushed->android_vendor_data1)->vip_task;
+	vts = &mtk_get_task_data(task_to_pushed)->vip_task;
 	vts->faster_compute_eng = true;
 	mtk_find_energy_efficient_cpu(NULL, task_to_pushed, this_cpu, 0, &new_cpu);
 
@@ -1332,6 +1345,13 @@ void vip_push_runnable(struct rq *src_rq)
 		(!task_on_rq_queued(task_to_pushed)))
 		goto unlock;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	if (task_to_pushed->se.sched_delayed || task_is_blocked(task_to_pushed) ||
+	    task_on_cpu(src_rq, task_to_pushed) ||
+	    task_current_donor(src_rq, task_to_pushed))
+		goto unlock;
+#endif
+
 	/* de-queue from curr rq */
 	update_rq_clock(src_rq);
 
@@ -1345,7 +1365,11 @@ void vip_push_runnable(struct rq *src_rq)
 	update_rq_clock(dst_rq);
 	lockdep_assert_rq_held(dst_rq);
 	activate_task(dst_rq, task_to_pushed, ENQUEUE_NOCLOCK);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	check_preempt_curr(dst_rq, task_to_pushed, 0);
+#else
+	wakeup_preempt(dst_rq, task_to_pushed, 0);
+#endif
 
 	trace_sched_force_migrate(task_to_pushed, new_cpu, MIGR_SWITCH_PUSH_VIP);
 
@@ -1385,17 +1409,21 @@ void register_vip_hooks(void)
 	if (ret)
 		pr_info("register cpu_cgroup_online hooks failed, returned %d\n", ret);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ret = register_trace_android_rvh_check_preempt_wakeup(vip_check_preempt_wakeup, NULL);
 	if (ret)
 		pr_info("register check_preempt_wakeup hooks failed, returned %d\n", ret);
+#endif
 
 	ret = register_trace_android_vh_scheduler_tick(vip_scheduler_tick, NULL);
 	if (ret)
 		pr_info("register scheduler_tick failed\n");
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ret = register_trace_android_rvh_replace_next_task_fair(vip_replace_next_task_fair, NULL);
 	if (ret)
 		pr_info("register replace_next_task_fair hooks failed, returned %d\n", ret);
+#endif
 
 	ret = register_trace_android_rvh_after_dequeue_task(vip_dequeue_task, NULL);
 	if (ret)

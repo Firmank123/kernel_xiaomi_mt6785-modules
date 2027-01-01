@@ -3,6 +3,7 @@
  * Copyright (c) 2019 MediaTek Inc.
  */
 #include <linux/math64.h>
+#include <linux/platform_device.h>
 #include <linux/module.h>
 #include <linux/sched/cputime.h>
 #include <linux/of_platform.h>
@@ -541,7 +542,7 @@ inline void update_thermal_pressure_capacity(bool update_all, int this_cpu)
 		thermal_max_capacity = pd_freq2util(first_cpu, freq_thermal, true, wl, NULL, 0);
 		max_capacity = arch_scale_cpu_capacity(first_cpu);
 		th_pressure = max_capacity - thermal_max_capacity;
-		last_th_pressure = READ_ONCE(per_cpu(thermal_pressure, first_cpu));
+		last_th_pressure = READ_ONCE(per_cpu(hw_pressure, first_cpu));
 
 		if (trace_sched_update_thermal_pressure_capacity_enabled())
 			trace_sched_update_thermal_pressure_capacity(first_cpu,
@@ -551,7 +552,7 @@ inline void update_thermal_pressure_capacity(bool update_all, int this_cpu)
 			continue;
 
 		for_each_cpu(cpu, cpus)
-			WRITE_ONCE(per_cpu(thermal_pressure, cpu), th_pressure);
+			WRITE_ONCE(per_cpu(hw_pressure, cpu), th_pressure);
 	}
 }
 #endif
@@ -846,11 +847,13 @@ void hook_scheduler_tick(void *data, struct rq *rq)
 	if (!get_eas_hook())
 		return;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	struct root_domain *rd = rq->rd;
 
 	rcu_read_lock();
 	rd->android_vendor_data1 = system_has_many_heavy_task();
 	rcu_read_unlock();
+#endif
 
 	if (rq->curr->policy == SCHED_NORMAL)
 		check_for_migration(rq->curr);
@@ -1053,14 +1056,23 @@ static inline unsigned long task_util_est(struct task_struct *p)
 
 static inline s64 entity_key(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	return (s64)(se->vruntime - cfs_rq->min_vruntime);
+#else
+	return (s64)(se->vruntime - cfs_rq->zero_vruntime);
+#endif
 }
 
 int _entity_eligible(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
 	struct sched_entity *curr = cfs_rq->curr;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	s64 avg = cfs_rq->avg_vruntime;
 	long load = cfs_rq->avg_load;
+#else
+	s64 avg = cfs_rq->sum_w_vruntime;
+	long load = cfs_rq->sum_weight;
+#endif
 
 	if (curr && curr->on_rq) {
 		unsigned long weight = scale_load_down(curr->load.weight);
@@ -1108,7 +1120,9 @@ void mtk_update_misfit_status(void *data, struct task_struct *p, struct rq *rq, 
 
 	if (!p || p->nr_cpus_allowed == 1) {
 		rq->misfit_task_load = 0;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		rq->misfit_reason = -1;
+#endif
 		return;
 	}
 
@@ -1119,7 +1133,9 @@ void mtk_update_misfit_status(void *data, struct task_struct *p, struct rq *rq, 
 	fits = util_fits_capacity(util, uclamp_min, uclamp_max, capacity, cpu_of(rq));
 	if (fits > 0) {
 		rq->misfit_task_load = 0;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		rq->misfit_reason = -1;
+#endif
 		goto out;
 	}
 
@@ -1127,9 +1143,15 @@ void mtk_update_misfit_status(void *data, struct task_struct *p, struct rq *rq, 
 	 * Make sure that misfit_task_load will not be null even if
 	 * task_h_load() returns 0.
 	 */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	misfit_task_load = task_h_load(p);
+#else
+	misfit_task_load = mtk_task_h_load(p);
+#endif
 	rq->misfit_task_load = max_t(unsigned long, misfit_task_load, 1);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	rq->misfit_reason = MISFIT_PERF;
+#endif
 
 out:
 	if (trace_sched_mtk_update_misfit_status_enabled())
@@ -1152,7 +1174,7 @@ int set_cpus_allowed_ptr_by_kernel(struct task_struct *p, const struct cpumask *
 
 	if (!p)
 		return -EINVAL;
-	kernel_allowed_mask = &((struct mtk_task *) p->android_vendor_data1)->kernel_allowed_mask;
+	kernel_allowed_mask = &mtk_get_task_data(p)->kernel_allowed_mask;
 	cpumask_copy(kernel_allowed_mask, new_mask);
 	ret = set_cpus_allowed_ptr(p, new_mask);
 	return ret;

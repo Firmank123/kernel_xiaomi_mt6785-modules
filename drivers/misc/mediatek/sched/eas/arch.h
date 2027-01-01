@@ -53,9 +53,13 @@ unsigned long get_cpu_power(unsigned int mtk_em, unsigned int get_lkg,
 	}
 
 	sum_util = data[0];
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	i = em_pd_get_efficient_state(pd->em_table->state, pd->nr_perf_states,
 				      max_util, pd->flags, pd->min_ps,
 				      pd->max_ps);
+#else
+	i = em_pd_get_efficient_state(pd->em_table->state, pd, max_util);
+#endif
 	ps = &pd->em_table->state[i];
 	return ps->cost * sum_util;
 }

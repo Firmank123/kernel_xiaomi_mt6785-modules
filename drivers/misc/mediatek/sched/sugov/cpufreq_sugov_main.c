@@ -274,7 +274,7 @@ inline int curr_clamp(struct rq *rq, unsigned long *util)
 		return -1;
 	}
 
-	cu_ht = &((struct mtk_task *) curr_task->android_vendor_data1)->cu_hint;
+	cu_ht = &mtk_get_task_data(curr_task)->cu_hint;
 	if (!cu_ht->hint) {
 		rcu_read_unlock();
 		return -1;
@@ -601,7 +601,12 @@ static void sugov_iowait_apply(struct sugov_cpu *sg_cpu, u64 time,
 	 * into the same scale so we can compare.
 	 */
 	boost = (sg_cpu->iowait_boost * max_cap) >> SCHED_CAPACITY_SHIFT;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	boost = uclamp_rq_util_with(cpu_rq(sg_cpu->cpu), boost, NULL);
+#else
+	boost = mtk_uclamp_rq_util_with(cpu_rq(sg_cpu->cpu), boost, NULL,
+					0, max_cap, NULL, NULL, false);
+#endif
 	if (sg_cpu->util < boost)
 		sg_cpu->util = boost;
 }

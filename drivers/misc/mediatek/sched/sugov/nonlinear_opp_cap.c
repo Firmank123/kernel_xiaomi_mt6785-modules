@@ -3,6 +3,7 @@
  * Copyright (c) 2021 MediaTek Inc.
  */
 #include <linux/io.h>
+#include <linux/platform_device.h>
 #include <linux/mm.h>
 #include <linux/slab.h>
 #include <linux/cpumask.h>
@@ -468,7 +469,11 @@ static unsigned long mtk_scale_rt_capacity(int cpu)
 
 	used = READ_ONCE(rq->avg_rt.util_avg);
 	used += READ_ONCE(rq->avg_dl.util_avg);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	used += thermal_load_avg(rq);
+#else
+	used += hw_load_avg(rq);
+#endif
 
 	if (unlikely(used >= max))
 		return 1;
@@ -484,7 +489,9 @@ void mtk_update_cpu_capacity(int cpu, unsigned long cap_orig, int wl, int caller
 	unsigned long capacity = mtk_scale_rt_capacity(cpu);
 
 	WRITE_ONCE(per_cpu(cpu_scale, cpu), cap_orig);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	cpu_rq(cpu)->cpu_capacity_orig = arch_scale_cpu_capacity(cpu);
+#endif
 
 	if (!capacity)
 		capacity = 1;
@@ -505,7 +512,7 @@ void hook_update_cpu_capacity(void *data, int cpu, unsigned long *capacity)
 	cap_ceiling = min_t(unsigned long, *capacity, get_cpu_gear_uclamp_max_capacity(cpu));
 	*capacity = clamp_t(unsigned long, cap_ceiling,
 		READ_ONCE(per_cpu(min_freq_scale, cpu)), READ_ONCE(per_cpu(max_freq_scale, cpu)));
-	*capacity = min_t(unsigned long, *capacity, capacity_orig - READ_ONCE(per_cpu(thermal_pressure, cpu)));
+	*capacity = min_t(unsigned long, *capacity, capacity_orig - READ_ONCE(per_cpu(hw_pressure, cpu)));
 }
 
 #if IS_ENABLED(CONFIG_MTK_GEARLESS_SUPPORT)
@@ -792,8 +799,7 @@ void set_sbb(int flag, int pid, bool set)
 				struct sbb_task_struct *sts;
 
 				get_task_struct(group_leader);
-				sts = &((struct mtk_task *)
-					group_leader->android_vendor_data1)->sbb_task;
+				sts = &mtk_get_task_data(group_leader)->sbb_task;
 				sts->set_group = set;
 				put_task_struct(group_leader);
 				success = 1;
@@ -809,7 +815,7 @@ void set_sbb(int flag, int pid, bool set)
 			struct sbb_task_struct *sts;
 
 			get_task_struct(p);
-			sts = &((struct mtk_task *) p->android_vendor_data1)->sbb_task;
+			sts = &mtk_get_task_data(p)->sbb_task;
 			sts->set_task = set;
 			put_task_struct(p);
 			success = 1;
@@ -831,12 +837,12 @@ bool is_sbb_trigger(struct rq *rq)
 	if (curr && curr->exit_state == 0) {
 		struct sbb_task_struct *sts;
 
-		sts = &((struct mtk_task *) curr->android_vendor_data1)->sbb_task;
+		sts = &mtk_get_task_data(curr)->sbb_task;
 		sbb_trigger |= sts->set_task;
 		group_leader = curr->group_leader;
 		if (group_leader && group_leader->exit_state == 0) {
 			get_task_struct(group_leader);
-			sts = &((struct mtk_task *) group_leader->android_vendor_data1)->sbb_task;
+			sts = &mtk_get_task_data(group_leader)->sbb_task;
 			sbb_trigger |= sts->set_group;
 			put_task_struct(group_leader);
 		}
@@ -1703,7 +1709,7 @@ int set_curr_uclamp_hint(int pid, int set)
 	}
 
 	get_task_struct(p);
-	cu_ht = &((struct mtk_task *) p->android_vendor_data1)->cu_hint;
+	cu_ht = &mtk_get_task_data(p)->cu_hint;
 	cu_ht->hint = set;
 	put_task_struct(p);
 	rcu_read_unlock();
@@ -1729,7 +1735,7 @@ int get_curr_uclamp_hint(int pid)
 	}
 
 	get_task_struct(p);
-	cu_ht = &((struct mtk_task *) p->android_vendor_data1)->cu_hint;
+	cu_ht = &mtk_get_task_data(p)->cu_hint;
 	hint = cu_ht->hint;
 	put_task_struct(p);
 	rcu_read_unlock();

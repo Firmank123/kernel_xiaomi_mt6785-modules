@@ -9,10 +9,14 @@
 #define GROUP_RAVG_HIST_SIZE_MAX (5)
 #define FLT_GROUP_START_IDX 6
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+#define mts_to_ts(mts) ((mts)->owner)
+#else
 #define mts_to_ts(mts) ({ \
 		void *__mptr = (void *)(mts); \
 		((struct task_struct *)(__mptr - \
 			offsetof(struct task_struct, android_vendor_data1))); })
+#endif
 
 /* gp mode */
 enum _GP_mode {

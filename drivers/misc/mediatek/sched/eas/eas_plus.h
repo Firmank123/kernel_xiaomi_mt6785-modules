@@ -173,7 +173,14 @@ extern void mtk_sched_switch(void *data, struct task_struct *prev,
 extern void mtk_update_misfit_status(void *data, struct task_struct *p, struct rq *rq, bool *need_update);
 extern inline int util_fits_capacity(unsigned long util, unsigned long uclamp_min,
 	unsigned long uclamp_max, unsigned long capacity, int cpu);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 extern unsigned long task_h_load(struct task_struct *p);
+#else
+static inline unsigned long mtk_task_h_load(struct task_struct *p)
+{
+	return p->se.avg.load_avg;
+}
+#endif
 
 extern void set_wake_sync(unsigned int sync);
 extern unsigned int get_wake_sync(void);
@@ -309,7 +316,7 @@ extern void task_check_for_rotation(struct rq *src_rq);
 extern void rotat_after_enqueue_task(void *data, struct rq *rq, struct task_struct *p);
 extern void rotat_task_stats(void *data, struct task_struct *p);
 extern void rotat_task_newtask(void __always_unused *data, struct task_struct *p,
-				unsigned long clone_flags);
+				u64 clone_flags);
 #endif
 extern void mtk_hook_after_enqueue_task(void *data, struct rq *rq,
 				struct task_struct *p, int flags);
@@ -317,8 +324,8 @@ extern void mtk_select_task_rq_rt(void *data, struct task_struct *p, int cpu, in
 				int flags, int *target_cpu);
 extern int mtk_sched_asym_cpucapacity;
 
-extern void mtk_find_lowest_rq(void *data, struct task_struct *p, struct cpumask *lowest_mask,
-				int ret, int *lowest_cpu);
+extern void mtk_find_lowest_rq(void *data, struct task_struct *p, struct task_struct *next,
+				struct cpumask *lowest_mask, int ret, int *lowest_cpu);
 
 extern void throttled_rt_tasks_debug(void *unused, int cpu, u64 clock,
 				ktime_t rt_period, u64 rt_runtime, s64 rt_period_timer_expires);

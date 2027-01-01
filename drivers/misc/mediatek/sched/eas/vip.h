@@ -25,10 +25,14 @@ enum {
 
 #define DEFAULT_VIP_PRIO_THRESHOLD  99
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+#define mts_to_ts(mts) ((mts)->owner)
+#else
 #define mts_to_ts(mts) ({ \
 		void *__mptr = (void *)(mts); \
 		((struct task_struct *)(__mptr - \
 			offsetof(struct task_struct, android_vendor_data1))); })
+#endif
 
 struct vip_rq {
 	struct list_head vip_tasks;

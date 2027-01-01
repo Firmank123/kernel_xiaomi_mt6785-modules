@@ -115,7 +115,11 @@ static void migrate_tasks(struct rq *dead_rq, struct rq_flags *rf)
 		if (rq->nr_running == 1)
 			break;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		next = pick_migrate_task(rq);
+#else
+		break;
+#endif
 		/* prevent warn on rq_pin_lock() */
 		if (rq->balance_callback && rq->balance_callback != &balance_push_callback)
 			rq->balance_callback = NULL;
@@ -343,7 +347,11 @@ int sched_pause_cpu(int cpu)
 	}
 
 	/* Prevent to pause the last 32 bit CPU */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	if (cpu_dev->offline_disabled == true) {
+#else
+	if (dev_offline_disabled(cpu_dev)) {
+#endif
 		err = -EBUSY;
 		return err;
 	}

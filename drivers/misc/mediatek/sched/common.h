@@ -5,6 +5,19 @@
 #ifndef _SCHED_COMMON_H
 #define _SCHED_COMMON_H
 
+#include <linux/version.h>
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+#include <linux/sched/topology.h>
+#include <linux/slab.h>
+#ifndef capacity_orig_of
+#define capacity_orig_of(cpu) arch_scale_cpu_capacity(cpu)
+#endif
+enum cpu_util_type {
+	FREQUENCY_UTIL,
+	ENERGY_UTIL,
+};
+#endif
+
 #define MTK_VENDOR_DATA_SIZE_TEST(mstruct, kstruct)		\
 	BUILD_BUG_ON(sizeof(mstruct) > (sizeof(u64) *		\
 		ARRAY_SIZE(((kstruct *)0)->android_vendor_data1)))
@@ -100,6 +113,9 @@ struct mig_task_struct {
 };
 
 struct mtk_task {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	struct task_struct *owner;
+#endif
 	struct vip_task_struct	vip_task;
 	struct soft_affinity_task sa_task;
 	struct gp_task_struct	gp_task;
@@ -114,6 +130,33 @@ struct mtk_task {
 	struct mig_task_struct mig_task;
 	struct cpumask kernel_allowed_mask;
 };
+
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
+static inline struct mtk_task *mtk_get_task_data(struct task_struct *p)
+{
+	return (struct mtk_task *)p->android_vendor_data1;
+}
+#else
+static inline struct mtk_task *mtk_get_task_data(struct task_struct *p)
+{
+	struct mtk_task *mt = (struct mtk_task *)(unsigned long)READ_ONCE(p->android_vendor_data1[0]);
+
+	if (likely(mt))
+		return mt;
+	mt = kzalloc(sizeof(*mt), GFP_ATOMIC);
+	if (unlikely(!mt)) {
+		static struct mtk_task fallback_mt;
+
+		return &fallback_mt;
+	}
+	mt->owner = p;
+	if (cmpxchg(&p->android_vendor_data1[0], 0, (u64)(unsigned long)mt) != 0) {
+		kfree(mt);
+		mt = (struct mtk_task *)(unsigned long)READ_ONCE(p->android_vendor_data1[0]);
+	}
+	return mt;
+}
+#endif
 
 struct soft_affinity_tg {
 	struct cpumask soft_cpumask;
@@ -202,7 +245,12 @@ unsigned long mtk_uclamp_rq_util_with(struct rq *rq, unsigned long util,
 				  unsigned long *__min_util, unsigned long *__max_util,
 				  bool record_uclamp);
 
-#if IS_ENABLED(CONFIG_RT_GROUP_SCHED)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+static inline int rt_rq_throttled(struct rt_rq *rt_rq)
+{
+	return 0;
+}
+#elif IS_ENABLED(CONFIG_RT_GROUP_SCHED)
 static inline int rt_rq_throttled(struct rt_rq *rt_rq)
 {
 	return rt_rq->rt_throttled && !rt_rq->rt_nr_boosted;

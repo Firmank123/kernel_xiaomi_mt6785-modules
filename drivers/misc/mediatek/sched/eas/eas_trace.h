@@ -229,7 +229,7 @@ TRACE_EVENT(sched_em_cpu_energy,
 		__entry->wl        = wl;
 		__entry->idx        = idx;
 		__entry->freq       = freq;
-		__assign_str(cost_type, cost_type);
+		__assign_str(cost_type);
 		__entry->cost       = cost;
 		__entry->scale_cpu  = scale_cpu;
 		__entry->dyn_pwr    = dyn_pwr;
@@ -597,10 +597,17 @@ TRACE_EVENT(sched_rq_load,
 	),
 
 	TP_fast_assign(
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		__entry->nr_running = rq->nr_running;
 		__entry->h_nr_running = rq->h_nr_running;
 		__entry->idle_nr_running = rq->idle_nr_running;
 		__entry->idle_h_nr_running = rq->idle_h_nr_running;
+#else
+		__entry->nr_running = rq->nr_queued;
+		__entry->h_nr_running = rq->h_nr_queued;
+		__entry->idle_nr_running = rq->h_nr_idle;
+		__entry->idle_h_nr_running = rq->h_nr_idle;
+#endif
 		__entry->last_update_time = rq->avg.last_update_time;
 		__entry->load_sum = rq->avg.load_sum;
 		__entry->runnable_sum = rq->avg.load_sum;
@@ -1176,7 +1183,7 @@ TRACE_EVENT(sched_cgrp_to_fltgrp,
 	TP_fast_assign(
 		__entry->cgrp_id	= cgrp_id;
 		__entry->grp_id	= grp_id;
-		__assign_str(caller0, caller0);
+		__assign_str(caller0);
 		),
 
 	TP_printk("cgrp_id[%d] to flt grp[%d] caller =%s",
@@ -2022,7 +2029,7 @@ TRACE_EVENT(sugov_ext_ta_ctrl_caller,
 		),
 
 	TP_fast_assign(
-		__assign_str(caller0, caller0);
+		__assign_str(caller0);
 		),
 
 	TP_printk("caller =%s",
