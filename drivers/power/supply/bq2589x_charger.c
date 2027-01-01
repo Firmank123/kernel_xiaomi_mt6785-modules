@@ -2178,7 +2178,7 @@ static int bq2589x_chg_init_psy(struct bq2589x *bq)
 {
 	struct power_supply_config cfg = {
 		.drv_data = bq,
-		.of_node = bq->dev->of_node,
+		.fwnode = of_fwnode_handle(bq->dev->of_node),
 		.supplied_to = bq2589x_psy_supplied_to,
 		.num_supplicants = ARRAY_SIZE(bq2589x_psy_supplied_to),
 	};

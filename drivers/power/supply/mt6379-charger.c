@@ -1148,7 +1148,7 @@ static int mt6379_charger_init_psy(struct mt6379_charger_data *cdata)
 	struct mt6379_charger_platform_data *pdata = dev_get_platdata(cdata->dev);
 	struct power_supply_config config = {
 		.drv_data = cdata,
-		.of_node = dev_of_node(cdata->dev),
+		.fwnode = of_fwnode_handle(dev_of_node(cdata->dev)),
 		.supplied_to = mt6379_psy_supplied_to,
 		.num_supplicants = ARRAY_SIZE(mt6379_psy_supplied_to),
 		.attr_grp = mt6379_charger_psy_sysfs_groups,

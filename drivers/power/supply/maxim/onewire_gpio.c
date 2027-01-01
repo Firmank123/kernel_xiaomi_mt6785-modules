@@ -619,7 +619,7 @@ static struct platform_driver onewire_gpio_driver = {
 		.of_match_table = onewire_gpio_dt_match,
 	},
 	.probe = onewire_gpio_probe,
-	.remove_new = onewire_gpio_remove,
+	.remove = onewire_gpio_remove,
 };
 
 static int __init onewire_gpio_init(void)

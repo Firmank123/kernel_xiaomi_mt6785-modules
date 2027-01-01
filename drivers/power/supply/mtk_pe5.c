@@ -1329,7 +1329,7 @@ static inline int pe50_start(struct pe50_algo_info *info)
 /* TN End modified by xinjun.lu/860715 20240814 CR/EKLAMU-202 */
 
 	pe50_init_algo_data(info);
-	alarm_start_relative(&data->timer, ktime);
+	alarm_start_timer(&data->timer, ktime, true);
 	return 0;
 }
 
@@ -3499,7 +3499,7 @@ static inline void pe50_wakeup_algo_thread(struct pe50_algo_data *data)
 	wake_up_interruptible(&data->wq);
 }
 
-static enum alarmtimer_restart
+static void
 pe50_algo_timer_cb(struct alarm *alarm, ktime_t now)
 {
 	struct pe50_algo_data *data =
@@ -3507,7 +3507,7 @@ pe50_algo_timer_cb(struct alarm *alarm, ktime_t now)
 
 	PE50_DBG("++\n");
 	pe50_wakeup_algo_thread(data);
-	return ALARMTIMER_NORESTART;
+	return;
 }
 
 static void pe50_algo_data_partial_reset(struct pe50_algo_info *info)
@@ -3872,7 +3872,7 @@ static int pe50_algo_threadfn(void *param)
 			sec = polling_interval / 1000;
 			ms = polling_interval % 1000;
 			ktime = ktime_set(sec, MS_TO_NS(ms));
-			alarm_start_relative(&data->timer, ktime);
+			alarm_start_timer(&data->timer, ktime, true);
 		}
 		mutex_unlock(&data->lock);
 		pm_relax(info->dev);

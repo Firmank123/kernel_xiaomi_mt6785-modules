@@ -286,7 +286,7 @@ int pe50_hal_init_hardware(struct chg_alg_device *alg, const char **support_ta,
 	hal->dev = info->dev;
 /* TN Begin modified by xinjun.lu/860715 20240725 CR/EKLAMU-202 */
 #if !IS_ENABLED(CONFIG_OEM_TINNO_CHARGER)
-	hal->bat_psy = devm_power_supply_get_by_phandle(hal->dev, "gauge");
+	hal->bat_psy = devm_power_supply_get_by_reference(hal->dev, "gauge");
 #else
 	hal->bat_psy = power_supply_get_by_name("battery");
 #endif

@@ -773,7 +773,7 @@ static int bq2597x_probe(struct i2c_client *client)
 
 	i2c_set_clientdata(client, bq);
 	cfg.drv_data = bq;
-	cfg.of_node = dev->of_node;
+	cfg.fwnode = of_fwnode_handle(dev->of_node);
 	psy = devm_power_supply_register(dev, &bq2597x_psy_desc, &cfg);
 	if (IS_ERR(psy))
 		return PTR_ERR(psy);

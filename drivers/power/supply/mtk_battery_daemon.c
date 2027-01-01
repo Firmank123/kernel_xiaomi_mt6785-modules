@@ -9,6 +9,7 @@
 #include <linux/of_fdt.h>	/*of_dt API*/
 #endif
 #include <linux/platform_device.h>
+#include <linux/vmalloc.h>
 #include <linux/reboot.h>	/*kernel_power_off*/
 #include <linux/skbuff.h>	/* netlink */
 #include <linux/socket.h>	/* netlink */
@@ -3395,9 +3396,9 @@ static void mtk_battery_daemon_handler(struct mtk_battery *gm, void *nl_data,
 			ktime = ktime_set(end_time.tv_sec, end_time.tv_nsec);
 
 			if (msg->subcmd_para1 == 0)
-				alarm_start(&gm->tracking_timer, ktime);
+				alarm_start_timer(&gm->tracking_timer, ktime, false);
 			else
-				alarm_start(&gm->one_percent_timer, ktime);
+				alarm_start_timer(&gm->one_percent_timer, ktime, false);
 		} else {
 			if (msg->subcmd_para1 == 0)
 				alarm_cancel(&gm->tracking_timer);
@@ -3478,7 +3479,7 @@ static void mtk_battery_daemon_handler(struct mtk_battery *gm, void *nl_data,
 				gauge_coulomb_stop(gm, &gm->uisoc_plus);
 			else if (gm->soc != gm->ui_soc) {
 				ktime = ktime_set(60, 0);
-				alarm_start(&gm->sw_uisoc_timer, ktime);
+				alarm_start_timer(&gm->sw_uisoc_timer, ktime, false);
 			}
 		}
 		bm_debug(gm,

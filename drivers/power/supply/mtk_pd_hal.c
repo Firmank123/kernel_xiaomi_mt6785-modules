@@ -280,7 +280,7 @@ int pd_hal_get_current(struct chg_alg_device *alg)
 
 	if (bat_psy == NULL || IS_ERR(bat_psy)) {
 		pr_err("%s retry to get pd->bat_psy from gauge\n", __func__);
-		bat_psy = devm_power_supply_get_by_phandle(&pd->pdev->dev, "gauge");
+		bat_psy = devm_power_supply_get_by_reference(&pd->pdev->dev, "gauge");
 		if (bat_psy == NULL || IS_ERR(bat_psy)) {
 			pr_err("%s retry to get bat_psy from battery\n", __func__);
 			bat_psy = power_supply_get_by_name("battery");

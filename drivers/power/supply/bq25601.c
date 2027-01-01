@@ -1386,7 +1386,7 @@ static int psy_bq25601_get_property(struct power_supply *psy,
 		return -EINVAL;
 	}
 
-	chg_type_psy = devm_power_supply_get_by_phandle(info->dev, "charger");
+	chg_type_psy = devm_power_supply_get_by_reference(info->dev, "charger");
 	if (IS_ERR_OR_NULL(chg_type_psy)) {
 		pr_info("%s get chg_type_psy fail\n", __func__);
 		return -EINVAL;
@@ -1477,7 +1477,7 @@ static int bq25601_driver_probe(struct i2c_client *client)
 	info->psy_desc.num_usb_types = ARRAY_SIZE(bq25601_usb_types),
 
 	info->psy_cfg.drv_data = info;
-	info->psy_cfg.of_node = client->dev.of_node;
+	info->psy_cfg.fwnode = of_fwnode_handle(client->dev.of_node);
 	info->psy_cfg.supplied_to = bq25601_supplied_to;
 	info->psy_cfg.num_supplicants = ARRAY_SIZE(bq25601_supplied_to);
 

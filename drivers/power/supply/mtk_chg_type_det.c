@@ -335,7 +335,7 @@ static int mtk_ctd_probe(struct platform_device *pdev)
 
 /* TN Begin modified by hao.jia/809321 20240627 CR/EKLAMU-202 */
 #if 0
-		mci->bc12_psy[i] = devm_power_supply_get_by_phandle(mci->dev,
+		mci->bc12_psy[i] = devm_power_supply_get_by_reference(mci->dev,
 								    name);
 		if (IS_ERR_OR_NULL(mci->bc12_psy[i])) {
 			dev_notice(mci->dev, "Failed to get %s\n", name);
@@ -384,14 +384,13 @@ out:
 	return ret;
 }
 
-static int mtk_ctd_remove(struct platform_device *pdev)
+static void mtk_ctd_remove(struct platform_device *pdev)
 {
 	struct mtk_ctd_info *mci = platform_get_drvdata(pdev);
 
 	dev_dbg(mci->dev, "%s\n", __func__);
 	kthread_stop(mci->attach_task);
 	mtk_ctd_driver_remove_helper(mci);
-	return 0;
 }
 
 static const struct of_device_id __maybe_unused mtk_ctd_of_id[] = {

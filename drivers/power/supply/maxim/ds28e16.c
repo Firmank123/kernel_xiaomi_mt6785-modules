@@ -1519,7 +1519,7 @@ static int verify_psy_register(struct ds28e16_data *ds)
 	ds->verify_psy_d.property_is_writeable = verify_prop_is_writeable;
 
 	verify_psy_cfg.drv_data = ds;
-	verify_psy_cfg.of_node = ds->dev->of_node;
+	verify_psy_cfg.fwnode = of_fwnode_handle(ds->dev->of_node);
 	verify_psy_cfg.num_supplicants = 0;
 	ds->verify_psy = devm_power_supply_register(ds->dev,
 						&ds->verify_psy_d,
@@ -2089,7 +2089,7 @@ static struct platform_driver ds28e16_driver = {
 		.of_match_table = ds28e16_dt_match,
 	},
 	.probe = ds28e16_probe,
-	.remove_new = ds28e16_remove,
+	.remove = ds28e16_remove,
 };
 
 static int __init ds28e16_init(void)

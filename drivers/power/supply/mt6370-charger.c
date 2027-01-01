@@ -1800,7 +1800,7 @@ static int mt6370_chg_init_psy(struct mt6370_priv *priv)
 	struct mt6370_chg_platform_data *pdata = dev_get_platdata(priv->dev);
 	struct power_supply_config cfg = {
 		.drv_data = priv,
-		.of_node = dev_of_node(priv->dev),
+		.fwnode = of_fwnode_handle(dev_of_node(priv->dev)),
 		.supplied_to = mt6370_psy_supplied_to,
 		.num_supplicants = ARRAY_SIZE(mt6370_psy_supplied_to),
 	};
