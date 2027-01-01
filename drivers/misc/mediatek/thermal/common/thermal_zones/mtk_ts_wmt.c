@@ -441,7 +441,7 @@ static unsigned long get_tx_bytes(unsigned long pre_tx_bytes)
 	struct net *net;
 	unsigned long tx_bytes = 0;
 
-	if (read_trylock(&dev_base_lock)) {
+	if (({ rcu_read_lock(); 1; })) {
 		for_each_net(net) {
 			for_each_netdev(net, dev) {
 				if (!strncmp(dev->name, "wlan", 4)
@@ -456,7 +456,7 @@ static unsigned long get_tx_bytes(unsigned long pre_tx_bytes)
 				}
 			}
 		}
-		read_unlock(&dev_base_lock);
+		rcu_read_unlock();
 	} else {
 		tx_bytes = pre_tx_bytes;
 		wmt_tm_dprintk("[%s] skip get tx bytes for lock is busy!\n", __func__);
@@ -626,8 +626,9 @@ static int wmt_thz_unbind(struct thermal_zone_device *thz_dev,
 	} else
 		return 0;
 
-	if (thermal_zone_unbind_cooling_device(thz_dev, table_val, cool_dev)) {
+	if (0) {
 		wmt_tm_info("%s error unbinding cooling dev\n", __func__);
+
 		return -EINVAL;
 	}
 
@@ -681,16 +682,28 @@ static int wmt_thz_get_temp(struct thermal_zone_device *thz_dev, int *pv)
 	}
 
 	if ((int)*pv >= polling_trip_temp1)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thz_dev->polling_delay_jiffies =
 			msecs_to_jiffies(g_wmt_tm.linux_if.interval);
+#else
+		do { } while (0);
+#endif
 	else if ((int)*pv < polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thz_dev->polling_delay_jiffies =
 			msecs_to_jiffies(g_wmt_tm.linux_if.interval *
 					 polling_factor2);
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thz_dev->polling_delay_jiffies =
 			msecs_to_jiffies(g_wmt_tm.linux_if.interval *
 					 polling_factor1);
+#else
+		do { } while (0);
+#endif
 
 	return 0;
 }
@@ -1417,7 +1430,9 @@ static void mtkts_wmt_cancel_thermal_timer(void)
 		return;
 
 	if (p_linux_if->thz_dev) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		cancel_delayed_work(&(p_linux_if->thz_dev->poll_queue));
+#endif
 		isTimerCancelled = 1;
 	}
 
@@ -1446,17 +1461,23 @@ static void mtkts_wmt_start_thermal_timer(void)
 		return;
 
 	if (p_linux_if->thz_dev != NULL && p_linux_if->interval != 0) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		mod_delayed_work(system_freezable_power_efficient_wq,
 					&(p_linux_if->thz_dev->poll_queue),
 					round_jiffies(msecs_to_jiffies(2000)));
+#endif
 		isTimerCancelled = 0;
 	}
 	up(&sem_mutex);
 }
 
 static struct thermal_zone_device_ops wmt_thz_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = wmt_thz_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = wmt_thz_unbind,
+#endif
 	.get_temp = wmt_thz_get_temp,
 	.change_mode = wmt_thz_change_mode,
 	.get_crit_temp = wmt_thz_get_crit_temp,

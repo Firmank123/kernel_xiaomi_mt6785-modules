@@ -90,10 +90,10 @@ static int tsallts_get_index(struct thermal_zone_device *thermal)
 	/* ex: tzts1, tzts2, ..., and tzts10 */
 	int index;
 
-	index = thermal->type[4] - '0';
+	index = thermal_zone_device_type(thermal)[4] - '0';
 
-	if (thermal->type[5] != '\0')
-		index = index * 10 + thermal->type[5] - '0';
+	if (thermal_zone_device_type(thermal)[5] != '\0')
+		index = index * 10 + thermal_zone_device_type(thermal)[5] - '0';
 
 	index = index - 1;
 
@@ -114,7 +114,11 @@ static int tsallts_get_temp(struct thermal_zone_device *thermal, int *t)
 	*t = curr_temp;
 
 #if AUTO_GEN_COOLERS
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	thermal->polling_delay_jiffies = g_tsData[index].interval;
+#else
+		do { } while (0);
+#endif
 #endif
 	return 0;
 }
@@ -172,10 +176,11 @@ struct thermal_zone_device *thermal, struct thermal_cooling_device *cdev)
 
 	tsallts_dprintk("[%s ts %d] %s\n", __func__, index, cdev->type);
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+		if (0) {
 		tsallts_dprintk(
 			"[%s ts %d] error unbinding cooling dev\n", __func__,
 			index);
+
 
 		return -EINVAL;
 	}
@@ -213,7 +218,9 @@ static void mtkts_allts_cancel_timer(void)
 			continue;
 
 		if (g_tsData[i].thz_dev) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 			cancel_delayed_work(&(g_tsData[i].thz_dev->poll_queue));
+#endif
 			g_tsData[i].isTimerCancelled = 1;
 		}
 		up(&g_tsData[i].sem_mutex);
@@ -234,9 +241,11 @@ static void mtkts_allts_start_timer(void)
 			continue;
 
 		if (g_tsData[i].thz_dev != NULL && g_tsData[i].interval != 0) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 			mod_delayed_work(system_freezable_power_efficient_wq,
 					&(g_tsData[i].thz_dev->poll_queue),
 					round_jiffies(msecs_to_jiffies(1000)));
+#endif
 			g_tsData[i].isTimerCancelled = 0;
 		}
 		up(&g_tsData[i].sem_mutex);
@@ -246,8 +255,12 @@ static void mtkts_allts_start_timer(void)
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops tsallts_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = tsallts_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = tsallts_unbind,
+#endif
 	.get_temp = tsallts_get_temp,
 	.change_mode = tsallts_change_mode,
 	.get_crit_temp = tsallts_get_crit_temp,

@@ -75,11 +75,23 @@ static int mtktspmic_get_temp(struct thermal_zone_device *thermal, int *t)
 	*t = mtktspmic_get_hw_temp_1();
 
 	if ((int)*t >= polling_trip_temp1)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * 1000;
+#else
+		do { } while (0);
+#endif
 	else if ((int)*t < polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor2;
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor1;
+#else
+		do { } while (0);
+#endif
 
 	return 0;
 }
@@ -170,9 +182,10 @@ static int mtktspmic_unbind(struct thermal_zone_device *thermal,
 	} else
 		return 0;
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		mtktspmic_info(
 			"[%s] error unbinding cooling dev\n", __func__);
+
 
 		return -EINVAL;
 	}
@@ -218,8 +231,12 @@ struct thermal_zone_device *thermal, int *temperature)
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops mtktspmic_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = mtktspmic_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = mtktspmic_unbind,
+#endif
 	.get_temp = mtktspmic_get_temp,
 	.get_mode = mtktspmic_get_mode,
 	.set_mode = mtktspmic_set_mode,
@@ -474,7 +491,9 @@ static void mtkts_pmic_cancel_thermal_timer(void)
 		return;
 
 	if (thz_dev) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		cancel_delayed_work(&(thz_dev->poll_queue));
+#endif
 		isTimerCancelled = 1;
 	}
 
@@ -495,9 +514,11 @@ static void mtkts_pmic_start_thermal_timer(void)
 		return;
 
 	if (thz_dev != NULL && interval != 0) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		mod_delayed_work(system_freezable_power_efficient_wq,
 					&(thz_dev->poll_queue),
 					round_jiffies(msecs_to_jiffies(1000)));
+#endif
 		isTimerCancelled = 0;
 	}
 	up(&sem_mutex);

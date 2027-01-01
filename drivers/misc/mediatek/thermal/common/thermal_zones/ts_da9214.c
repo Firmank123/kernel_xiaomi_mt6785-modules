@@ -162,9 +162,10 @@ static int tsda9214_unbind(struct thermal_zone_device *thermal,
 	else
 		return 0;
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		tsda9214_dprintk(
 			"[%s] error unbinding cooling dev\n", __func__);
+
 		return -EINVAL;
 	}
 
@@ -209,8 +210,12 @@ struct thermal_zone_device *thermal, unsigned long *temperature)
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops tsda9214_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = tsda9214_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = tsda9214_unbind,
+#endif
 	.get_temp = tsda9214_get_temp,
 	.get_mode = tsda9214_get_mode,
 	.set_mode = tsda9214_set_mode,

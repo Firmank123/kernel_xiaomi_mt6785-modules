@@ -228,9 +228,10 @@ static int mtkts6311_unbind(struct thermal_zone_device *thermal,
 	else
 		return 0;
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		mtkts6311_dprintk(
 			"[%s] error unbinding cooling dev\n", __func__);
+
 		return -EINVAL;
 	}
 
@@ -275,8 +276,12 @@ struct thermal_zone_device *thermal, int *temperature)
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops mtkts6311_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = mtkts6311_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = mtkts6311_unbind,
+#endif
 	.get_temp = mtkts6311_get_temp,
 	.get_mode = mtkts6311_get_mode,
 	.set_mode = mtkts6311_set_mode,

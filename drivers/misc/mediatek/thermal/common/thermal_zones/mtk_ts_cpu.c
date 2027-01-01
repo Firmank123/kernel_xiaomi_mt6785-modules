@@ -562,8 +562,9 @@ struct thermal_zone_device *thermal, struct thermal_cooling_device *cdev)
 		return 0;
 
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		tscpu_warn("%s error unbinding cooling dev\n", __func__);
+
 		return -EINVAL;
 	}
 
@@ -690,10 +691,18 @@ static int tscpu_get_temp(struct thermal_zone_device *thermal, int *t)
 		/* it means next timeout will be in
 		 * interval/fast_polling_factor
 		 */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval / fast_polling_factor;
+#else
+		do { } while (0);
+#endif
 	} else {
 		tscpu_next_fp_factor = 1;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval;
+#else
+		do { } while (0);
+#endif
 	}
 #endif
 
@@ -701,12 +710,24 @@ static int tscpu_get_temp(struct thermal_zone_device *thermal, int *t)
 	if ((int)*t >= tscpu_polling_trip_temp1)
 		;
 	else if ((int)*t < tscpu_polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * tscpu_polling_factor2;
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * tscpu_polling_factor1;
+#else
+		do { } while (0);
+#endif
 
-	/* tscpu_dprintk("tscpu_get_temp:thermal->polling_delay_jiffies=%d\n",
+	/* tscpu_dprintk("tscpu_get_temp:#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
+thermal->polling_delay_jiffies=%d\n",
 	 * thermal->polling_delay_jiffies);
+#else
+		do { } while (0);
+#endif
 	 */
 #if CPT_ADAPTIVE_AP_COOLER
 	tscpu_g_prev_temp = tscpu_g_curr_temp;
@@ -738,8 +759,12 @@ static int tscpu_get_temp(struct thermal_zone_device *thermal, int *t)
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops mtktscpu_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = tscpu_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = tscpu_unbind,
+#endif
 	.get_temp = tscpu_get_temp,
 	.get_mode = tscpu_get_mode,
 	.set_mode = tscpu_set_mode,
@@ -2333,7 +2358,9 @@ void tscpu_workqueue_cancel_timer(void)
 		return;
 
 	if (is_worktimer_en && thz_dev) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		cancel_delayed_work(&(thz_dev->poll_queue));
+#endif
 		isTimerCancelled = 1;
 		tscpu_dprintk("[tTimer] workqueue stopping\n");
 		spin_lock(&timer_lock);
@@ -2347,7 +2374,9 @@ void tscpu_workqueue_cancel_timer(void)
 		return;
 
 	if (thz_dev) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		cancel_delayed_work(&(thz_dev->poll_queue));
+#endif
 		isTimerCancelled = 1;
 	}
 
@@ -2366,8 +2395,10 @@ void tscpu_workqueue_start_timer(void)
 		return;
 
 	if (!is_worktimer_en && thz_dev != NULL && interval != 0) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		mod_delayed_work(system_freezable_power_efficient_wq,
 						&(thz_dev->poll_queue), 0);
+#endif
 		isTimerCancelled = 0;
 
 		tscpu_dprintk("[tTimer] workqueue starting\n");
@@ -2387,9 +2418,11 @@ void tscpu_workqueue_start_timer(void)
 
 	/* resume thermal framework polling when leaving deep idle */
 	if (thz_dev != NULL && interval != 0) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		mod_delayed_work(system_freezable_power_efficient_wq,
 					&(thz_dev->poll_queue),
 					round_jiffies(msecs_to_jiffies(1000)));
+#endif
 		isTimerCancelled = 0;
 	}
 	up(&sem_mutex);

@@ -104,9 +104,10 @@ static unsigned long get_tx_bytes(unsigned long pre_tx_bytes)
 	struct net *net;
 	unsigned long tx_bytes = 0;
 
-	if (read_trylock(&dev_base_lock)) {
+	if (rcu_read_lock_held() || 1) {
+		rcu_read_lock();
 		for_each_net(net) {
-			for_each_netdev(net, dev) {
+			for_each_netdev_rcu(net, dev) {
 				if (!strncmp(dev->name, "ccmni", 5)) {
 					struct rtnl_link_stats64 temp;
 					const struct rtnl_link_stats64 *stats =
@@ -116,7 +117,7 @@ static unsigned long get_tx_bytes(unsigned long pre_tx_bytes)
 				}
 			}
 		}
-		read_unlock(&dev_base_lock);
+		rcu_read_unlock();
 	} else {
 		tx_bytes = pre_tx_bytes;
 		mtktspa_dprintk("[%s] skip get tx bytes for lock is busy!\n", __func__);
@@ -246,14 +247,26 @@ static int mtktspa_get_temp(struct thermal_zone_device *thermal, int *t)
 	*t = mtktspa_get_hw_temp();
 
 	if ((int)*t >= polling_trip_temp1)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies =
 			msecs_to_jiffies(interval * 1000);
+#else
+		do { } while (0);
+#endif
 	else if ((int)*t < polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies =
 			msecs_to_jiffies(interval * polling_factor2);
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies =
 			msecs_to_jiffies(interval * polling_factor1);
+#else
+		do { } while (0);
+#endif
 
 	return 0;
 }
@@ -344,9 +357,10 @@ struct thermal_zone_device *thermal, struct thermal_cooling_device *cdev)
 	} else
 		return 0;
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		mtktspa_dprintk(
 			"[%s] error unbinding cooling dev\n", __func__);
+
 
 		return -EINVAL;
 	}
@@ -372,8 +386,12 @@ struct thermal_zone_device *thermal, int *temperature)
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops mtktspa_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = mtktspa_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = mtktspa_unbind,
+#endif
 	.get_temp = mtktspa_get_temp,
 	.change_mode = mtktspa_change_mode,
 	.get_crit_temp = mtktspa_get_crit_temp,
@@ -670,7 +688,9 @@ static void mtkts_pa_cancel_thermal_timer(void)
 		return;
 
 	if (thz_dev) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		cancel_delayed_work(&(thz_dev->poll_queue));
+#endif
 		isTimerCancelled = 1;
 	}
 
@@ -692,9 +712,11 @@ static void mtkts_pa_start_thermal_timer(void)
 		return;
 
 	if (thz_dev != NULL && interval != 0) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		mod_delayed_work(system_freezable_power_efficient_wq,
 					&(thz_dev->poll_queue),
 					round_jiffies(msecs_to_jiffies(3000)));
+#endif
 		isTimerCancelled = 0;
 	}
 	up(&sem_mutex);

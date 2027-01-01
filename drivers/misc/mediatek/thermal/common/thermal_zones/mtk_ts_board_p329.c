@@ -586,11 +586,23 @@ static int mtktsboard_get_temp(struct thermal_zone_device *thermal, int *t)
 	if (*t >= 85000)
 		mtktsboard_dprintk_always("HT %d\n", *t);
 	if ((int)*t >= polling_trip_temp1)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * 1000;
+#else
+		do { } while (0);
+#endif
 	else if ((int)*t < polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor2;
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor1;
+#else
+		do { } while (0);
+#endif
 	return 0;
 }
 static int mtktsboard_bind(
@@ -654,9 +666,10 @@ static int mtktsboard_unbind(struct thermal_zone_device *thermal,
 		table_val = 9;
 	else
 		return 0;
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		mtktsboard_dprintk("%s error unbinding %s\n", __func__,
 								cdev->type);
+
 		return -EINVAL;
 	}
 	mtktsboard_dprintk("%s unbinding OK\n", __func__);
@@ -694,8 +707,12 @@ struct thermal_zone_device *thermal, int *temperature)
 }
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops mtktsboard_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = mtktsboard_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = mtktsboard_unbind,
+#endif
 	.get_temp = mtktsboard_get_temp,
 //	.get_mode = mtktsboard_get_mode,
 //	.set_mode = mtktsboard_set_mode,

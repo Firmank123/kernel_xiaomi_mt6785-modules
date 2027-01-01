@@ -1179,14 +1179,14 @@ static int mtk_thermal_wrapper_bind
 				(cldata->condition_last_value[i]) == NULL) {
 
 				if (strncmp(cldata->conditions[i],
-					thermal->type, 20) == 0) {
+					thermal_zone_device_type(thermal), 20) == 0) {
 
 					cldata->condition_last_value[i] =
 							&(thermal->temperature);
 
 					THRML_LOG(
 						"[.bind]condition+ tz: %s cdev: %s condition: %s\n",
-						thermal->type, cdev->type,
+						thermal_zone_device_type(thermal), cdev->type,
 						cldata->conditions[i]);
 				}
 			}
@@ -1196,13 +1196,13 @@ static int mtk_thermal_wrapper_bind
 
 	/* Bind Relationship to StoreLogger */
 	THRML_LOG("[.bind]+ tz: %s cdev: %s tz_data:%p cl_data:%p\n",
-	thermal->type, cdev->type, thermal->devdata, cdev->devdata);
+	thermal_zone_device_type(thermal), cdev->type, thermal->devdata, cdev->devdata);
 
 	ops = getClientZoneOps(thermal);
 
 	if (!ops) {
 		THRML_ERROR_LOG(
-			"[.bind]E tz: %s unregistered.\n", thermal->type);
+			"[.bind]E tz: %s unregistered.\n", thermal_zone_device_type(thermal));
 
 		return 1;
 	}
@@ -1212,10 +1212,10 @@ static int mtk_thermal_wrapper_bind
 
 	/* Bind Relationship to StoreLogger */
 	THRML_LOG("[.bind]- tz: %s cdev: %s tz_data:%p cl_data:%p\n",
-		thermal->type, cdev->type, thermal->devdata, cdev->devdata);
+		thermal_zone_device_type(thermal), cdev->type, thermal->devdata, cdev->devdata);
 
 	/* Log in mtk_thermal_zone_bind_cooling_device_wrapper() */
-	/* THRML_STORAGE_LOG(THRML_LOGGER_MSG_BIND, bind, thermal->type,
+	/* THRML_STORAGE_LOG(THRML_LOGGER_MSG_BIND, bind, thermal_zone_device_type(thermal),
 	 *							cdev->type);
 	 */
 
@@ -1264,27 +1264,27 @@ static int mtk_thermal_wrapper_unbind
 				cldata->condition_last_value[i] = NULL;
 				THRML_LOG(
 					"[.unbind]condition- tz: %s cdev: %s condition: %s\n",
-					thermal->type, cdev->type,
+					thermal_zone_device_type(thermal), cdev->type,
 					cldata->conditions[i]);
 			}
 		}
 	}
 #endif
 
-	THRML_LOG("[.unbind]+ tz: %s cdev: %s\n", thermal->type, cdev->type);
+	THRML_LOG("[.unbind]+ tz: %s cdev: %s\n", thermal_zone_device_type(thermal), cdev->type);
 
 	ops = getClientZoneOps(thermal);
 
 	if (!ops) {
 		THRML_ERROR_LOG("[.unbind]E tz: %s unregistered.\n",
-							thermal->type);
+							thermal_zone_device_type(thermal));
 		return 1;
 	}
 
 	if (ops->unbind)
 		ret = ops->unbind(thermal, cdev);
 
-	THRML_LOG("[.unbind]- tz: %s cdev: %s\n", thermal->type, cdev->type);
+	THRML_LOG("[.unbind]- tz: %s cdev: %s\n", thermal_zone_device_type(thermal), cdev->type);
 
 	return ret;
 }
@@ -1308,7 +1308,7 @@ static int mtk_thermal_wrapper_get_temp
 
 	if (!ops) {
 		THRML_ERROR_LOG("[.get_temp] tz: %s unregistered.\n",
-							thermal->type);
+							thermal_zone_device_type(thermal));
 		return 1;
 	}
 	if (ops->get_temp)
@@ -1322,23 +1322,23 @@ static int mtk_thermal_wrapper_get_temp
 		/* No strong type cast... */
 	} else {
 		THRML_ERROR_LOG("[.get_temp] tz: %s invalid temp\n",
-							thermal->type);
+							thermal_zone_device_type(thermal));
 		*temperature = nTemperature;
 	}
 
 	/* Monitor Temperature to StoreLogger */
 	THRML_STORAGE_LOG(THRML_LOGGER_MSG_ZONE_TEMP, get_temp,
-				thermal->type, (int)*temperature);
+				thermal_zone_device_type(thermal), (int)*temperature);
 
 	THRML_LOG("[.get_temp] tz: %s raw: %d sma: %ld\n",
-						thermal->type, nTemperature,
+						thermal_zone_device_type(thermal), nTemperature,
 						(long)*temperature);
 
 #if MTK_THERMAL_MONITOR_MEASURE_GET_TEMP_OVERHEAD
 	dur = _get_current_time_us() - t;
 	if (dur > 10000)	/* over 10msec, log it */
 		THRML_ERROR_LOG("[.get_temp] tz: %s dur: %ld\n",
-						thermal->type, dur);
+						thermal_zone_device_type(thermal), dur);
 #endif
 
 	return ret;
@@ -1351,13 +1351,13 @@ static int mtk_thermal_wrapper_change_mode
 	int ret = 0;
 	struct thermal_zone_device_ops *ops;
 
-	THRML_LOG("[.change_mode] tz: %s mode: %d\n", thermal->type, mode);
+	THRML_LOG("[.change_mode] tz: %s mode: %d\n", thermal_zone_device_type(thermal), mode);
 
 	ops = getClientZoneOps(thermal);
 
 	if (!ops) {
 		THRML_ERROR_LOG("[.change_mode] tz: %s unregistered.\n",
-							thermal->type);
+							thermal_zone_device_type(thermal));
 		return 1;
 	}
 
@@ -1380,14 +1380,14 @@ static int mtk_thermal_wrapper_get_crit_temp
 
 	if (!ops) {
 		THRML_ERROR_LOG("[.get_crit_temp] tz: %s unregistered.\n",
-								thermal->type);
+								thermal_zone_device_type(thermal));
 		return 1;
 	}
 
 	if (ops->get_crit_temp)
 		ret = ops->get_crit_temp(thermal, temperature);
 
-	THRML_LOG("[.get_crit_temp] tz: %s temp: %d\n", thermal->type,
+	THRML_LOG("[.get_crit_temp] tz: %s temp: %d\n", thermal_zone_device_type(thermal),
 							(int)*temperature);
 
 	return ret;
@@ -1419,8 +1419,12 @@ static int mtk_thermal_get_trip_temp(struct thermal_zone_device *tz, int trip_id
 
 /* Wrapper callback OPS */
 static struct thermal_zone_device_ops mtk_thermal_wrapper_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = mtk_thermal_wrapper_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = mtk_thermal_wrapper_unbind,
+#endif
 	.get_temp = mtk_thermal_wrapper_get_temp,
 	.change_mode = mtk_thermal_wrapper_change_mode,
 	.get_crit_temp = mtk_thermal_wrapper_get_crit_temp,
@@ -1598,7 +1602,7 @@ int trip, struct thermal_cooling_device *cdev)
 	int ret = 0;
 
 	THRML_LOG("%s thermal_type:%s trip:%d cdev_type:%s  ret:%d\n", __func__,
-			thermal->type, trip, cdev->type, ret);
+			thermal_zone_device_type(thermal), trip, cdev->type, ret);
 
 	ret =
 		thermal_zone_bind_cooling_device(thermal, trip, cdev,
@@ -1620,10 +1624,10 @@ int trip, struct thermal_cooling_device *cdev)
 	}
 
 	THRML_LOG("%s thermal_type:%s trip:%d cdev_type:%s  ret:%d\n", __func__,
-			thermal->type, trip, cdev->type, ret);
+			thermal_zone_device_type(thermal), trip, cdev->type, ret);
 
 	THRML_STORAGE_LOG(THRML_LOGGER_MSG_BIND, bind,
-				thermal->type, trip, cdev->type);
+				thermal_zone_device_type(thermal), trip, cdev->type);
 
 	return ret;
 }
@@ -2009,7 +2013,9 @@ int mtk_thermal_zone_bind_trigger_trip(
 struct thermal_zone_device *tz, int trip, int mode)
 {
 	THRML_LOG("%s trip %d\n", __func__, trip);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	schedule_delayed_work(&(tz->poll_queue), 0);
+#endif
 	return 0;
 }
 EXPORT_SYMBOL(mtk_thermal_zone_bind_trigger_trip);

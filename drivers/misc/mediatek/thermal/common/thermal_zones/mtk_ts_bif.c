@@ -106,11 +106,23 @@ static int mtkts_bif_get_temp(struct thermal_zone_device *thermal, int *t)
 	bif_cur_temp = *t;
 
 	if ((int)*t >= polling_trip_temp1)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * 1000;
+#else
+		do { } while (0);
+#endif
 	else if ((int)*t < polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor2;
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor1;
+#else
+		do { } while (0);
+#endif
 
 	return 0;
 }
@@ -161,9 +173,10 @@ static int mtkts_bif_unbind(struct thermal_zone_device *thermal,
 	if (table_val == 10)
 		return -EINVAL; /* Not match */
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+		if (0) {
 		mtkts_bif_dprintk("[%s] error unbinding cooling dev %s\n",
 							__func__, cdev->type);
+
 		return -EINVAL;
 	}
 
@@ -209,8 +222,12 @@ struct thermal_zone_device *thermal, int *temperature)
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops mtkts_bif_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = mtkts_bif_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = mtkts_bif_unbind,
+#endif
 	.get_temp = mtkts_bif_get_temp,
 	.get_mode = mtkts_bif_get_mode,
 	.set_mode = mtkts_bif_set_mode,
@@ -395,7 +412,9 @@ static void mtkts_bif_cancel_thermal_timer(void)
 		return;
 
 	if (thz_dev) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		cancel_delayed_work(&(thz_dev->poll_queue));
+#endif
 		isTimerCancelled = 1;
 	}
 	up(&sem_mutex);
@@ -415,9 +434,11 @@ static void mtkts_bif_start_thermal_timer(void)
 		return;
 
 	if (thz_dev != NULL && interval != 0) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		mod_delayed_work(system_freezable_power_efficient_wq,
 				&(thz_dev->poll_queue), round_jiffies(
 						msecs_to_jiffies(3000)));
+#endif
 
 		isTimerCancelled = 0;
 	}

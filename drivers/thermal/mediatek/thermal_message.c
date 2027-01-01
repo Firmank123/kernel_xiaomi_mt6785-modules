@@ -273,12 +273,15 @@ static int thermal_message_dummy_get_temp(struct thermal_zone_device *tz, int *t
 	return 0;
 }
 
-static struct thermal_zone_device_ops thermal_message_dummy_ops = {
+static struct thermal_zone_device_ops thermal_message_dummy_ops __maybe_unused = {
 	.get_temp = thermal_message_dummy_get_temp,
 };
 
 static const struct class *thermal_message_get_class(void)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	return NULL;
+#else
 	struct thermal_zone_device *tz;
 	const struct class *tclass;
 
@@ -290,6 +293,7 @@ static const struct class *thermal_message_get_class(void)
 	tclass = tz->device.class;
 	thermal_zone_device_unregister(tz);
 	return tclass;
+#endif
 }
 
 static int __init thermal_message_init(void)

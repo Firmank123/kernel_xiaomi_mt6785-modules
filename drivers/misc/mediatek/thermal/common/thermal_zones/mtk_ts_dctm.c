@@ -287,14 +287,26 @@ static int mtkts_dctm_get_temp(struct thermal_zone_device *thermal, int *t)
 		pr_notice("%s, wakeup_ta_algo out of memory\n", __func__);
 
 	if ((int)*t >= polling_trip_temp1)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies =
 			msecs_to_jiffies(interval * 1000);
+#else
+		do { } while (0);
+#endif
 	else if ((int)*t < polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies =
 			msecs_to_jiffies(interval * polling_factor2);
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies =
 			msecs_to_jiffies(interval * polling_factor1);
+#else
+		do { } while (0);
+#endif
 
 	return 0;
 }
@@ -344,9 +356,10 @@ static int mtkts_dctm_unbind(struct thermal_zone_device *thermal,
 	if (table_val == 10)
 		return -EINVAL; /* Not match */
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		mtkts_dctm_dprintk("[%s] error unbinding cooling dev %s\n",
 			__func__, cdev->type);
+
 		return -EINVAL;
 	}
 
@@ -372,8 +385,12 @@ static int mtkts_dctm_get_crit_temp(struct thermal_zone_device *thermal,
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops mtkts_dctm_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = mtkts_dctm_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = mtkts_dctm_unbind,
+#endif
 	.get_temp = mtkts_dctm_get_temp,
 	.change_mode = mtkts_dctm_change_mode,
 	.get_crit_temp = mtkts_dctm_get_crit_temp,

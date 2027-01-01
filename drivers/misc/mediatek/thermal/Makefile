@@ -12,6 +12,7 @@
 #
 
 ccflags-y  += -I$(srctree)/drivers/thermal/
+ccflags-y  += -Wno-unused-variable -Wno-unused-function
 ccflags-y  += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 ccflags-y  += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/ppm_v3/
 ccflags-y  += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat/

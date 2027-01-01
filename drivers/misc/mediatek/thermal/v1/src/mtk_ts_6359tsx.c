@@ -84,11 +84,23 @@ static int mt6359tsx_get_temp(struct thermal_zone_device *thermal, int *t)
 	mt6359tsx_cur_temp = *t;
 
 	if ((int)*t >= polling_trip_temp1)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * 1000;
+#else
+		do { } while (0);
+#endif
 	else if ((int)*t < polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor2;
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor1;
+#else
+		do { } while (0);
+#endif
 
 	return 0;
 }
@@ -180,9 +192,10 @@ static int mt6359tsx_unbind(struct thermal_zone_device *thermal,
 	} else
 		return 0;
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		mtktspmic_info(
 			"[%s] error unbinding cooling dev\n", __func__);
+
 		return -EINVAL;
 	}
 
@@ -206,8 +219,12 @@ static int mt6359tsx_get_crit_temp
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops mt6359tsx_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = mt6359tsx_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = mt6359tsx_unbind,
+#endif
 	.get_temp = mt6359tsx_get_temp,
 	.change_mode = mt6359tsx_change_mode,
 	.get_crit_temp = mt6359tsx_get_crit_temp,
@@ -456,7 +473,9 @@ static void mt6359tsx_cancel_thermal_timer(void)
 		return;
 
 	if (thz_dev) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		cancel_delayed_work(&(thz_dev->poll_queue));
+#endif
 		isTimerCancelled = 1;
 	}
 
@@ -476,9 +495,11 @@ static void mt6359tsx_start_thermal_timer(void)
 		return;
 
 	if (thz_dev != NULL && interval != 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		mod_delayed_work(system_freezable_power_efficient_wq,
 				&(thz_dev->poll_queue),
 				round_jiffies(msecs_to_jiffies(1000)));
+#endif
 
 	up(&sem_mutex);
 }

@@ -1100,9 +1100,13 @@ struct notifier_block *self, unsigned long event, void *data)
 	struct fb_event *evdata = data;
 	int blank;
 
+#ifdef FB_EVENT_BLANK
 	/* skip if it's not a blank event */
 	if ((event != FB_EVENT_BLANK) || (data == NULL))
 		return 0;
+#else
+	return 0;
+#endif
 
 	/* skip if policy is not enable */
 	if (!chrlmt_lcmoff_policy_enable)

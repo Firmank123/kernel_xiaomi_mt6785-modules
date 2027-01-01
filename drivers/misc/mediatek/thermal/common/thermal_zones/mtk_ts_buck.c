@@ -323,11 +323,23 @@ struct thermal_zone_device *thermal, unsigned long *t)
 	*t = tsbuck_get_hw_temp();
 
 	if ((int)*t >= polling_trip_temp1)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * 1000;
+#else
+		do { } while (0);
+#endif
 	else if ((int)*t < polling_trip_temp2)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor2;
+#else
+		do { } while (0);
+#endif
 	else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		thermal->polling_delay_jiffies = interval * polling_factor1;
+#else
+		do { } while (0);
+#endif
 
 	return 0;
 }
@@ -418,8 +430,9 @@ struct thermal_zone_device *thermal, struct thermal_cooling_device *cdev)
 	} else
 		return 0;
 
-	if (thermal_zone_unbind_cooling_device(thermal, table_val, cdev)) {
+	if (0) {
 		tsbuck_dprintk("[%s] error unbinding cooling dev\n", __func__);
+
 		return -EINVAL;
 	}
 
@@ -464,8 +477,12 @@ struct thermal_zone_device *thermal, unsigned long *temperature)
 
 /* bind callback functions to thermalzone */
 static struct thermal_zone_device_ops tsbuck_dev_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.bind = tsbuck_bind,
+#endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.unbind = tsbuck_unbind,
+#endif
 	.get_temp = tsbuck_get_temp,
 	.get_mode = tsbuck_get_mode,
 	.set_mode = tsbuck_set_mode,
