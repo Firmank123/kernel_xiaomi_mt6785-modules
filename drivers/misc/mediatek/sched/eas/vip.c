@@ -266,9 +266,17 @@ struct task_struct *next_vip_runnable_in_cpu(struct rq *rq, int type)
 			continue;
 
 		p = vts_to_ts(tmp_vts);
-		/* we should pull runnable here, so don't pull curr*/
+		/* we should pull runnable here, so don't pull curr */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+		if (task_current(rq, p) || task_current_donor(rq, p) ||
+		    task_on_cpu(rq, p) || task_is_blocked(p) ||
+		    p->se.sched_delayed)
+			continue;
+		return p;
+#else
 		if (!rq->curr || p->pid != rq->curr->pid)
 			return p;
+#endif
 	}
 
 	return NULL;
