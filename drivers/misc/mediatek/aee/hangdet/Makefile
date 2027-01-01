@@ -14,7 +14,7 @@ subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/aee/mrdump
 subdir-ccflags-y += -I$(srctree)/include/
 subdir-ccflags-y += -I$(srctree)/kernel/
 
-ccflags-y += \
+ccflags-y += -Wno-unused-variable -Wno-align-mismatch \
 	-Wno-frame-address \
 
 ifeq ($(CONFIG_MTK_GCOV_KERNEL),y)

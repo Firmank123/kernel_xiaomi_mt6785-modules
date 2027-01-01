@@ -1973,7 +1973,11 @@ static long aed_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 				goto EXIT;
 			}
 
-			dumpable = get_dumpable(task->mm);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
+			dumpable = task_exec_state_get_dumpable(task);
+#else
+			dumpable = 0;
+#endif
 			if (!dumpable) {
 				pr_info("%s: %d no need set dumpable\n",
 					__func__, pid);

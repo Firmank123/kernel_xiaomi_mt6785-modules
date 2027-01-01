@@ -510,8 +510,11 @@ static void kwdt_time_sync(void)
 }
 
 #if IS_ENABLED(CONFIG_ARM64)
-static const int irq_to_ipi_type(int irq)
+static const int __maybe_unused irq_to_ipi_type(int irq)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	return -1;
+#else
 	struct irq_desc **ipi_desc = ipi_desc_get();
 	struct irq_desc *desc = irq_to_desc(irq);
 	int nr_ipi = nr_ipi_get();
@@ -524,9 +527,10 @@ static const int irq_to_ipi_type(int irq)
 		if (ipi_desc[i] == desc)
 			return i;
 	return -1;
+#endif
 }
 #else
-static const int irq_to_ipi_type(int irq)
+static const int __maybe_unused irq_to_ipi_type(int irq)
 {
 	int temp_irq = 0;
 	int num = 0;
@@ -609,6 +613,7 @@ static void show_irq_info(char *addr)
 	log_hwt_irq_info(addr, "%s\n", msg);
 
 	/*record irq info*/
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	for (irq = 1; irq < min_t(int, nr_irqs, MAX_IRQ_NUM); irq++) {
 		index = 0;
 		memset(msg, 0, SZ_256);
@@ -683,6 +688,7 @@ flush:
 			log_hwt_irq_info(addr, "%s", msg);
 		}
 	}
+#endif
 
 }
 
@@ -719,6 +725,7 @@ static void show_irq_count(void)
 		return;
 	if (toprgu_base)
 		iowrite32(WDT_RST_RELOAD, toprgu_base + WDT_RST);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	for (irq = 0; irq < min_t(int, nr_irqs, MAX_IRQ_NUM); irq++) {
 		desc = irq_to_desc(irq);
 		if (desc && desc->kstat_irqs) {
@@ -766,10 +773,11 @@ static void show_irq_count(void)
 		aee_sram_fiq_log(msg);
 	}
 	aee_sram_fiq_log("\n");
+#endif
 }
 
 #if IS_ENABLED(CONFIG_SMP)
-static struct __call_single_data wdt_csd[MAX_CPUNR];
+static struct __call_single_data wdt_csd[MAX_CPUNR] __aligned(32);
 #endif
 static void kwdt_dump_func(void)
 {
@@ -839,16 +847,12 @@ static void kwdt_dump_func(void)
 					struct hrtimer *wdt_timer = slp->timer;
 
 					if (IS_ERR_OR_NULL(wdt_timer) ||
-						IS_ERR_OR_NULL(wdt_timer->base) ||
-						IS_ERR_OR_NULL(wdt_timer->base->cpu_base))
+						IS_ERR_OR_NULL(wdt_timer->base))
 						pr_info("wdt sleeper is invalid\n");
 					else
-						pr_info("%d %lld timer on cpu %d softexpires %lld\n",
+						pr_info("%d %lld timer softexpires %lld\n",
 						slp->cpu, slp->sc,
-						IS_ERR_OR_NULL(wdt_timer) ? 100 :
-						 wdt_timer->base->cpu_base->cpu,
-						IS_ERR_OR_NULL(wdt_timer) ? 100 :
-						 wdt_timer->_softexpires);
+						wdt_timer->_softexpires);
 				}
 
 			}

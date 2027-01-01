@@ -7,6 +7,18 @@
 #include <linux/ptrace.h>
 #include <asm/stacktrace.h>
 #include <asm/system_misc.h>
+#ifndef TTBR_ASID_MASK
+#define TTBR_ASID_MASK GENMASK_ULL(63, 48)
+#endif
+#ifndef TTBR_CNP_BIT
+#define TTBR_CNP_BIT BIT(0)
+#endif
+#ifndef TCR_T1SZ_MASK
+#define TCR_T1SZ_MASK GENMASK_ULL(21, 16)
+#endif
+#ifndef TCR_T1SZ_OFFSET
+#define TCR_T1SZ_OFFSET 16
+#endif
 
 #include <mt-plat/mrdump.h>
 
@@ -40,7 +52,11 @@ void mrdump_arch_fill_machdesc(struct mrdump_machdesc *machdesc_p)
 #if defined(KIMAGE_VADDR)
 	machdesc_p->kimage_vaddr = KIMAGE_VADDR;
 #endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	machdesc_p->kimage_offset = kaslr_offset();
+#else
+	machdesc_p->kimage_offset = 0;
+#endif
 	machdesc_p->kimage_voffset = (unsigned long)kimage_voffset;
 	machdesc_p->page_size = (unsigned long)PAGE_SIZE;
 }
@@ -136,8 +152,10 @@ void mrdump_arch_show_regs(const struct pt_regs *regs)
 
 	pr_info("sp : %016llx\n", sp);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	if (system_uses_irq_prio_masking())
 		pr_info("pmr_save: %08llx\n", regs->pmr_save);
+#endif
 
 	i = top_reg;
 

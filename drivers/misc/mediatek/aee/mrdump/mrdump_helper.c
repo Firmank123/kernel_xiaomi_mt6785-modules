@@ -13,6 +13,7 @@
 #include <linux/of_fdt.h>
 #include <linux/percpu.h>
 #include <linux/string.h>
+#include <linux/version.h>
 #include <linux/workqueue.h>
 
 #include <asm/memory.h>
@@ -34,7 +35,6 @@
 
 static u32 mrdump_ka_done;
 
-static unsigned long *mrdump_ka;
 static int *mrdump_ko;
 static unsigned long _mrdump_krb;
 static unsigned int _mrdump_kns;
@@ -52,7 +52,6 @@ static unsigned long p_init_begin;
 #define KALLS_ALGN	4
 #endif
 
-#if IS_ENABLED(CONFIG_KALLSYMS_BASE_RELATIVE)
 unsigned long aee_get_kns_addr(void);
 
 unsigned long aee_get_kn_off(void)
@@ -86,7 +85,6 @@ unsigned long aee_get_kti_off(void)
 
 	return (unsigned long)mrdump_kti - aee_get_kns_addr();
 }
-#endif
 
 unsigned long aee_get_ka_off(void)
 {
@@ -121,7 +119,11 @@ static void mrdump_ka_work_func(struct work_struct *work)
 	kinfo = &(dbg_kinfo->info);
 	if (dbg_kinfo->magic_number == DEBUG_KINFO_MAGIC) {
 		_mrdump_kns = kinfo->num_syms;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		_mrdump_krb = kinfo->_relative_pa + kimage_voffset;
+#else
+		_mrdump_krb = 0;
+#endif
 		mrdump_ko = (void *)(kinfo->_offsets_pa + kimage_voffset);
 		mrdump_kn = (void *)(kinfo->_names_pa + kimage_voffset);
 		mrdump_ktt = (void *)(kinfo->_token_table_pa + kimage_voffset);
@@ -154,7 +156,13 @@ static unsigned int mrdump_checking_names(unsigned int off,
 	data = mrdump_kn + off;
 	len = *data;
 	data++;
-	off += len + 1;
+	off++;
+	if ((len & 0x80) != 0) {
+		len = (len & 0x7F) | (*data << 7);
+		data++;
+		off++;
+	}
+	off += len;
 
 	while (len) {
 		tptr = mrdump_ktt + *(mrdump_kti + *data);
@@ -183,9 +191,9 @@ tail:
 
 static unsigned long mrdump_idx2addr(int idx)
 {
-	if (!IS_ENABLED(CONFIG_KALLSYMS_BASE_RELATIVE))
-		return *(mrdump_ka + idx);
-
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	return (unsigned long)offset_to_ptr(mrdump_ko + idx);
+#else
 	if (!IS_ENABLED(CONFIG_KALLSYMS_ABSOLUTE_PERCPU))
 		return _mrdump_krb + (u32)(*(mrdump_ko + idx));
 
@@ -193,6 +201,7 @@ static unsigned long mrdump_idx2addr(int idx)
 		return *(mrdump_ko + idx);
 
 	return _mrdump_krb - 1 - *(mrdump_ko + idx);
+#endif
 }
 
 static unsigned long aee_addr_find(const char *name)

@@ -82,16 +82,19 @@ void percpu_debug_timer_init(void)
 {
 	struct hrtimer *hrtimer = this_cpu_ptr(&debug_hrtimer);
 
-	hrtimer_init(hrtimer, CLOCK_MONOTONIC, HRTIMER_MODE_ABS_PINNED_HARD);
+	hrtimer_setup(hrtimer, NULL, CLOCK_MONOTONIC, HRTIMER_MODE_ABS_PINNED_HARD);
 	per_cpu(debug_hrtimer_ready, smp_processor_id()) = 1;
 }
 
 #define SEQ_printf_timer(m, x...) { log_timer_list_info(m, x); }
 
-static void
+static void __maybe_unused
 print_timer(char *m, struct hrtimer *taddr, struct hrtimer *timer,
 	    int idx, u64 now)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	return;
+#else
 	SEQ_printf_timer(m, " #%d: <%pK>, %ps", idx, taddr, timer->function);
 	SEQ_printf_timer(m, ", S:%02x", timer->state);
 	SEQ_printf_timer(m, "\n");
@@ -100,8 +103,10 @@ print_timer(char *m, struct hrtimer *taddr, struct hrtimer *timer,
 		(unsigned long long)ktime_to_ns(hrtimer_get_expires(timer)),
 		(long long)(ktime_to_ns(hrtimer_get_softexpires(timer)) - now),
 		(long long)(ktime_to_ns(hrtimer_get_expires(timer)) - now));
+#endif
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static void
 print_active_timers(char *m, struct hrtimer_clock_base *base,
 		    u64 now)
@@ -141,15 +146,23 @@ next_one:
 	raw_spin_unlock_irqrestore(&base->cpu_base->lock, flags);
 }
 
-static void
+#endif
+
+static void __maybe_unused
 print_base(char *m, struct hrtimer_clock_base *base, u64 now)
 {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	SEQ_printf_timer(m,   "active timers:\n");
 	print_active_timers(m, base, now + ktime_to_ns(base->offset));
+#endif
 }
 
 static void print_cpu(char *m, int cpu, u64 now)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	SEQ_printf_timer(m, "cpu: %d (hrtimer_cpu_base internals opaque on Linux >= 7.3)\n", cpu);
+	return;
+#else
 	struct hrtimer *hrtimer = per_cpu_ptr(&debug_hrtimer, cpu);
 	struct hrtimer_cpu_base *cpu_base;
 	int i;
@@ -190,12 +203,13 @@ static void print_cpu(char *m, int cpu, u64 now)
 #undef P_ns
 
 	SEQ_printf_timer(m, "\n");
+#endif
 }
 
 static inline void timer_list_header(char *m, u64 now)
 {
 	SEQ_printf_timer(m, "Timer List Version: v0.9\n");
-	SEQ_printf_timer(m, "HRTIMER_MAX_CLOCK_BASES: %d\n", HRTIMER_MAX_CLOCK_BASES);
+	SEQ_printf_timer(m, "HRTIMER_MAX_CLOCK_BASES: %d\n", 8);
 	SEQ_printf_timer(m, "now at %lld nsecs\n", (unsigned long long)now);
 	SEQ_printf_timer(m, "\n");
 }

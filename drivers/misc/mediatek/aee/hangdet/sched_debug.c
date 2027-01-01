@@ -352,6 +352,9 @@ static void print_rq_at_AEE(struct seq_file *m, struct rq *rq, int rq_cpu)
 static void print_cfs_group_stats_at_AEE(struct seq_file *m,
 		int cpu, struct task_group *tg)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	return;
+#else
 	struct sched_entity *se = tg->se[cpu];
 
 #define P(F)		SEQ_printf_at_AEE(m, "  .%-30s: %lld\n",	#F, (long long)F)
@@ -389,6 +392,7 @@ static void print_cfs_group_stats_at_AEE(struct seq_file *m,
 #endif
 #undef PN
 #undef P
+#endif
 }
 #endif
 
@@ -410,6 +414,7 @@ void print_cfs_rq_at_AEE(struct seq_file *m, int cpu, struct cfs_rq *cfs_rq)
 	SEQ_printf_at_AEE(m, "\n");
 	SEQ_printf_at_AEE(m, "cfs_rq[%d]:\n", cpu);
 #endif
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	SEQ_printf_at_AEE(m, "  .%-30s: %lld.%06ld\n", "exec_clock",
 			SPLIT_NS(cfs_rq->exec_clock));
 
@@ -445,6 +450,7 @@ void print_cfs_rq_at_AEE(struct seq_file *m, int cpu, struct cfs_rq *cfs_rq)
 
 	SEQ_printf_at_AEE(m, "  .%-30s: %d\n",
 			"nr_running", cfs_rq->nr_running);
+#endif
 	SEQ_printf_at_AEE(m, "  .%-30s: %ld\n", "load", cfs_rq->load.weight);
 #if IS_ENABLED(CONFIG_SMP)
 	SEQ_printf_at_AEE(m, "  .%-30s: %lu\n", "load_avg",
@@ -513,6 +519,7 @@ void print_rt_rq_at_AEE(struct seq_file *m, int cpu, struct rt_rq *rt_rq)
 	SEQ_printf_at_AEE(m, "  .%-30s: %lld.%06ld\n", #x, SPLIT_NS(rt_rq->x))
 
 	P(rt_nr_running);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 #if IS_ENABLED(CONFIG_SMP)
 	PU(rt_nr_migratory);
 #endif
@@ -520,6 +527,7 @@ void print_rt_rq_at_AEE(struct seq_file *m, int cpu, struct rt_rq *rt_rq)
 	P(rt_throttled);
 	PN(rt_time);
 	PN(rt_runtime);
+#endif
 
 #undef PN
 #undef PU
@@ -578,7 +586,9 @@ void print_dl_rq_at_AEE(struct seq_file *m, int cpu, struct dl_rq *dl_rq)
 
 	PU(dl_nr_running);
 #if IS_ENABLED(CONFIG_SMP)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	PU(dl_nr_migratory);
+#endif
 	dl_bw = &cpu_rq(cpu)->rd->dl_bw;
 #else
 	dl_bw = &dl_rq->dl_bw;
