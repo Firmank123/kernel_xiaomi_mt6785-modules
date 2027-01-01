@@ -9,9 +9,11 @@
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
+#include <linux/version.h>
 
 #include "mtk_idle.h"
 #include "mtk_mcdi.h"
+#include "mtk_mcdi_governor.h"
 #include "mtk_mcdi_state.h"
 #include "mtk_mcdi_plat.h"
 
@@ -221,13 +223,15 @@ static inline void mcdi_disable_deep_states(struct cpuidle_device *dev,
 					    struct cpuidle_driver *drv)
 {
 	int idx;
+	int first_disabled = IS_ENABLED(CONFIG_ARM64) &&
+		LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0) ? 3 : 2;
 
-	if (likely(!dev || drv->state_count <= 2 ||
-		   (dev->states_usage[2].disable &
+	if (likely(!dev || drv->state_count <= first_disabled ||
+		   (dev->states_usage[first_disabled].disable &
 		    CPUIDLE_STATE_DISABLED_BY_DRIVER)))
 		return;
 
-	for (idx = 2; idx < drv->state_count; ++idx)
+	for (idx = first_disabled; idx < drv->state_count; ++idx)
 		dev->states_usage[idx].disable |=
 			CPUIDLE_STATE_DISABLED_BY_DRIVER;
 }
@@ -236,6 +240,7 @@ static int mtk_rgidle_enter(struct cpuidle_device *dev,
 			    struct cpuidle_driver *drv, int index)
 {
 	mcdi_disable_deep_states(dev, drv);
+	mcdi_set_menu_cluster_hint(dev->cpu, false);
 	wfi_enter(dev->cpu);
 	return index;
 }
@@ -244,6 +249,7 @@ static int mtk_mcidle_enter(struct cpuidle_device *dev,
 			    struct cpuidle_driver *drv, int index)
 {
 	mcdi_disable_deep_states(dev, drv);
+	mcdi_set_menu_cluster_hint(dev->cpu, index >= MCDI_STATE_CLUSTER_OFF);
 	mcdi_enter(dev->cpu);
 	return index;
 }
@@ -305,12 +311,30 @@ static long mcdi_do_work(void *pData)
 	}
 
 	/*
-	 * Deeper PSCI indices (2..7) stay registered in psci_cpuidle_data for
-	 * mtk_enter_idle_state(), but MCDI selects CPU_OFF/CLUSTER_OFF through
-	 * state 1 internally; disable direct selection of states 2..N by the
-	 * Linux cpuidle governor.
+	 * On Linux 7.3+, expose state 2 (CLUSTER_OFF) to the cpuidle governor so
+	 * it evaluates tick_nohz_get_sleep_length() before tick_nohz_idle_stop_tick()
+	 * and passes the cluster residency hint via the selected state index.
+	 * Deeper PSCI indices (3..N on 7.3+, 2..N on older kernels) remain unusable.
 	 */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	if (drv->state_count > 2) {
+		drv->states[2].enter = mtk_mcidle_enter;
+		drv->states[2].flags &= ~CPUIDLE_FLAG_UNUSABLE;
+		drv->states[2].exit_latency =
+			tbl->states[MCDI_STATE_CLUSTER_OFF].exit_latency;
+		drv->states[2].exit_latency_ns =
+			tbl->states[MCDI_STATE_CLUSTER_OFF].exit_latency *
+			NSEC_PER_USEC;
+		drv->states[2].target_residency =
+			tbl->states[MCDI_STATE_CLUSTER_OFF].target_residency;
+		drv->states[2].target_residency_ns =
+			tbl->states[MCDI_STATE_CLUSTER_OFF].target_residency *
+			NSEC_PER_USEC;
+	}
+	for (idx = 3; idx < drv->state_count; ++idx) {
+#else
 	for (idx = 2; idx < drv->state_count; ++idx) {
+#endif
 		drv->states[idx].enter = mtk_mcidle_enter;
 		drv->states[idx].flags |= CPUIDLE_FLAG_UNUSABLE;
 		drv->states[idx].exit_latency = INT_MAX;

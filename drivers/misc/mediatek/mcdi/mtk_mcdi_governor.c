@@ -48,6 +48,13 @@ static int core_cluster_off_token[NF_CLUSTER];
 static int last_cpu_enter;
 static int last_cpu_enter_in_cluster[NF_CLUSTER];
 static int boot_time_check;
+static DEFINE_PER_CPU(bool, mcdi_menu_cluster_hint);
+
+void mcdi_set_menu_cluster_hint(int cpu, bool allow_cluster_off)
+{
+	if (cpu >= 0 && cpu < nr_cpu_ids)
+		per_cpu(mcdi_menu_cluster_hint, cpu) = allow_cluster_off;
+}
 static int boot_mode;
 
 struct mcdi_status {
@@ -567,7 +574,9 @@ int mcdi_governor_select(int cpu, int cluster_idx)
 	mcdi_sta->enter_time_us = idle_get_current_time_us();
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
-	mcdi_sta->next_timer_us = tbl->states[MCDI_STATE_CPU_OFF].target_residency;
+	mcdi_sta->next_timer_us = per_cpu(mcdi_menu_cluster_hint, cpu) ?
+		tbl->states[MCDI_STATE_CLUSTER_OFF].target_residency :
+		tbl->states[MCDI_STATE_CPU_OFF].target_residency;
 #else
 	mcdi_sta->next_timer_us = ktime_to_us(tick_nohz_get_sleep_length(&delta_next));
 #endif

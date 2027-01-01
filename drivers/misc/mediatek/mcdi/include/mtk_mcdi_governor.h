@@ -41,6 +41,7 @@ struct mcdi_cluster_dev {
 
 int mcdi_governor_select(int cpu, int cluster_idx);
 void mcdi_governor_reflect(int cpu, int state);
+void mcdi_set_menu_cluster_hint(int cpu, bool allow_cluster_off);
 void mcdi_avail_cpu_cluster_update(void);
 void mcdi_governor_init(void);
 void set_mcdi_enable_status(bool enabled);
