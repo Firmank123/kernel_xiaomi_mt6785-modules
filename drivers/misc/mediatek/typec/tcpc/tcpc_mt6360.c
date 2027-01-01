@@ -812,7 +812,11 @@ static int mt6360_init_alert(struct tcpc_device *tcpc)
 	dev_info(chip->dev, "%s name = %s, gpio = %d\n",
 			    __func__, chip->tcpc_desc->name, chip->irq_gpio);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ret = devm_gpio_request(chip->dev, chip->irq_gpio, name);
+#else
+	ret = gpio_request(chip->irq_gpio, name);
+#endif
 	if (ret < 0) {
 		dev_notice(chip->dev, "%s request GPIO fail(%d)\n",
 				      __func__, ret);

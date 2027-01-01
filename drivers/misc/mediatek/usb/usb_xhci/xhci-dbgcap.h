@@ -195,7 +195,7 @@ static inline struct dbc_ep *get_out_ep(struct xhci_dbc *dbc)
 	return &dbc->eps[BULK_OUT];
 }
 
-#ifdef CONFIG_USB_XHCI_DBGCAP
+#if defined(CONFIG_USB_XHCI_DBGCAP) && (LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0))
 int xhci_create_dbc_dev(struct xhci_hcd *xhci);
 void xhci_remove_dbc_dev(struct xhci_hcd *xhci);
 int xhci_dbc_init(void);

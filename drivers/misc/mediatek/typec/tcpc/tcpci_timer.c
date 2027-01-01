@@ -275,7 +275,7 @@ static inline void on_pe_timer_timeout(
 }
 #endif	/* CONFIG_USB_POWER_DELIVERY */
 
-static enum alarmtimer_restart
+static void
 	tcpc_timer_call(struct alarm *alarm, ktime_t now)
 {
 	struct tcpc_timer *tcpc_timer =
@@ -287,7 +287,7 @@ static enum alarmtimer_restart
 
 	atomic_dec_if_positive(&tcpc->suspend_pending);
 
-	return ALARMTIMER_NORESTART;
+	return;
 }
 
 /*
@@ -314,7 +314,7 @@ void tcpc_enable_lpm_timer(struct tcpc_device *tcpc, bool en)
 						   tout / USEC_PER_MSEC);
 		r = tout / USEC_PER_SEC;
 		mod = tout % USEC_PER_SEC;
-		alarm_start_relative(alarm, ktime_set(r, mod * NSEC_PER_USEC));
+		alarm_start_timer(alarm, ktime_set(r, mod * NSEC_PER_USEC), true);
 	} else {
 		alarm_try_to_cancel(alarm);
 		tcpc->typec_lpm_tout = 0;
@@ -390,8 +390,7 @@ void tcpc_enable_timer(struct tcpc_device *tcpc, uint32_t timer_id)
 	/* the timer was not canceled */
 	if (alarm_try_to_cancel(&tcpc->tcpc_timer[timer_id].alarm) != 1)
 		atomic_inc(&tcpc->suspend_pending);
-	alarm_start_relative(&tcpc->tcpc_timer[timer_id].alarm,
-			     ktime_set(r, mod * NSEC_PER_USEC));
+	alarm_start_timer(&tcpc->tcpc_timer[timer_id].alarm, ktime_set(r, mod * NSEC_PER_USEC), true);
 	mutex_unlock(&tcpc->timer_lock);
 }
 
