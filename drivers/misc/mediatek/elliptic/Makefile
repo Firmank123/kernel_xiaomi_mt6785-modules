@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0
 
-ccflags-y := -I$(srctree)/$(src) -Wall -Werror
+ccflags-y := -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/elliptic -Wall -Werror
 IO_MODULE := mtk
 
 ifeq ($(IO_MODULE), mtk)

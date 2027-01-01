@@ -6,6 +6,7 @@
 #define pr_fmt(fmt) "<ALS/PS> " fmt
 
 #include "inc/alsps.h"
+#include <linux/vmalloc.h>
 #include "inc/aal_control.h"
 struct alsps_context *alsps_context_obj /* = NULL*/;
 struct platform_device *pltfm_dev;
@@ -915,10 +916,9 @@ static ssize_t pscali_store(struct device *dev, struct device_attribute *attr,
 	return count;
 }
 
-static int als_ps_remove(struct platform_device *pdev)
+static void als_ps_remove(struct platform_device *pdev)
 {
 	pr_debug("%s\n", __func__);
-	return 0;
 }
 
 static int als_ps_probe(struct platform_device *pdev)
