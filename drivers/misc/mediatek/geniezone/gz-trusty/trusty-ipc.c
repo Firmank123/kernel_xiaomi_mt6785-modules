@@ -2038,8 +2038,24 @@ static int tipc_setup_virtqueue(struct tipc_virtio_dev *vds,
 	}
 
 	/* find tx virtqueues (rx and tx and in this order) */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	err = vdev->config->find_vqs(vdev, allvq_num, vqs, vq_cbs,
 				     (const char **)vq_names, NULL, NULL);
+#else
+	{
+		struct virtqueue_info *vqs_info;
+
+		vqs_info = kcalloc(allvq_num, sizeof(*vqs_info), GFP_KERNEL);
+		if (!vqs_info)
+			return -ENOMEM;
+		for (i = 0; i < allvq_num; i++) {
+			vqs_info[i].name = vq_names[i];
+			vqs_info[i].callback = vq_cbs[i];
+		}
+		err = vdev->config->find_vqs(vdev, allvq_num, vqs, vqs_info, NULL);
+		kfree(vqs_info);
+	}
+#endif
 	if (err)
 		return err;
 

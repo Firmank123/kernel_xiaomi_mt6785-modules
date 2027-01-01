@@ -19,6 +19,7 @@
 #include <linux/cdev.h>
 #include <linux/delay.h>
 #include <linux/platform_device.h>
+#include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/sched.h>
 
@@ -966,10 +967,9 @@ static int teei_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int teei_remove(struct platform_device *pdev)
+static void teei_remove(struct platform_device *pdev)
 {
 	remove_sysfs(pdev);
-	return 0;
 }
 
 static const struct of_device_id teei_of_ids[] = {
@@ -1290,7 +1290,7 @@ static void teei_client_exit(void)
 
 
 MODULE_LICENSE("GPL v2");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_AUTHOR("TEEI <www.microtrust.com>");
 MODULE_DESCRIPTION("TEEI Agent");
 MODULE_VERSION("1.00");

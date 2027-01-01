@@ -75,7 +75,21 @@ long _map_user_pages(struct MTIOMMU_PIN_RANGE_T *pinRange, unsigned long uaddr,
 
 			while (res < nr_pages
 			       && uaddr + PAGE_SIZE <= vma->vm_end) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 				j = follow_pfn(vma, uaddr, &pfns[res]);
+#else
+				{
+					struct follow_pfnmap_args args = {
+						.vma = vma,
+						.address = uaddr,
+					};
+					j = follow_pfnmap_start(&args);
+					if (!j) {
+						pfns[res] = args.pfn;
+						follow_pfnmap_end(&args);
+					}
+				}
+#endif
 				if (j) { /* error */
 					res = j;
 					goto out;
