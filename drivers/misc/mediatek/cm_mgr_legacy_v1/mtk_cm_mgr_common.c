@@ -1324,8 +1324,13 @@ static void cm_mgr_cpu_frequency_tracer(void *ignore, unsigned int frequency,
 	}
 
 	if (policy) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		idx = cpufreq_frequency_table_target(policy, frequency,
 				CPUFREQ_RELATION_L);
+#else
+		idx = cpufreq_frequency_table_target(policy, frequency,
+				policy->min, policy->max, CPUFREQ_RELATION_L);
+#endif
 		if (hk.check_cm_mgr_status)
 			hk.check_cm_mgr_status(cluster, frequency, idx);
 		cpufreq_cpu_put(policy);

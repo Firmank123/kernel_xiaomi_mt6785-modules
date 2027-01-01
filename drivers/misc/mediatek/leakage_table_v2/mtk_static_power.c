@@ -1,9 +1,11 @@
+#include <linux/of.h>
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Copyright (c) 2016 MediaTek Inc.
  */
 
 #include <linux/kernel.h>
+#include <linux/platform_device.h>
 #include <linux/init.h>
 #include <linux/export.h>
 #include <linux/module.h>

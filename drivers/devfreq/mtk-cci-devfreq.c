@@ -449,7 +449,7 @@ out_free_resources:
 	return ret;
 }
 
-static int mtk_ccifreq_remove(struct platform_device *pdev)
+static void mtk_ccifreq_remove(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct mtk_ccifreq_drv *drv;
@@ -463,7 +463,6 @@ static int mtk_ccifreq_remove(struct platform_device *pdev)
 	if (drv->sram_reg)
 		regulator_disable(drv->sram_reg);
 
-	return 0;
 }
 
 static const struct mtk_ccifreq_platform_data mt8183_platform_data = {

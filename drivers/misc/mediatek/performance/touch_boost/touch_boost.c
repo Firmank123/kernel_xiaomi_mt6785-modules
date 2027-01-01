@@ -63,7 +63,7 @@ static int *opp_count;
 static unsigned int **opp_table;
 static int *_opp_cnt;
 static unsigned int **cpu_opp_tbl;
-static DEFINE_MUTEX(cpu_ctrl_lock);
+static __maybe_unused DEFINE_MUTEX(cpu_ctrl_lock);
 static struct _cpufreq freq_to_set[CLUSTER_MAX];
 static struct freq_qos_request *freq_min_request;
 static struct freq_qos_request *freq_max_request;
@@ -1028,8 +1028,7 @@ static int __init touch_boost_init(void)
 		return -ENOMEM;
 	}
 
-	hrtimer_init(&hrt1, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	hrt1.function = &mt_touch_timeout;
+	hrtimer_setup(&hrt1, &mt_touch_timeout, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 
 	spin_lock_init(&ktchboost.touch_lock);
 	init_waitqueue_head(&ktchboost.wq);

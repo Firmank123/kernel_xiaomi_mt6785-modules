@@ -4,6 +4,7 @@
  */
 
 #include <linux/cpufreq.h>
+#include <linux/platform_device.h>
 #include <linux/energy_model.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
@@ -1029,7 +1030,7 @@ static int pbm_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int pbm_remove(struct platform_device *pdev)
+static void pbm_remove(struct platform_device *pdev)
 {
 	struct cpu_pbm_policy *pbm_policy, *pbm_policy_t;
 
@@ -1045,7 +1046,6 @@ static int pbm_remove(struct platform_device *pdev)
 		kfree(pbm_policy);
 	}
 
-	return 0;
 }
 
 static const struct of_device_id pbm_of_match[] = {

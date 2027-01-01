@@ -37,6 +37,9 @@
 
 int set_rps_map(struct netdev_rx_queue *queue, unsigned long rps_value)
 {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+	return 0;
+#else
 #if IS_ENABLED(CONFIG_RPS)
 	struct rps_map *old_map, *map;
 	cpumask_var_t mask;
@@ -82,7 +85,7 @@ int set_rps_map(struct netdev_rx_queue *queue, unsigned long rps_value)
 	free_cpumask_var(mask);
 
 	return map ? len : 0;
-#else
+#endif
 	return 0;
 #endif
 }

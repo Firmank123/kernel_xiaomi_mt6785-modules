@@ -7,6 +7,9 @@
 #include <linux/clk.h>
 #include <linux/cpu.h>
 #include <linux/cpufreq.h>
+#ifndef CPUFREQ_ETERNAL
+#define CPUFREQ_ETERNAL (-1)
+#endif
 #include <linux/cpumask.h>
 #include <linux/minmax.h>
 #include <linux/module.h>
@@ -622,6 +625,7 @@ static int mtk_cpufreq_init(struct cpufreq_policy *policy)
 	return 0;
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int mtk_cpufreq_exit(struct cpufreq_policy *policy)
 {
 	struct mtk_cpu_dvfs_info *info = policy->driver_data;
@@ -630,6 +634,14 @@ static int mtk_cpufreq_exit(struct cpufreq_policy *policy)
 
 	return 0;
 }
+#else
+static void mtk_cpufreq_exit(struct cpufreq_policy *policy)
+{
+	struct mtk_cpu_dvfs_info *info = policy->driver_data;
+
+	dev_pm_opp_free_cpufreq_table(info->cpu_dev, &policy->freq_table);
+}
+#endif
 
 static struct cpufreq_driver mtk_cpufreq_driver = {
 	.flags = CPUFREQ_NEED_INITIAL_FREQ_CHECK |
@@ -642,7 +654,9 @@ static struct cpufreq_driver mtk_cpufreq_driver = {
 	.exit = mtk_cpufreq_exit,
 	.register_em = cpufreq_register_em_with_opp,
 	.name = "mtk-cpufreq",
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.attr = cpufreq_generic_attr,
+#endif
 };
 
 static int mtk_cpufreq_probe(struct platform_device *pdev)
