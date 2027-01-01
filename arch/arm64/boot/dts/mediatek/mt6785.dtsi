@@ -4833,7 +4833,7 @@
 	};
 
 	gpslna_pins_init: gpslna-init {
-		pins-cmd-dat {
+		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
 			slew-rate = <0>;
 			bias-disable;
@@ -4842,7 +4842,7 @@
 	};
 
 	gpslna_pins_oh: gpslna-oh {
-		pins-cmd-dat {
+		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
 			slew-rate = <1>;
 			output-high;
@@ -4850,7 +4850,7 @@
 	};
 
 	gpslna_pins_ol: gpslna-ol {
-		pins-cmd-dat {
+		pins_cmd_dat {
 			pinmux = <PINMUX_GPIO155__FUNC_GPIO155>;
 			slew-rate = <1>;
 			output-low;
