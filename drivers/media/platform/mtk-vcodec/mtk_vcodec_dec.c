@@ -519,7 +519,7 @@ static int mtk_vdec_get_lpw_start_limit(struct mtk_vcodec_ctx *ctx)
 	if (dst_vq == NULL)
 		return ctx->dpb_size;
 
-	return dst_vq->num_buffers + 1;
+	return vb2_get_num_buffers(dst_vq) + 1;
 }
 
 static void mtk_vdec_lpw_timer_handler(struct timer_list *timer)
@@ -1751,14 +1751,14 @@ static void mtk_vdec_reset_decoder(struct mtk_vcodec_ctx *ctx, bool is_drain,
 
 		if (ret == -EIO) {
 			mutex_lock(&ctx->buf_lock);
-			for (i = 0; i < dstq->num_buffers; i++) {
+			for (i = 0; i < vb2_get_num_buffers(dstq); i++) {
 				dst_vb2_v4l2 = container_of(
 					dstq->bufs[i], struct vb2_v4l2_buffer, vb2_buf);
 				dstbuf = container_of(
 					dst_vb2_v4l2, struct mtk_video_dec_buf, vb);
 				// codec exception handling
 				mtk_v4l2_debug(8, "[%d]num_buffers %d status=%x queue id=%d %p %lx q_cnt %d %d %d %d state %d",
-					ctx->id, dstq->num_buffers, dstbuf->frame_buffer.status,
+					ctx->id, vb2_get_num_buffers(dstq), dstbuf->frame_buffer.status,
 					dstbuf->vb.vb2_buf.index, &dstbuf->frame_buffer,
 					(unsigned long)(&dstbuf->frame_buffer),
 					atomic_read(&dstq->owned_by_drv_count),
@@ -1771,7 +1771,7 @@ static void mtk_vdec_reset_decoder(struct mtk_vcodec_ctx *ctx, bool is_drain,
 			}
 			mutex_unlock(&ctx->buf_lock);
 
-			for (i = 0; i < srcq->num_buffers; i++) {
+			for (i = 0; i < vb2_get_num_buffers(srcq); i++) {
 				src_vb2_v4l2 = container_of(
 					srcq->bufs[i], struct vb2_v4l2_buffer, vb2_buf);
 				srcbuf = container_of(
@@ -1790,13 +1790,13 @@ static void mtk_vdec_reset_decoder(struct mtk_vcodec_ctx *ctx, bool is_drain,
 
 	/* check buffer status */
 	mutex_lock(&ctx->buf_lock);
-	for (i = 0; i < dstq->num_buffers; i++) {
+	for (i = 0; i < vb2_get_num_buffers(dstq); i++) {
 		dst_vb2_v4l2 = container_of(
 			dstq->bufs[i], struct vb2_v4l2_buffer, vb2_buf);
 		dstbuf = container_of(
 			dst_vb2_v4l2, struct mtk_video_dec_buf, vb);
 		mtk_v4l2_debug(4, "[%d]num_buffers %d status=%x queue id=%d %p %lx q_cnt %d %d %d %d",
-			ctx->id, dstq->num_buffers, dstbuf->frame_buffer.status,
+			ctx->id, vb2_get_num_buffers(dstq), dstbuf->frame_buffer.status,
 			dstbuf->vb.vb2_buf.index, &dstbuf->frame_buffer,
 			(unsigned long)(&dstbuf->frame_buffer),
 			atomic_read(&dstq->owned_by_drv_count),
@@ -2309,7 +2309,7 @@ static int vidioc_try_decoder_cmd(struct file *file, void *priv,
 static int vidioc_decoder_cmd(struct file *file, void *priv,
 	struct v4l2_decoder_cmd *cmd)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct vb2_queue *src_vq, *dst_vq;
 	int ret;
 
@@ -2813,12 +2813,12 @@ static int mtk_vdec_set_param(struct mtk_vcodec_ctx *ctx)
 
 static int vidioc_vdec_reqbufs(struct file *file, void *priv, struct v4l2_requestbuffers *rb)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct vb2_queue *vq = v4l2_m2m_get_vq(ctx->m2m_ctx, rb->type);
 	bool cap_req_0 = false;
 	int ret;
 
-	if (rb->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE && rb->count == 0 && vq != NULL && vq->num_buffers > 0)
+	if (rb->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE && rb->count == 0 && vq != NULL && vb2_get_num_buffers(vq) > 0)
 		cap_req_0 = true;
 
 	mtk_v4l2_debug(cap_req_0 ? 0 : 1, "[%d] reqbufs count %d, type %d, ctx state %d",
@@ -2841,7 +2841,7 @@ static int vidioc_vdec_reqbufs(struct file *file, void *priv, struct v4l2_reques
 
 static int vidioc_vdec_qbuf(struct file *file, void *priv, struct v4l2_buffer *buf)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct vb2_queue *vq;
 	struct vb2_buffer *vb;
 	struct mtk_video_dec_buf *mtkbuf;
@@ -2858,9 +2858,9 @@ static int vidioc_vdec_qbuf(struct file *file, void *priv, struct v4l2_buffer *b
 		mtk_v4l2_err("Error! vq is NULL!");
 		return -EINVAL;
 	}
-	if (buf->index >= vq->num_buffers) {
+	if (buf->index >= vb2_get_num_buffers(vq)) {
 		mtk_v4l2_err("[%d] buffer index %d out of range %d",
-			ctx->id, buf->index, vq->num_buffers);
+			ctx->id, buf->index, vb2_get_num_buffers(vq));
 		return -EINVAL;
 	}
 	if (IS_ERR_OR_NULL(buf->m.planes) || buf->length == 0) {
@@ -2936,7 +2936,7 @@ static int vidioc_vdec_dqbuf(struct file *file, void *priv,
 	struct v4l2_buffer *buf)
 {
 	int ret = 0;
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct vb2_queue *vq;
 	struct vb2_buffer *vb;
 	struct mtk_video_dec_buf *mtkbuf;
@@ -2959,9 +2959,9 @@ static int vidioc_vdec_dqbuf(struct file *file, void *priv,
 			mtk_v4l2_err("Error! vq is NULL!");
 			return -EINVAL;
 		}
-		if (buf->index >= vq->num_buffers) {
+		if (buf->index >= vb2_get_num_buffers(vq)) {
 			mtk_v4l2_err("[%d] buffer index %d out of range %d",
-				ctx->id, buf->index, vq->num_buffers);
+				ctx->id, buf->index, vb2_get_num_buffers(vq));
 			return -EINVAL;
 		}
 		vb = vq->bufs[buf->index];
@@ -3025,7 +3025,7 @@ static int vidioc_vdec_dqbuf(struct file *file, void *priv,
 static int vidioc_vdec_querycap(struct file *file, void *priv,
 	struct v4l2_capability *cap)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct mtk_vcodec_dev *dev = ctx->dev;
 
 	strscpy(cap->driver, MTK_VCODEC_DEC_NAME, sizeof(cap->driver));
@@ -3150,7 +3150,7 @@ static int vidioc_try_fmt_vid_cap_mplane(struct file *file, void *priv,
 	struct v4l2_format *f)
 {
 	struct mtk_video_fmt *fmt;
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 
 	if (IS_ERR_OR_NULL(f)) {
 		mtk_v4l2_err("fail to get v4l2_format");
@@ -3174,7 +3174,7 @@ static int vidioc_try_fmt_vid_out_mplane(struct file *file, void *priv,
 {
 	struct v4l2_pix_format_mplane *pix_fmt_mp = &f->fmt.pix_mp;
 	struct mtk_video_fmt *fmt;
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 
 	if (IS_ERR_OR_NULL(f)) {
 		mtk_v4l2_err("fail to get v4l2_format");
@@ -3201,7 +3201,7 @@ static int vidioc_try_fmt_vid_out_mplane(struct file *file, void *priv,
 static int vidioc_vdec_g_selection(struct file *file, void *priv,
 	struct v4l2_selection *s)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct mtk_q_data *q_data;
 
 	if (s->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
@@ -3253,7 +3253,7 @@ static int vidioc_vdec_g_selection(struct file *file, void *priv,
 static int vidioc_vdec_s_selection(struct file *file, void *priv,
 	struct v4l2_selection *s)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 
 	if (s->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
@@ -3272,7 +3272,7 @@ static int vidioc_vdec_s_selection(struct file *file, void *priv,
 static int vidioc_g_parm(struct file *file, void *priv,
 			 struct v4l2_streamparm *parm)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct v4l2_captureparm *cp = &parm->parm.capture;
 
 	if (parm->type != V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE)
@@ -3299,7 +3299,7 @@ static int vidioc_g_parm(struct file *file, void *priv,
 static int vidioc_vdec_s_fmt(struct file *file, void *priv,
 							 struct v4l2_format *f)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct v4l2_pix_format_mplane *pix_mp;
 	struct mtk_q_data *q_data;
 	int ret = 0;
@@ -3379,7 +3379,7 @@ static int vidioc_vdec_s_fmt(struct file *file, void *priv,
 static int vidioc_enum_frameintervals(struct file *file, void *priv,
 	struct v4l2_frmivalenum *fival)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 
 	if (fival->index != 0)
 		return -EINVAL;
@@ -3497,7 +3497,7 @@ static int vidioc_enum_fmt(struct mtk_vcodec_ctx *ctx, struct v4l2_fmtdesc *f,
 static int vidioc_vdec_enum_fmt_vid_cap_mplane(struct file *file, void *priv,
 	struct v4l2_fmtdesc *f)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 
 	return vidioc_enum_fmt(ctx, f, false);
 }
@@ -3505,7 +3505,7 @@ static int vidioc_vdec_enum_fmt_vid_cap_mplane(struct file *file, void *priv,
 static int vidioc_vdec_enum_fmt_vid_out_mplane(struct file *file, void *priv,
 	struct v4l2_fmtdesc *f)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 
 	return vidioc_enum_fmt(ctx, f, true);
 }
@@ -3513,7 +3513,7 @@ static int vidioc_vdec_enum_fmt_vid_out_mplane(struct file *file, void *priv,
 static int vidioc_vdec_g_fmt(struct file *file, void *priv,
 							 struct v4l2_format *f)
 {
-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
+	struct mtk_vcodec_ctx *ctx = fh_to_ctx(file->private_data);
 	struct v4l2_pix_format_mplane *pix_mp = &f->fmt.pix_mp;
 	struct vb2_queue *vq;
 	struct mtk_q_data *q_data;
@@ -4297,7 +4297,7 @@ static int vb2ops_vdec_start_streaming(struct vb2_queue *q, unsigned int count)
 
 		// SET_PARAM_TOTAL_FRAME_BUFQ_COUNT for SW DEC(VDEC_DRV_DECODER_MTK_SOFTWARE=1)
 		if (!mtk_vcodec_is_vcp(MTK_INST_DECODER)) {
-			total_frame_bufq_count = q->num_buffers;
+			total_frame_bufq_count = vb2_get_num_buffers(q);
 			if (vdec_if_set_param(ctx,
 				SET_PARAM_TOTAL_FRAME_BUFQ_COUNT,
 				&total_frame_bufq_count)) {
@@ -4334,7 +4334,7 @@ static int vb2ops_vdec_start_streaming(struct vb2_queue *q, unsigned int count)
 		if (!mtk_vcodec_is_vcp(MTK_INST_DECODER)) {
 			// set SET_PARAM_TOTAL_BITSTREAM_BUFQ_COUNT for
 			// error handling when framing
-			total_frame_bufq_count = q->num_buffers;
+			total_frame_bufq_count = vb2_get_num_buffers(q);
 			if (vdec_if_set_param(ctx,
 				SET_PARAM_TOTAL_BITSTREAM_BUFQ_COUNT,
 				&total_frame_bufq_count)) {
@@ -4391,12 +4391,12 @@ static void vb2ops_vdec_stop_streaming(struct vb2_queue *q)
 				v4l2_m2m_buf_done(src_vb2_v4l2, VB2_BUF_STATE_ERROR);
 
 		/* check all buffer status */
-		for (i = 0; i < q->num_buffers; i++)
+		for (i = 0; i < vb2_get_num_buffers(q); i++)
 			if (q->bufs[i]->state == VB2_BUF_STATE_ACTIVE) {
 				src_vb2_v4l2 = container_of(q->bufs[i], struct vb2_v4l2_buffer, vb2_buf);
 				srcbuf = container_of(src_vb2_v4l2, struct mtk_video_dec_buf, vb);
 				mtk_v4l2_err("[%d] src num_buffers %d q_cnt %d queue id=%d state %d %d %d %d",
-					ctx->id, q->num_buffers,
+					ctx->id, vb2_get_num_buffers(q),
 					atomic_read(&q->owned_by_drv_count),
 					srcbuf->vb.vb2_buf.index,
 					q->bufs[i]->state, srcbuf->queued_in_vb2,
@@ -4450,13 +4450,13 @@ static void vb2ops_vdec_stop_streaming(struct vb2_queue *q)
 			v4l2_m2m_buf_done(dst_vb2_v4l2, VB2_BUF_STATE_ERROR);
 	}
 	/* check all buffer status */
-	for (i = 0; i < q->num_buffers; i++) {
+	for (i = 0; i < vb2_get_num_buffers(q); i++) {
 		dst_vb2_buf = q->bufs[i];
 		dst_vb2_v4l2 = container_of(q->bufs[i], struct vb2_v4l2_buffer, vb2_buf);
 		dstbuf = container_of(dst_vb2_v4l2, struct mtk_video_dec_buf, vb);
 		mtk_v4l2_debug((dst_vb2_buf->state == VB2_BUF_STATE_ACTIVE) ? 0 : 4,
 			"[%d] dst num_buffers %d q_cnt %d status=%x queue id=%d %p %lx state %d %d %d %d",
-			ctx->id, q->num_buffers, atomic_read(&q->owned_by_drv_count),
+			ctx->id, vb2_get_num_buffers(q), atomic_read(&q->owned_by_drv_count),
 			dstbuf->frame_buffer.status,
 			dst_vb2_buf->index, &dstbuf->frame_buffer,
 			(unsigned long)(&dstbuf->frame_buffer),
@@ -5443,8 +5443,6 @@ static const struct vb2_ops mtk_vdec_vb2_ops = {
 	.queue_setup    = vb2ops_vdec_queue_setup,
 	.buf_prepare    = vb2ops_vdec_buf_prepare,
 	.buf_queue      = vb2ops_vdec_buf_queue,
-	.wait_prepare   = vb2_ops_wait_prepare,
-	.wait_finish    = vb2_ops_wait_finish,
 	.buf_init       = vb2ops_vdec_buf_init,
 	.buf_finish     = vb2ops_vdec_buf_finish,
 	.buf_cleanup = vb2ops_vdec_buf_cleanup,
@@ -5620,6 +5618,6 @@ int mtk_vcodec_dec_queue_init(void *priv, struct vb2_queue *src_vq,
 	return ret;
 }
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_LICENSE("GPL v2");
 

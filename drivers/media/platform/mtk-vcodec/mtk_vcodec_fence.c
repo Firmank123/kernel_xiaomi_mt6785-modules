@@ -150,7 +150,11 @@ struct dma_fence *mtk_vcodec_create_fence(int fence_count)
 		created_fence_count++;
 	}
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	fence_array = dma_fence_array_create(fence_count, fences, context, 0, false);
+#else
+	fence_array = dma_fence_array_create(fence_count, fences, context, 0);
+#endif
 	if (fence_array == NULL) {
 		dprintk(FENCE_LOG_ERR, "create fences array fail\n");
 		goto CREATE_FENCE_FAIL;

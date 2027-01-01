@@ -5,6 +5,7 @@
  */
 
 #include <linux/of_address.h>
+#include <linux/vmalloc.h>
 #include <linux/of_platform.h>
 #include <soc/mediatek/smi.h>
 #include <linux/slab.h>
