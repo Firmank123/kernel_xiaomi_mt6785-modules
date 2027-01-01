@@ -10,8 +10,11 @@ LINUXINCLUDE := $(DEVCIE_MODULES_INCLUDE) $(LINUXINCLUDE)
 
 subdir-ccflags-y += -Werror=implicit-function-declaration \
 		-Werror=return-type \
+		-Wno-error=missing-prototypes \
+		-Wno-error=ignored-qualifiers \
 		-I$(srctree)/$(src)/include \
-		-I$(srctree)/$(src)/include/uapi
+		-I$(srctree)/$(src)/include/uapi \
+		-include $(DEVICE_MODULES_PATH)/include/rosemary_73_compat.h
 
 obj-y += drivers/irqchip/
 
