@@ -3114,6 +3114,8 @@
 			iommus = <&iommu M4U_PORT_DISP_OVL0_2L>;
 			mediatek,larb = <&smi_larb1>;
 			power-domains = <&scpsys MT6785_POWER_DOMAIN_DIS>;
+			operating-points-v2 = <&opp_table_mm>;
+			mmdvfs-dvfsrc-vcore-supply = <&dvfsrc_vcore>;
 			clocks = <&mmsys_config MMSYS_26M>,
 				 <&mmsys_config MMSYS_SMI_COMMON>,
 				 <&mmsys_config MMSYS_SMI_LARB0>,
@@ -3187,7 +3189,7 @@
 				       <1>, /* MTK_DRM_OPT_USE_CMDQ */
 				       <1>, /* MTK_DRM_OPT_USE_M4U */
 				       <0>, /* MTK_DRM_OPT_MMQOS_SUPPORT */
-				       <0>, /* MTK_DRM_OPT_MMDVFS_SUPPORT */
+				       <1>, /* MTK_DRM_OPT_MMDVFS_SUPPORT */
 				       <0>, /* MTK_DRM_OPT_SODI_SUPPORT */
 				       <0>, /* MTK_DRM_OPT_IDLE_MGR */
 				       <1>, /* MTK_DRM_OPT_USE_PQ */
