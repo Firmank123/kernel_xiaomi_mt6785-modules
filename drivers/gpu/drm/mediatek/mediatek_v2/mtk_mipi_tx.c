@@ -6585,11 +6585,20 @@ void mtk_mipi_tx_pll_rate_switch_cphy_gce_mt6983(struct phy *phy,
 	DDPINFO("%s-\n", __func__);
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static long mtk_mipi_tx_pll_round_rate(struct clk_hw *hw, unsigned long rate,
 				       unsigned long *prate)
 {
 	return clamp_val(rate, 50000000, 3000000000UL);
 }
+#else
+static int mtk_mipi_tx_pll_determine_rate(struct clk_hw *hw,
+					  struct clk_rate_request *req)
+{
+	req->rate = clamp_val(req->rate, 50000000, 3000000000UL);
+	return 0;
+}
+#endif
 
 static int mtk_mipi_tx_pll_set_rate(struct clk_hw *hw, unsigned long rate,
 				    unsigned long parent_rate)
@@ -6613,7 +6622,11 @@ static unsigned long mtk_mipi_tx_pll_recalc_rate(struct clk_hw *hw,
 
 static struct clk_ops mtk_mipi_tx_pll_ops = {
 	.unprepare = mtk_mipi_tx_pll_unprepare,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.round_rate = mtk_mipi_tx_pll_round_rate,
+#else
+	.determine_rate = mtk_mipi_tx_pll_determine_rate,
+#endif
 	.set_rate = mtk_mipi_tx_pll_set_rate,
 	.recalc_rate = mtk_mipi_tx_pll_recalc_rate,
 };
@@ -7270,10 +7283,9 @@ static int mtk_mipi_tx_probe(struct platform_device *pdev)
 				   mipi_tx->pll);
 }
 
-static int mtk_mipi_tx_remove(struct platform_device *pdev)
+static void mtk_mipi_tx_remove(struct platform_device *pdev)
 {
 	of_clk_del_provider(pdev->dev.of_node);
-	return 0;
 }
 
 static const struct mtk_mipitx_data mt2701_mipitx_data = {

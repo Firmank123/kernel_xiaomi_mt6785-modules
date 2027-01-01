@@ -4,6 +4,7 @@
  */
 
 #include <drm/drm_atomic_helper.h>
+#include <drm/drm_print.h>
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_edid.h>
 #include <drm/drm_framebuffer.h>
@@ -49,7 +50,11 @@ static int mtk_wb_connector_get_modes(struct drm_connector *connector)
 
 static enum drm_mode_status
 mtk_wb_connector_mode_valid(struct drm_connector *connector,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 			    struct drm_display_mode *mode)
+#else
+			    const struct drm_display_mode *mode)
+#endif
 {
 	struct drm_device *dev = connector->dev;
 	struct drm_mode_config *mode_config = &dev->mode_config;

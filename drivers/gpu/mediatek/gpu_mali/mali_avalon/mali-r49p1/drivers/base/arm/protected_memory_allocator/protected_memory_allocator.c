@@ -1043,14 +1043,22 @@ static int mtk_protected_memory_allocator_probe(struct platform_device *pdev)
 }
 #endif /* CONFIG_MALI_MTK_GPU_PROTECTED_MEMORY_SUPPORT */
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int protected_memory_allocator_remove(struct platform_device *pdev)
+#else
+static void protected_memory_allocator_remove(struct platform_device *pdev)
+#endif
 {
 	struct protected_memory_allocator_device *pma_dev = platform_get_drvdata(pdev);
 	struct simple_pma_device *epma_dev;
 	struct device *dev;
 
 	if (!pma_dev)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		return -EINVAL;
+#else
+		return;
+#endif
 
 	epma_dev = container_of(pma_dev, struct simple_pma_device, pma_dev);
 	dev = epma_dev->dev;
@@ -1066,7 +1074,9 @@ static int protected_memory_allocator_remove(struct platform_device *pdev)
 
 	dev_info(&pdev->dev, "Protected memory allocator removed successfully\n");
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	return 0;
+#endif
 }
 
 static const struct of_device_id protected_memory_allocator_dt_ids[] = {
@@ -1090,7 +1100,7 @@ static struct platform_driver
 
 module_platform_driver(protected_memory_allocator_driver);
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("ARM Ltd.");
 MODULE_VERSION("1.0");

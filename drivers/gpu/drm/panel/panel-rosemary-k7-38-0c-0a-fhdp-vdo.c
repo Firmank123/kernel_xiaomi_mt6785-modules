@@ -589,9 +589,17 @@ static int rosemary_panel_probe(struct mipi_dsi_device *dsi)
 	struct rosemary_panel *ctx;
 	int ret;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	ctx = devm_kzalloc(dev, sizeof(*ctx), GFP_KERNEL);
 	if (!ctx)
 		return -ENOMEM;
+#else
+	ctx = devm_drm_panel_alloc(dev, struct rosemary_panel, panel,
+				   &rosemary_drm_funcs,
+				   DRM_MODE_CONNECTOR_DSI);
+	if (IS_ERR(ctx))
+		return PTR_ERR(ctx);
+#endif
 
 	mipi_dsi_set_drvdata(dsi, ctx);
 
@@ -627,8 +635,10 @@ static int rosemary_panel_probe(struct mipi_dsi_device *dsi)
 	ctx->prepared = true;
 	ctx->enabled = true;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	drm_panel_init(&ctx->panel, dev, &rosemary_drm_funcs,
 		       DRM_MODE_CONNECTOR_DSI);
+#endif
 	drm_panel_add(&ctx->panel);
 
 	ret = mipi_dsi_attach(dsi);

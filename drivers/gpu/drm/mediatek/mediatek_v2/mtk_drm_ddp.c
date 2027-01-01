@@ -4,6 +4,7 @@
  */
 
 #include <linux/clk.h>
+#include <linux/vmalloc.h>
 #include <linux/iopoll.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
@@ -38602,9 +38603,8 @@ SKIP_OVLSYS_CONFIG:
 	return 0;
 }
 
-static int mtk_ddp_remove(struct platform_device *pdev)
+static void mtk_ddp_remove(struct platform_device *pdev)
 {
-	return 0;
 }
 
 static const struct of_device_id ddp_driver_dt_match[] = {

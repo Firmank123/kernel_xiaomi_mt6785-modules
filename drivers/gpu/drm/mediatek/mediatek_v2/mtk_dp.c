@@ -3,6 +3,7 @@
  * Copyright (c) 2021 MediaTek Inc.
  */
 #include <linux/of.h>
+#include <drm/drm_print.h>
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
 #include <linux/of_platform.h>
@@ -3745,7 +3746,11 @@ static int mtk_dp_conn_get_modes(struct drm_connector *conn)
 
 		/* driver figures it out in this case */
 		conn->display_info.bpc = 8;
+#ifdef DRM_COLOR_FORMAT_RGB444
 		conn->display_info.color_formats = DRM_COLOR_FORMAT_RGB444;
+#else
+		conn->display_info.color_formats = BIT(DRM_OUTPUT_COLOR_FORMAT_RGB444);
+#endif
 		conn->display_info.cea_rev = 0;
 		conn->display_info.max_tmds_clock = 0;
 		conn->display_info.dvi_dual = false;
@@ -3845,7 +3850,11 @@ void mtk_dp_enable_4k60(int enable)
 }
 
 static enum drm_mode_status mtk_dp_conn_mode_valid(struct drm_connector *conn,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		struct drm_display_mode *mode)
+#else
+		const struct drm_display_mode *mode)
+#endif
 {
 	int plat_limit_array = ARRAY_SIZE(dp_plat_limit);
 	int i;
@@ -3879,8 +3888,7 @@ static enum drm_mode_status mtk_dp_conn_mode_valid(struct drm_connector *conn,
 			break;
 
 		if (mode->clock == 0)
-			mode->clock
-			= mode->htotal * mode->vtotal * drm_mode_vrefresh(mode);
+			continue;
 
 		if ((abs(dp_plat_limit[i].vrefresh - drm_mode_vrefresh(mode)) <= 1)
 			&& (mode->vdisplay == dp_plat_limit[i].vdisplay)
@@ -4530,7 +4538,7 @@ error:
 	return -EPROBE_DEFER;
 }
 
-static int mtk_drm_dp_remove(struct platform_device *pdev)
+static void mtk_drm_dp_remove(struct platform_device *pdev)
 {
 	struct mtk_dp *mtk_dp = platform_get_drvdata(pdev);
 
@@ -4540,7 +4548,6 @@ static int mtk_drm_dp_remove(struct platform_device *pdev)
 	mutex_destroy(&dp_lock);
 	drm_connector_cleanup(&mtk_dp->conn);
 
-	return 0;
 }
 
 #ifdef CONFIG_PM_SLEEP

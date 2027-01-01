@@ -4,6 +4,7 @@
  */
 
 #include <linux/version.h>
+#include <linux/vmalloc.h>
 #include <linux/io.h>
 #include <linux/mm.h>
 #include <linux/pagemap.h>
@@ -844,9 +845,13 @@ static int ged_fb_notifier_callback(struct notifier_block *self,
 	struct fb_event *evdata = data;
 	int blank;
 
+#ifdef FB_EVENT_BLANK
 	/* If we aren't interested in this event, skip it immediately ... */
 	if (event != FB_EVENT_BLANK)
 		return 0;
+#else
+	return 0;
+#endif
 
 	blank = *(int *)evdata->data;
 

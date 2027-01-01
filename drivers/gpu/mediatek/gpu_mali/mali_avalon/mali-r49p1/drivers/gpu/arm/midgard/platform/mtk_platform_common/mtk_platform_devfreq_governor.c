@@ -7,7 +7,11 @@
 #include <platform/mtk_platform_common.h>
 #include <backend/gpu/mali_kbase_pm_internal.h>
 #include <backend/gpu/mali_kbase_pm_defs.h>
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 #include "governor.h"
+#else
+#include <linux/devfreq-governor.h>
+#endif
 #include <platform/mtk_platform_common/mtk_platform_devfreq_governor.h>
 #include <mtk_gpufreq.h>
 

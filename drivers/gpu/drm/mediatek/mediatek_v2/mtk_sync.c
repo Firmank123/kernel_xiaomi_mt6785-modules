@@ -21,7 +21,7 @@ static struct dma_fence_ops mtk_sync_timeline_fence_ops;
 
 static inline struct sync_timeline *dma_fence_parent(struct dma_fence *fence)
 {
-	return container_of(fence->lock, struct sync_timeline, lock);
+	return container_of(fence->extern_lock, struct sync_timeline, lock);
 }
 
 static LIST_HEAD(sync_timeline_list_head);
@@ -163,12 +163,12 @@ static void mtk_sync_timeline_fence_release(struct dma_fence *fence)
 #else
 	if (pt) {
 #endif
-		spin_lock_irqsave(fence->lock, flags);
+		spin_lock_irqsave(fence->extern_lock, flags);
 		if (!list_empty(&pt->link)) {
 			list_del(&pt->link);
 			rb_erase(&pt->node, &parent->pt_tree);
 		}
-		spin_unlock_irqrestore(fence->lock, flags);
+		spin_unlock_irqrestore(fence->extern_lock, flags);
 	}
 
 	mtk_sync_timeline_put(parent);
@@ -179,7 +179,7 @@ static bool mtk_sync_timeline_fence_signaled(struct dma_fence *fence)
 {
 	struct sync_timeline *parent = dma_fence_parent(fence);
 
-	return !__dma_fence_is_later(fence->seqno, parent->value, fence->ops);
+	return !__dma_fence_is_later(fence, fence->seqno, parent->value);
 }
 
 static bool mtk_sync_timeline_fence_enable_signaling(struct dma_fence *fence)
@@ -215,8 +215,6 @@ static struct dma_fence_ops mtk_sync_timeline_fence_ops = {
 	.enable_signaling = mtk_sync_timeline_fence_enable_signaling,
 	.signaled = mtk_sync_timeline_fence_signaled,
 	.release = mtk_sync_timeline_fence_release,
-	.fence_value_str = mtk_sync_timeline_fence_value_str,
-	.timeline_value_str = mtk_sync_timeline_fence_timeline_value_str,
 };
 
 /* ---------------------------------------------------------------- */

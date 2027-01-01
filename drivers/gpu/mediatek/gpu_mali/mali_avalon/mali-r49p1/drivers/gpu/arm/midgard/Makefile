@@ -254,7 +254,7 @@ endif
 
 # MTK modify for Google build.sh
 # src:=$(if $(patsubst /%,,$(src)),$(srctree)/$(src),$(src))
-KO_CODE_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+KO_CODE_PATH := $(if $(filter /%,$(src)),,$(DEVICE_MODULES_PATH)/)$(src)
 
 #
 # Prevent misuse when Kernel configurations are not present by default
@@ -392,6 +392,8 @@ endif
 
 ifeq ($(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2), y)
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpu_pdma/include
+ccflags-y += -I$(srctree)/drivers/devfreq
+ccflags-y += -Wno-division-by-zero
 endif
 
 subdir-ccflags-y += $(ccflags-y)

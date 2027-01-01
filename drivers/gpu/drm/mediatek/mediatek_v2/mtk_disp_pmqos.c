@@ -4,6 +4,7 @@
  */
 
 #include "mtk_layering_rule.h"
+#include <linux/vmalloc.h>
 #include "mtk_drm_crtc.h"
 #include "mtk_disp_pmqos.h"
 #include "mtk_drm_mmp.h"

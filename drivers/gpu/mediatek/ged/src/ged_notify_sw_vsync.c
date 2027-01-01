@@ -1488,7 +1488,7 @@ void ged_dvfs_gpu_clock_switch_notify(enum ged_gpu_power_state power_state)
 		if (g_timer_on) {
 			ged_log_buf_print(ghLogBuf_DVFS,
 				"[GED_K] Timer Already Start");
-		} else if (ged_timer_or_trace_enable()) {
+		} else if (ged_timer_or_trace_enable() && g_HT_hwvsync_emu.base) {
 			hrtimer_start(&g_HT_hwvsync_emu,
 				ns_to_ktime(GED_DVFS_TIMER_TIMEOUT), HRTIMER_MODE_REL);
 			ged_log_buf_print(ghLogBuf_DVFS,
@@ -1502,7 +1502,7 @@ void ged_dvfs_gpu_clock_switch_notify(enum ged_gpu_power_state power_state)
 		if (g_ged_frame_base_optimize &&
 			(policy_state == POLICY_STATE_FB ||
 			 policy_state == POLICY_STATE_FB_FALLBACK ||
-			 ged_timer_or_trace_enable())) {
+			 ged_timer_or_trace_enable()) && g_HT_hwvsync_emu.base) {
 			int timer_flag = 0;
 			if (hrtimer_try_to_cancel(&g_HT_hwvsync_emu)) {
 				/* frame base pass power off timer*/
@@ -1588,8 +1588,7 @@ GED_ERROR ged_notify_sw_vsync_system_init(void)
 	mutex_init(&gsVsyncStampLock);
 	mutex_init(&gsVsyncModeLock);
 
-	hrtimer_init(&g_HT_hwvsync_emu, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	g_HT_hwvsync_emu.function = ged_sw_vsync_check_cb;
+	hrtimer_setup(&g_HT_hwvsync_emu, ged_sw_vsync_check_cb, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 
 #if IS_ENABLED(CONFIG_MTK_GPU_APO_SUPPORT)
 	ged_gpu_apo_init_nolock();

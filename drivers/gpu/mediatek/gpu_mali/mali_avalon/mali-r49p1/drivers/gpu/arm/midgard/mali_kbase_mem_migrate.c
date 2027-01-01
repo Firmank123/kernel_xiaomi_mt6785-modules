@@ -26,6 +26,10 @@
 
 #include <mali_kbase.h>
 #include <mali_kbase_mem_migrate.h>
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+#define __SetPageMovable(page, ops) do { (void)(page); (void)(ops); } while (0)
+#define __ClearPageMovable(page) do { (void)(page); } while (0)
+#endif
 #include <mmu/mali_kbase_mmu.h>
 
 /* Static key used to determine if page migration is enabled or not */

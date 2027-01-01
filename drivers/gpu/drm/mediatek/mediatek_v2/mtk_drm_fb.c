@@ -4,6 +4,7 @@
  */
 
 #include <drm/drm_crtc_helper.h>
+#include <drm/drm_print.h>
 #include <drm/drm_fb_helper.h>
 #include <drm/drm_framebuffer.h>
 #include <drm/drm_gem.h>
@@ -133,7 +134,9 @@ mtk_drm_framebuffer_init(struct drm_device *dev,
 	if (!mtk_fb)
 		return ERR_PTR(-ENOMEM);
 
-	drm_helper_mode_fill_fb_struct(dev, &mtk_fb->base, mode);
+	drm_helper_mode_fill_fb_struct(dev, &mtk_fb->base,
+				       drm_get_format_info(dev, mode->pixel_format, mode->modifier[0]),
+				       mode);
 
 	mtk_fb->gem_obj = obj;
 
@@ -200,6 +203,9 @@ int mtk_fb_wait(struct drm_framebuffer *fb)
 
 struct drm_framebuffer *
 mtk_drm_mode_fb_create(struct drm_device *dev, struct drm_file *file,
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+		       const struct drm_format_info *info,
+#endif
 		       const struct drm_mode_fb_cmd2 *cmd)
 {
 	struct mtk_drm_fb *mtk_fb = NULL;

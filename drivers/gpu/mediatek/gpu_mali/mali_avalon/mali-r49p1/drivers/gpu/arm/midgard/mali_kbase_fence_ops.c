@@ -81,15 +81,20 @@ const struct dma_fence_ops kbase_fence_ops = { .wait = dma_fence_default_wait,
 					       .get_driver_name = kbase_fence_get_driver_name,
 					       .get_timeline_name = kbase_fence_get_timeline_name,
 					       .enable_signaling = kbase_fence_enable_signaling,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 					       .fence_value_str = kbase_fence_fence_value_str,
+#endif
 					       .release = kbase_fence_release };
 #else
 extern const struct dma_fence_ops kbase_fence_ops; /* silence checker warning */
 const struct dma_fence_ops kbase_fence_ops = { .wait = dma_fence_default_wait,
 					       .get_driver_name = kbase_fence_get_driver_name,
 					       .get_timeline_name = kbase_fence_get_timeline_name,
-					       .enable_signaling = kbase_fence_enable_signaling,
-					       .fence_value_str = kbase_fence_fence_value_str };
+					       .enable_signaling = kbase_fence_enable_signaling
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
+					       , .fence_value_str = kbase_fence_fence_value_str
+#endif
+					       };
 #endif /* MALI_USE_CSF */
 
 KBASE_EXPORT_TEST_API(kbase_fence_ops);

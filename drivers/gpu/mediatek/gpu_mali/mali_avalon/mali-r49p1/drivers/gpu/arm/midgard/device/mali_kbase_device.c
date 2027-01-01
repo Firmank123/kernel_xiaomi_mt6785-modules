@@ -318,7 +318,11 @@ int kbase_device_misc_init(struct kbase_device *const kbdev)
 
 	/* There is no limit for Mali, so set to max. */
 	if (kbdev->dev->dma_parms)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		err = dma_set_max_seg_size(kbdev->dev, UINT_MAX);
+#else
+		dma_set_max_seg_size(kbdev->dev, UINT_MAX);
+#endif
 	if (err)
 		goto dma_set_mask_failed;
 

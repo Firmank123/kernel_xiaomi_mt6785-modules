@@ -4,6 +4,8 @@
  */
 
 #include <drm/drm_atomic_helper.h>
+#include <drm/drm_print.h>
+#include <linux/vmalloc.h>
 #include <drm/drm_crtc_helper.h>
 #include <drm/drm_mipi_dsi.h>
 #include <drm/drm_panel.h>
@@ -5725,11 +5727,8 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 
 	if (dsi->panel) {
 		DDP_PROFILE("[PROFILE] %s panel init start\n", __func__);
-		if (((!dsi->doze_enabled && !dsi->pending_switch) || force_lcm_update)
-			&& drm_panel_prepare(dsi->panel)) {
-			DDPPR_ERR("failed to prepare the panel\n");
-			goto out;
-		}
+		if (((!dsi->doze_enabled && !dsi->pending_switch) || force_lcm_update))
+			drm_panel_prepare(dsi->panel);
 		CRTC_MMP_MARK(0, dsi_resume, 1, 1);
 		DDP_PROFILE("[PROFILE] %s panel init end\n", __func__);
 		mode_chg_index = mtk_crtc->mode_change_index;
@@ -5829,10 +5828,8 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 		mtk_dsi_start(dsi);
 
 	if (dsi->panel) {
-		if (!dsi->pending_switch && drm_panel_enable(dsi->panel)) {
-			DDPPR_ERR("failed to enable the panel\n");
-			goto err_dsi_power_off;
-		}
+		if (!dsi->pending_switch)
+			drm_panel_enable(dsi->panel);
 
 		/* Suspend to Doze */
 		if (mtk_dsi_doze_status_change(dsi)) {
@@ -5949,12 +5946,8 @@ static void mtk_output_dsi_disable(struct mtk_dsi *dsi, struct cmdq_pkt *cmdq_ha
 	mtk_drm_crtc_wait_blank(mtk_crtc);
 
 	/* 1. If not doze mode, turn off backlight */
-	if (dsi->panel && ((!new_doze_state && !skip_panel_switch) || force_lcm_update)) {
-		if (drm_panel_disable(dsi->panel)) {
-			DRM_ERROR("failed to disable the panel\n");
-			return;
-		}
-	}
+	if (dsi->panel && ((!new_doze_state && !skip_panel_switch) || force_lcm_update))
+		drm_panel_disable(dsi->panel);
 	dsi->pending_switch = skip_panel_switch;
 
 	crtc_idx = drm_crtc_index(crtc);
@@ -6010,10 +6003,8 @@ SKIP_WAIT_FRAME_DONE:
 
 	/* 3. turn off panel or set to doze mode */
 	if (dsi->panel) {
-		if ((!new_doze_state && !skip_panel_switch) || force_lcm_update) {
-			if (drm_panel_unprepare(dsi->panel))
-				DRM_ERROR("failed to unprepare the panel\n");
-		} else if (new_doze_state && !dsi->doze_enabled) {
+		if ((!new_doze_state && !skip_panel_switch) || force_lcm_update)
+			drm_panel_unprepare(dsi->panel); else if (new_doze_state && !dsi->doze_enabled) {
 			mtk_output_en_doze_switch(dsi);
 		}
 	}
@@ -15200,7 +15191,7 @@ error:
 	return -EPROBE_DEFER;
 }
 
-static int mtk_dsi_remove(struct platform_device *pdev)
+static void mtk_dsi_remove(struct platform_device *pdev)
 {
 	struct mtk_dsi *dsi = platform_get_drvdata(pdev);
 
@@ -15216,7 +15207,6 @@ static int mtk_dsi_remove(struct platform_device *pdev)
 
 	mtk_ddp_comp_pm_disable(&dsi->ddp_comp);
 
-	return 0;
 }
 
 struct platform_driver mtk_dsi_driver = {
@@ -16003,10 +15993,8 @@ int Panel_Master_dsi_config_entry(struct drm_crtc *crtc,
 		Panel_Master_primary_display_config_dsi(dsi,
 			name, config_value);
 	} else if (!strcmp(name, "PM_DRIVER_IC_RESET") && (!config_value)) {
-		if (dsi->panel) {
-			if (drm_panel_prepare(dsi->panel))
-				DDPPR_ERR("failed to enable the panel\n");
-		}
+		if (dsi->panel)
+			drm_panel_prepare(dsi->panel);
 	}
 	/* enable esd check */
 	if (panel_connected)

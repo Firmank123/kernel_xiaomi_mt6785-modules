@@ -22,6 +22,7 @@
 #include <linux/clk.h>
 #include <linux/of_address.h>
 #include <linux/of_device.h>
+#include <linux/of_platform.h>
 #include <linux/slab.h>
 #include <linux/delay.h>
 #include <linux/printk.h>
@@ -143,7 +144,11 @@ static int __gpufreq_init_clk(struct platform_device *pdev);
 static int __gpufreq_init_pmic(struct platform_device *pdev);
 static int __gpufreq_init_platform_info(struct platform_device *pdev);
 static int __gpufreq_pdrv_probe(struct platform_device *pdev);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int __gpufreq_pdrv_remove(struct platform_device *pdev);
+#else
+static void __gpufreq_pdrv_remove(struct platform_device *pdev);
+#endif
 /*low power*/
 static void __gpufreq_kick_pbm(int enable);
 static unsigned int __gpufreq_get_ptpod_opp_idx(unsigned int idx);
@@ -308,11 +313,18 @@ static int __gpufreq_mfg5_probe(struct platform_device *pdev)
 	return 0;
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int __gpufreq_mfg_remove(struct platform_device *pdev)
 {
 	pm_runtime_disable(&pdev->dev);
 	return 0;
 }
+#else
+static void __gpufreq_mfg_remove(struct platform_device *pdev)
+{
+	pm_runtime_disable(&pdev->dev);
+}
+#endif
 
 static struct platform_driver g_mfg2_pdrv = {
 	.probe = __gpufreq_mfg2_probe,
@@ -3520,7 +3532,11 @@ done:
 }
 
 /* API: gpufreq driver remove */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int __gpufreq_pdrv_remove(struct platform_device *pdev)
+#else
+static void __gpufreq_pdrv_remove(struct platform_device *pdev)
+#endif
 {
 	kfree(g_gpu.working_table);
 	kfree(g_gpu.sb_table);
@@ -3528,7 +3544,9 @@ static int __gpufreq_pdrv_remove(struct platform_device *pdev)
 	kfree(g_pmic);
 	kfree(g_power_table);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	return GPUFREQ_SUCCESS;
+#endif
 }
 /*
  * register the gpufreq driver

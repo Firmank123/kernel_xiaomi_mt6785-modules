@@ -9,6 +9,7 @@
 #include <uapi/drm/mediatek_drm.h>
 #include <linux/iommu.h>
 #include <drm/drm_gem_dma_helper.h>
+#include <drm/drm_print.h>
 #include <drm/drm_prime.h>
 #include <linux/kmemleak.h>
 #include <linux/dma-heap.h>
@@ -1282,4 +1283,4 @@ out_put:
 	return ret;
 }
 
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");

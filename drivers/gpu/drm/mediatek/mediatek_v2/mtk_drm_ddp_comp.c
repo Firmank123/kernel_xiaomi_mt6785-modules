@@ -4,6 +4,7 @@
  */
 
 #include <linux/clk.h>
+#include <drm/drm_print.h>
 #include <linux/iopoll.h>
 #include <linux/of.h>
 #include <linux/of_address.h>

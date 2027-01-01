@@ -176,7 +176,12 @@ static inline int kbase_fence_out_signal(struct kbase_jd_atom *katom, int status
 {
 	if (status)
 		dma_fence_set_error_helper(katom->dma_fence.fence, status);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	return dma_fence_signal(katom->dma_fence.fence);
+#else
+	dma_fence_signal(katom->dma_fence.fence);
+	return 0;
+#endif
 }
 
 #if IS_ENABLED(CONFIG_SYNC_FILE)

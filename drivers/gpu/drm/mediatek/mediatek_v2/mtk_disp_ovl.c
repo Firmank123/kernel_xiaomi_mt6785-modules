@@ -4916,9 +4916,11 @@ other:
 			(struct mtk_ddp_fb_info *)params;
 
 		mtk_ovl_replace_bootup_mva(comp, handle, params, fb_info);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		if (priv->data->mmsys_id == MMSYS_MT6989 ||
 			priv->data->mmsys_id == MMSYS_MT6899)
 			iommu_dev_disable_feature(comp->dev, IOMMU_DEV_FEAT_BYPASS_S1);
+#endif
 		break;
 	}
 	case BACKUP_INFO_CMP: {
@@ -5942,14 +5944,13 @@ static int mtk_disp_ovl_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int mtk_disp_ovl_remove(struct platform_device *pdev)
+static void mtk_disp_ovl_remove(struct platform_device *pdev)
 {
 	//struct mtk_disp_ovl *priv = dev_get_drvdata(&pdev->dev);
 
 	component_del(&pdev->dev, &mtk_disp_ovl_component_ops);
 	//mtk_ddp_comp_pm_disable(&priv->ddp_comp);
 
-	return 0;
 }
 
 static const struct mtk_disp_ovl_data mt2701_ovl_driver_data = {

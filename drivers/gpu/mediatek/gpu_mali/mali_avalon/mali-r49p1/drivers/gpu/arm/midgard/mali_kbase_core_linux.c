@@ -753,7 +753,9 @@ static int kbase_open(struct inode *inode, struct file *filp)
 	}
 
 	filp->private_data = kfile;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	filp->f_mode |= FMODE_UNSIGNED_OFFSET;
+#endif
 
 	return 0;
 
@@ -6195,18 +6197,28 @@ void kbase_sysfs_term(struct kbase_device *kbdev)
 	put_device(kbdev->dev);
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int kbase_platform_device_remove(struct platform_device *pdev)
+#else
+static void kbase_platform_device_remove(struct platform_device *pdev)
+#endif
 {
 	struct kbase_device *kbdev = to_kbase_device(&pdev->dev);
 
 	if (!kbdev)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 		return -ENODEV;
+#else
+		return;
+#endif
 
 	kbase_device_term(kbdev);
 	dev_set_drvdata(kbdev->dev, NULL);
 	kbase_device_free(kbdev);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	return 0;
+#endif
 }
 
 void kbase_backend_devfreq_term(struct kbase_device *kbdev)
