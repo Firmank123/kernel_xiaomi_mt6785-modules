@@ -4,6 +4,7 @@
  * Author Wy Chuang<wy.chuang@mediatek.com>
  */
 
+#include <linux/math64.h>
 #include <linux/netlink.h>	/* netlink */
 #ifdef CONFIG_OF
 #include <linux/of_fdt.h>	/*of_dt API*/
@@ -3041,6 +3042,18 @@ _out:
 }
 
 
+static int mtk_battery_profile_dod_tenths(
+	const struct fuelgauge_profile_struct *profile_p,
+	int idx, bool use_mah, int total_mah)
+{
+	if (!use_mah)
+		return profile_p[idx].percentage;
+
+	return clamp_t(int,
+		       div_s64((s64)profile_p[idx].mah * 10000, total_mah),
+		       0, 10000);
+}
+
 static int mtk_battery_ocv_to_soc_tenths(struct mtk_battery *gm, int ocv)
 {
 	struct fuel_gauge_table_custom_data *ptable = &gm->fg_table_cust_data;
@@ -3050,7 +3063,8 @@ static int mtk_battery_ocv_to_soc_tenths(struct mtk_battery *gm, int ocv)
 	int best_diff = INT_MAX;
 	struct fuel_gauge_table *tbl;
 	struct fuelgauge_profile_struct *profile_p;
-	int size, i, dod;
+	int size, i, dod, total_mah = 0;
+	bool use_mah = false;
 
 	if (table_cnt <= 0)
 		table_cnt = 1;
@@ -3078,17 +3092,28 @@ static int mtk_battery_ocv_to_soc_tenths(struct mtk_battery *gm, int ocv)
 	if (size > 100)
 		size = 100;
 
+	if (profile_p[size - 1].percentage <= 0) {
+		total_mah = profile_p[size - 1].mah;
+		if (total_mah <= 0)
+			return -1;
+		use_mah = true;
+	}
+
 	if (ocv >= profile_p[0].voltage)
-		return clamp(10000 - profile_p[0].percentage, 0, 10000);
+		return clamp(10000 - mtk_battery_profile_dod_tenths(
+			profile_p, 0, use_mah, total_mah), 0, 10000);
 	if (ocv <= profile_p[size - 1].voltage)
-		return clamp(10000 - profile_p[size - 1].percentage, 0, 10000);
+		return clamp(10000 - mtk_battery_profile_dod_tenths(
+			profile_p, size - 1, use_mah, total_mah), 0, 10000);
 
 	for (i = 1; i < size; i++) {
 		if (profile_p[i].voltage <= ocv) {
 			int v_high = profile_p[i - 1].voltage;
 			int v_low = profile_p[i].voltage;
-			int p_low = profile_p[i - 1].percentage;
-			int p_high = profile_p[i].percentage;
+			int p_low = mtk_battery_profile_dod_tenths(
+				profile_p, i - 1, use_mah, total_mah);
+			int p_high = mtk_battery_profile_dod_tenths(
+				profile_p, i, use_mah, total_mah);
 
 			if (v_high <= v_low)
 				dod = p_high;
@@ -3099,7 +3124,8 @@ static int mtk_battery_ocv_to_soc_tenths(struct mtk_battery *gm, int ocv)
 		}
 	}
 
-	return clamp(10000 - profile_p[size - 1].percentage, 0, 10000);
+	return clamp(10000 - mtk_battery_profile_dod_tenths(
+		profile_p, size - 1, use_mah, total_mah), 0, 10000);
 }
 
 static int mtk_battery_sanitize_rtc_uisoc(struct mtk_battery *gm, int rtc_ui_soc)
