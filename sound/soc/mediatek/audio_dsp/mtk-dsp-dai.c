@@ -18,10 +18,14 @@
 	(SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE | \
 	 SNDRV_PCM_FMTBIT_S32_LE)
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int mtk_dai_stub_compress_new(struct snd_soc_pcm_runtime *rtd, int num)
+#else
+static int mtk_dai_stub_compress_new(struct snd_soc_pcm_runtime *rtd)
+#endif
 {
 #if IS_ENABLED(CONFIG_SND_SOC_COMPRESS)
-	snd_soc_new_compress(rtd, num);
+	snd_soc_new_compress(rtd);
 #endif
 	return 0;
 }

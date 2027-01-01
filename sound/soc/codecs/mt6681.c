@@ -90,7 +90,7 @@ static int mt6681_key_get(struct snd_kcontrol *kcontrol,
 			  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(component);
 	struct i2c_adapter *adap = priv->i2c_client->adapter;
 	unsigned int value;
@@ -107,7 +107,7 @@ static int mt6681_key_get(struct snd_kcontrol *kcontrol,
 static int mt6681_key_set(struct snd_kcontrol *kcontrol,
 			  struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	struct i2c_adapter *adap = priv->i2c_client->adapter;
 
@@ -125,7 +125,7 @@ static int mt6681_key_set(struct snd_kcontrol *kcontrol,
 static int mt6681_hw_version_get(struct snd_kcontrol *kcontrol,
 				 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = priv->hw_ver;
@@ -136,7 +136,7 @@ static int mt6681_hw_version_get(struct snd_kcontrol *kcontrol,
 static int mt6681_fab_code_get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *component = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *component = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(component);
 	unsigned long efuse_val = 0;
 
@@ -1854,7 +1854,7 @@ static int hp_gain_ctl_select(struct mt6681_priv *priv,
 static int dmic_used_get(struct snd_kcontrol *kcontrol,
 			 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] =
@@ -1869,7 +1869,7 @@ static int dmic_used_get(struct snd_kcontrol *kcontrol,
 static int vow_pbuf_ch_get(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	unsigned int pbuf_active = priv->vow_pbuf_active_bit;
 
@@ -1894,7 +1894,7 @@ static int vow_codec_type_get(struct snd_kcontrol *kcontrol,
 static int vow_cic_type_get(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	unsigned int vow_cic_type = priv->vow_cic_type;
 
@@ -2125,7 +2125,7 @@ static int mt6681_put_volsw(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(component);
 	struct i2c_adapter *adap = priv->i2c_client->adapter;
 	struct soc_mixer_control *mc =
@@ -16778,7 +16778,7 @@ static int get_hp_current_calibrate_val(struct mt6681_priv *priv)
 static int hp_impedance_get(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (priv->dev_counter[DEVICE_HP] <= 0
@@ -16826,7 +16826,7 @@ static void *get_vow_coeff_by_name(struct mt6681_priv *priv, const char *name)
 static int audio_vow_cfg_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	int *vow_cfg;
 
@@ -16845,7 +16845,7 @@ static int audio_vow_cfg_get(struct snd_kcontrol *kcontrol,
 static int audio_vow_cfg_set(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	int index = ucontrol->value.integer.value[0];
 	int *vow_cfg;
@@ -16865,7 +16865,7 @@ static int audio_vow_cfg_set(struct snd_kcontrol *kcontrol,
 static int audio_dctrim_get(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	dev_dbg(priv->dev, "%s(), %s = 0x%x\n", __func__, kcontrol->id.name,
@@ -16878,7 +16878,7 @@ static int audio_dctrim_get(struct snd_kcontrol *kcontrol,
 static int audio_dctrim_set(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 
@@ -16890,7 +16890,7 @@ static int audio_dctrim_set(struct snd_kcontrol *kcontrol,
 static int audio_hdr_get(struct snd_kcontrol *kcontrol,
 			 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	dev_info(priv->dev, "%s(), %s = 0x%x\n", __func__, kcontrol->id.name,
@@ -16903,7 +16903,7 @@ static int audio_hdr_get(struct snd_kcontrol *kcontrol,
 static int audio_hdr_set(struct snd_kcontrol *kcontrol,
 			 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	priv->hdr_record = ucontrol->value.integer.value[0];
@@ -16913,7 +16913,7 @@ static int audio_hdr_set(struct snd_kcontrol *kcontrol,
 static int audio_hpdet_get(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	dev_info(priv->dev, "%s(), %s = 0x%x\n", __func__, kcontrol->id.name,
@@ -16926,7 +16926,7 @@ static int audio_hpdet_get(struct snd_kcontrol *kcontrol,
 static int audio_hpdet_set(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 
@@ -16957,7 +16957,7 @@ static const char *const off_on_function[] = {"Off", "On"};
 static int hp_plugged_in_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->hp_plugged;
@@ -16967,7 +16967,7 @@ static int hp_plugged_in_get(struct snd_kcontrol *kcontrol,
 static int hp_plugged_in_set(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (ucontrol->value.enumerated.item[0] > ARRAY_SIZE(off_on_function)) {
@@ -16983,7 +16983,7 @@ static int hp_plugged_in_set(struct snd_kcontrol *kcontrol,
 static int hwgain_enable_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->hwgain_enable;
@@ -16993,7 +16993,7 @@ static int hwgain_enable_get(struct snd_kcontrol *kcontrol,
 static int hwgain_enable_set(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (ucontrol->value.enumerated.item[0] > ARRAY_SIZE(off_on_function)) {
@@ -17013,7 +17013,7 @@ static const char *const hifi_on_function[] = {"Off", "On", "NLE"};
 static int hp_hifi_mode_get(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->hp_hifi_mode;
@@ -17023,7 +17023,7 @@ static int hp_hifi_mode_get(struct snd_kcontrol *kcontrol,
 static int hp_hifi_mode_set(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (ucontrol->value.enumerated.item[0] > ARRAY_SIZE(hifi_on_function)) {
@@ -17039,7 +17039,7 @@ static int hp_hifi_mode_set(struct snd_kcontrol *kcontrol,
 static int mic_hifi_mode_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->mic_hifi_mode;
@@ -17049,7 +17049,7 @@ static int mic_hifi_mode_get(struct snd_kcontrol *kcontrol,
 static int mic_hifi_mode_set(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (ucontrol->value.enumerated.item[0] > ARRAY_SIZE(off_on_function)) {
@@ -17065,7 +17065,7 @@ static int mic_hifi_mode_set(struct snd_kcontrol *kcontrol,
 static int mic_ulcf_en_get(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->mic_ulcf_en;
@@ -17075,7 +17075,7 @@ static int mic_ulcf_en_get(struct snd_kcontrol *kcontrol,
 static int mic_ulcf_en_set(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (ucontrol->value.enumerated.item[0] > ARRAY_SIZE(off_on_function)) {
@@ -17091,7 +17091,7 @@ static int mic_ulcf_en_set(struct snd_kcontrol *kcontrol,
 static int mt6681_record_miso1_en_get(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->audio_r_miso1_enable;
@@ -17101,7 +17101,7 @@ static int mt6681_record_miso1_en_get(struct snd_kcontrol *kcontrol,
 static int mt6681_record_miso1_en_set(struct snd_kcontrol *kcontrol,
 			   struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (ucontrol->value.enumerated.item[0] > ARRAY_SIZE(off_on_function)) {
@@ -17122,7 +17122,7 @@ static const struct soc_enum misc_control_enum[] = {
 static int mt6681_mtkaif_stress_set(struct snd_kcontrol *kcontrol,
 				    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	struct i2c_adapter *adap = priv->i2c_client->adapter;
 	int enable = ucontrol->value.integer.value[0];
@@ -17158,7 +17158,7 @@ static int mt6681_mtkaif_stress_set(struct snd_kcontrol *kcontrol,
 static int mt6681_mtkaif_stress_get(struct snd_kcontrol *kcontrol,
 				    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	struct i2c_adapter *adap = priv->i2c_client->adapter;
 	int value = 0;
@@ -17182,7 +17182,7 @@ static int mt6681_codec_init_reg(struct mt6681_priv *priv);
 static int mt6681_clh_lut0_1_set(struct snd_kcontrol *kcontrol,
 				 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	struct i2c_adapter *adap = priv->i2c_client->adapter;
 
@@ -17232,7 +17232,7 @@ static int mtk_calculate_hwgain_formula(struct mt6681_priv *priv, int amp_cal, l
 static int mt6681_hwgain_get(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->dl_hwgain;
@@ -17245,7 +17245,7 @@ static int mt6681_hwgain_get(struct snd_kcontrol *kcontrol,
 static int mt6681_hwgain_set(struct snd_kcontrol *kcontrol,
 				 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6681_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	int gain = ucontrol->value.integer.value[0];
 

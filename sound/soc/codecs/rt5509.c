@@ -1392,7 +1392,7 @@ static int rt5509_alcfixed_gain_get(struct snd_kcontrol *kcontrol,
 				    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 	int ret = 0;
 
@@ -1409,7 +1409,7 @@ static int rt5509_alcfixed_gain_put(struct snd_kcontrol *kcontrol,
 				    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 	struct soc_enum *se = (struct soc_enum *)kcontrol->private_value;
 	int orig_pwron = 0, val = 0, ret = 0;
@@ -1449,7 +1449,7 @@ static int rt5509_rlrfunc_get(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = chip->rlr_func;
@@ -1460,7 +1460,7 @@ static int rt5509_rlrfunc_put(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 	struct soc_enum *se = (struct soc_enum *)kcontrol->private_value;
 	int orig_pwron = 0, orig_proton = 0, ret = 0;
@@ -1567,7 +1567,7 @@ static int rt5509_recv_config_get(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = chip->recv_spec_set;
@@ -1578,7 +1578,7 @@ static int rt5509_recv_config_put(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 	struct soc_enum *se = (struct soc_enum *)kcontrol->private_value;
 	int orig_pwron = 0, ret = 0;
@@ -1699,7 +1699,7 @@ static int rt5509_bypassdsp_get(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 
 	ucontrol->value.integer.value[0] = chip->bypass_dsp;
@@ -1710,7 +1710,7 @@ static int rt5509_bypassdsp_put(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 	struct soc_enum *se = (struct soc_enum *)kcontrol->private_value;
 	int orig_pwron = 0, ret = 0;
@@ -1779,7 +1779,7 @@ static int rt5509_put_spk_volsw(struct snd_kcontrol *kcontrol,
 				struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct snd_soc_dapm_context *dapm =
 		snd_soc_component_get_dapm(component);
 	int orig_pwron = 0, ret = 0;
@@ -1805,7 +1805,7 @@ static int rt5509_put_enum_double(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct snd_soc_dapm_context *dapm =
 		snd_soc_component_get_dapm(component);
 	int orig_pwron = 0, ret = 0;
@@ -1831,7 +1831,7 @@ static int rt5509_recv_model_get(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 	int ret = 0;
 
@@ -1848,7 +1848,7 @@ static int rt5509_recv_model_put(struct snd_kcontrol *kcontrol,
 				  struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-		snd_soc_kcontrol_component(kcontrol);
+		snd_kcontrol_chip(kcontrol);
 	struct rt5509_chip *chip = snd_soc_component_get_drvdata(component);
 	struct soc_enum *se = (struct soc_enum *)kcontrol->private_value;
 	int orig_pwron = 0, ret = 0;

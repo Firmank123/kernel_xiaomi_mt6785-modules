@@ -32,10 +32,10 @@
 #define CODEC_SYS_DEBUG_SIZE (1024 * 32) // 32K
 
 static ssize_t mt6359_codec_sysfs_read(struct file *filep, struct kobject *kobj,
-				       struct bin_attribute *attr,
+				       const struct bin_attribute *attr,
 				       char *buf, loff_t offset, size_t size);
 static ssize_t mt6359_codec_sysfs_write(struct file *filp, struct kobject *kobj,
-					struct bin_attribute *bin_attr,
+					const struct bin_attribute *bin_attr,
 					char *buf, loff_t off, size_t count);
 
 
@@ -475,7 +475,7 @@ static void headset_volume_ramp(struct mt6359_priv *priv,
 static int dmic_used_get(struct snd_kcontrol *kcontrol,
 			 struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] =
@@ -576,7 +576,7 @@ static int mt6359_put_volsw(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_component *component =
-			snd_soc_kcontrol_component(kcontrol);
+			snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(component);
 	struct soc_mixer_control *mc =
 			(struct soc_mixer_control *)kcontrol->private_value;
@@ -658,7 +658,7 @@ static const struct soc_enum ul_pga_enum[] = {
 static int dl_pga_get(struct snd_kcontrol *kcontrol,
 		      struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	unsigned int id = kcontrol->id.device;
 	int array_size = ARRAY_SIZE(dl_pga_gain);
@@ -673,7 +673,7 @@ static int dl_pga_get(struct snd_kcontrol *kcontrol,
 static int dl_pga_set(struct snd_kcontrol *kcontrol,
 		      struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	int index = ucontrol->value.integer.value[0];
 	unsigned int id = kcontrol->id.device;
@@ -722,7 +722,7 @@ static int dl_pga_set(struct snd_kcontrol *kcontrol,
 static int ul_pga_get(struct snd_kcontrol *kcontrol,
 		      struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->ana_gain[kcontrol->id.device];
@@ -732,7 +732,7 @@ static int ul_pga_get(struct snd_kcontrol *kcontrol,
 static int ul_pga_set(struct snd_kcontrol *kcontrol,
 		      struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	int index = ucontrol->value.integer.value[0];
 	unsigned int id = kcontrol->id.device;
@@ -4969,7 +4969,7 @@ static struct bin_attribute codec_dev_attr_reg = {
 	.write = mt6359_codec_sysfs_write,
 };
 
-static struct bin_attribute *mtk_codec_bin_attrs[] = {
+static const struct bin_attribute *mtk_codec_bin_attrs[] = {
 	&codec_dev_attr_reg,
 	NULL,
 };
@@ -5218,7 +5218,7 @@ static int detect_impedance(struct mt6359_priv *priv)
 static int hp_impedance_get(struct snd_kcontrol *kcontrol,
 			    struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (priv->dev_counter[DEVICE_HP] <= 0 ||
@@ -5297,7 +5297,7 @@ static void *get_vow_coeff_by_name(struct mt6359_priv *priv,
 static int audio_vow_cfg_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	int *vow_cfg;
 
@@ -5316,7 +5316,7 @@ static int audio_vow_cfg_get(struct snd_kcontrol *kcontrol,
 static int audio_vow_cfg_set(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	int index = ucontrol->value.integer.value[0];
 	int *vow_cfg;
@@ -5338,7 +5338,7 @@ static int audio_vow_periodic_parm_set(struct snd_kcontrol *kcontrol,
 				       unsigned int size)
 {
 	int ret = 0;
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 	struct mt6359_vow_periodic_on_off_data *vow_param_cfg;
 
@@ -5398,7 +5398,7 @@ static const char *const off_on_function[] = {"Off", "On"};
 static int hp_plugged_in_get(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	ucontrol->value.integer.value[0] = priv->hp_plugged;
@@ -5408,7 +5408,7 @@ static int hp_plugged_in_get(struct snd_kcontrol *kcontrol,
 static int hp_plugged_in_set(struct snd_kcontrol *kcontrol,
 			     struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	if (ucontrol->value.enumerated.item[0] > ARRAY_SIZE(off_on_function)) {
@@ -5428,7 +5428,7 @@ static const struct soc_enum misc_control_enum[] = {
 static int mt6359_rcv_dcc_set(struct snd_kcontrol *kcontrol,
 			      struct snd_ctl_elem_value *ucontrol)
 {
-	struct snd_soc_component *cmpnt = snd_soc_kcontrol_component(kcontrol);
+	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
 	struct mt6359_priv *priv = snd_soc_component_get_drvdata(cmpnt);
 
 	/* receiver downlink */
@@ -6675,7 +6675,7 @@ static ssize_t mt6359_debugfs_read(struct file *file, char __user *buf,
 }
 
 static ssize_t mt6359_codec_sysfs_write(struct file *filp, struct kobject *kobj,
-					struct bin_attribute *bin_attr,
+					const struct bin_attribute *bin_attr,
 					char *buf, loff_t off, size_t count)
 {
 	struct mt6359_priv *priv = (struct mt6359_priv *)bin_attr->private;
@@ -6735,7 +6735,7 @@ static u32 copy_from_buffer_request(void *dest, size_t destsize, const void *src
  * sysfs bin_attribute node
  */
 static ssize_t mt6359_codec_sysfs_read(struct file *filep, struct kobject *kobj,
-				       struct bin_attribute *attr,
+				       const struct bin_attribute *attr,
 				       char *buf, loff_t offset, size_t size)
 {
 	size_t read_size, ceil_size, page_mask;
@@ -6965,4 +6965,5 @@ MODULE_DESCRIPTION("MT6359 ALSA SoC codec driver");
 MODULE_AUTHOR("KaiChieh Chuang <kaichieh.chuang@mediatek.com>");
 MODULE_AUTHOR("Eason Yen <eason.yen@mediatek.com>");
 MODULE_AUTHOR("Shane Chien <shane.chien@mediatek.com>");
+MODULE_IMPORT_NS("IIO_CONSUMER");
 MODULE_LICENSE("GPL v2");
