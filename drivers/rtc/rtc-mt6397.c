@@ -5,6 +5,7 @@
 */
 
 #include <linux/err.h>
+#include <linux/of.h>
 #include <linux/interrupt.h>
 #include <linux/mfd/mt6397/core.h>
 #include <linux/module.h>

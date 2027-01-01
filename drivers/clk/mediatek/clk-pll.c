@@ -309,16 +309,19 @@ static unsigned long mtk_pll_recalc_rate(struct clk_hw *hw,
 	return __mtk_pll_recalc_rate(pll, parent_rate, pcw, postdiv);
 }
 
-static long mtk_pll_round_rate(struct clk_hw *hw, unsigned long rate,
-		unsigned long *prate)
+static int mtk_pll_determine_rate(struct clk_hw *hw,
+				  struct clk_rate_request *req)
 {
 	struct mtk_clk_pll *pll = to_mtk_clk_pll(hw);
 	u32 pcw = 0;
 	int postdiv;
 
-	mtk_pll_calc_values(pll, &pcw, &postdiv, rate, *prate);
+	mtk_pll_calc_values(pll, &pcw, &postdiv, req->rate,
+			    req->best_parent_rate);
+	req->rate = __mtk_pll_recalc_rate(pll, req->best_parent_rate, pcw,
+					  postdiv);
 
-	return __mtk_pll_recalc_rate(pll, *prate, pcw, postdiv);
+	return 0;
 }
 
 static int mtk_pll_prepare(struct clk_hw *hw)
@@ -1220,7 +1223,7 @@ static const struct clk_ops mtk_pll_ops = {
 	.prepare	= mtk_pll_prepare,
 	.unprepare	= mtk_pll_unprepare,
 	.recalc_rate	= mtk_pll_recalc_rate,
-	.round_rate	= mtk_pll_round_rate,
+	.determine_rate	= mtk_pll_determine_rate,
 	.set_rate	= mtk_pll_set_rate,
 };
 
@@ -1229,7 +1232,7 @@ static const struct clk_ops mtk_pll_fenc_ops = {
 	.prepare	= mtk_pll_fenc_prepare,
 	.unprepare	= mtk_pll_fenc_unprepare,
 	.recalc_rate	= mtk_pll_recalc_rate,
-	.round_rate	= mtk_pll_round_rate,
+	.determine_rate	= mtk_pll_determine_rate,
 	.set_rate	= mtk_pll_set_rate,
 };
 
@@ -1238,7 +1241,7 @@ static const struct clk_ops mtk_pll_setclr_ops = {
 	.prepare	= mtk_pll_setclr_prepare,
 	.unprepare	= mtk_pll_setclr_unprepare,
 	.recalc_rate	= mtk_pll_recalc_rate,
-	.round_rate	= mtk_pll_round_rate,
+	.determine_rate	= mtk_pll_determine_rate,
 	.set_rate	= mtk_pll_set_rate,
 };
 
@@ -1247,7 +1250,7 @@ static const struct clk_ops mtk_hwv_pll_ops = {
 	.prepare	= mtk_hwv_pll_prepare,
 	.unprepare	= mtk_hwv_pll_unprepare,
 	.recalc_rate	= mtk_pll_recalc_rate,
-	.round_rate	= mtk_pll_round_rate,
+	.determine_rate	= mtk_pll_determine_rate,
 	.set_rate	= mtk_pll_set_rate,
 };
 
@@ -1256,7 +1259,7 @@ static const struct clk_ops mtk_hwv_pll_setclr_ops = {
 	.prepare	= mtk_hwv_pll_setclr_prepare,
 	.unprepare	= mtk_hwv_pll_setclr_unprepare,
 	.recalc_rate	= mtk_pll_recalc_rate,
-	.round_rate	= mtk_pll_round_rate,
+	.determine_rate	= mtk_pll_determine_rate,
 	.set_rate	= mtk_pll_set_rate,
 };
 
@@ -1265,7 +1268,7 @@ static const struct clk_ops mtk_hwv_pll_no_res_setclr_ops = {
 	.prepare	= mtk_hwv_pll_no_res_setclr_prepare,
 	.unprepare	= mtk_hwv_pll_no_res_setclr_unprepare,
 	.recalc_rate	= mtk_pll_recalc_rate,
-	.round_rate	= mtk_pll_round_rate,
+	.determine_rate	= mtk_pll_determine_rate,
 	.set_rate	= mtk_pll_set_rate,
 };
 

@@ -746,13 +746,13 @@ void mt_scp_dvfs_state_dump(void)
 			"active mode" : "none of state");
 }
 
-int mt_scp_dvfs_syscore_suspend(void)
+int mt_scp_dvfs_syscore_suspend(void *data)
 {
 	mt_scp_dvfs_state_dump();
 	return 0;
 }
 
-void mt_scp_dvfs_syscore_resume(void)
+void mt_scp_dvfs_syscore_resume(void *data)
 {
 	mt_scp_dvfs_state_dump();
 }
@@ -761,6 +761,7 @@ static struct syscore_ops mt_scp_dvfs_syscore_ops = {
 	.suspend = mt_scp_dvfs_syscore_suspend,
 	.resume = mt_scp_dvfs_syscore_resume,
 };
+static struct syscore mt_scp_dvfs_syscore_ops_wrap = { .ops = &mt_scp_dvfs_syscore_ops };
 
 #if IS_ENABLED(CONFIG_PROC_FS)
 /*
@@ -1656,9 +1657,8 @@ fail:
 /***************************************
  * this function should never be called
  ****************************************/
-static int mt_scp_dvfs_pdrv_remove(struct platform_device *pdev)
+static void mt_scp_dvfs_pdrv_remove(struct platform_device *pdev)
 {
-	return 0;
 }
 
 static const struct dev_pm_ops mt_scp_dvfs_pm_ops = {
@@ -1725,7 +1725,7 @@ int __init scp_dvfs_init(void)
 
 	mt_scp_dvfs_ipi_init();
 
-	register_syscore_ops(&mt_scp_dvfs_syscore_ops);
+	register_syscore(&mt_scp_dvfs_syscore_ops_wrap);
 
 	pr_err("%s success\n", __func__);
 	return 0;
@@ -1734,9 +1734,9 @@ fail:
 	return -1;
 }
 
-void __exit scp_dvfs_exit(void)
+void scp_dvfs_exit(void)
 {
-	unregister_syscore_ops(&mt_scp_dvfs_syscore_ops);
+	unregister_syscore(&mt_scp_dvfs_syscore_ops_wrap);
 	platform_driver_unregister(&mt_scp_dvfs_pdrv);
 	platform_device_unregister(&mt_scp_dvfs_pdev);
 }

@@ -9,6 +9,7 @@
 #include <linux/module.h>
 #include <linux/notifier.h>
 #include <linux/of_device.h>
+#include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/soc/mediatek/mtk_dvfsrc.h>
 #include <linux/soc/mediatek/mtk_sip_svc.h>
@@ -2530,14 +2531,13 @@ static const struct dvfsrc_soc_data mt6899_data = {
 	.emi_ddr_bw_en = true,
 };
 
-static int mtk_dvfsrc_remove(struct platform_device *pdev)
+static void mtk_dvfsrc_remove(struct platform_device *pdev)
 {
 	struct mtk_dvfsrc *dvfsrc = platform_get_drvdata(pdev);
 
 	platform_device_unregister(dvfsrc->regulator);
 	platform_device_unregister(dvfsrc->icc);
 
-	return 0;
 }
 
 static const struct of_device_id mtk_dvfsrc_of_match[] = {

@@ -1105,8 +1105,7 @@ static int aw8622_haptic_probe(struct platform_device *pdev)
 
 	//spin_lock_init(&haptic->spin_lock);
 
-	hrtimer_init(&haptic->timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	haptic->timer.function = aw8622_haptic_timer_func;
+	hrtimer_setup(&haptic->timer, aw8622_haptic_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	mutex_init(&haptic->mutex_lock);
 
 	haptic->dev->dma_mask = &aw8622_dma_mask;

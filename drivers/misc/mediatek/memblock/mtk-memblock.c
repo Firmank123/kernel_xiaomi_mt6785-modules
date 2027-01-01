@@ -184,9 +184,6 @@ tail:
 
 static unsigned long mb_idx2addr(int idx)
 {
-	if (!IS_ENABLED(CONFIG_KALLSYMS_BASE_RELATIVE))
-		return *(mb_ka + idx);
-
 	if (!IS_ENABLED(CONFIG_KALLSYMS_ABSOLUTE_PERCPU))
 		return *mb_krb + (u32)(*(mb_ko + idx));
 

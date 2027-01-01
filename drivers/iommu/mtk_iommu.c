@@ -1696,7 +1696,8 @@ static int mtk_iommu_domain_finalise(struct mtk_iommu_domain *dom,
 		.quirks = IO_PGTABLE_QUIRK_ARM_NS |
 			IO_PGTABLE_QUIRK_NO_PERMS |
 			IO_PGTABLE_QUIRK_ARM_MTK_EXT,
-		.pgsize_bitmap = mtk_iommu_ops.pgsize_bitmap,
+#define MTK_IOMMU_PGSIZE_BITMAP (SZ_4K | SZ_64K | SZ_1M | SZ_16M)
+		.pgsize_bitmap = MTK_IOMMU_PGSIZE_BITMAP,
 		.ias = MTK_IOMMU_HAS_FLAG(data->plat_data, IOVA_34_EN) ? 34 : 32,
 		.iommu_dev = data->dev,
 	};
@@ -1742,17 +1743,15 @@ update_iova_region:
 	return 0;
 }
 
-static struct iommu_domain *mtk_iommu_domain_alloc(unsigned type)
+static struct iommu_domain *mtk_iommu_domain_alloc_paging(struct device *dev)
 {
 	struct mtk_iommu_domain *dom;
-
-	if (type != IOMMU_DOMAIN_DMA)
-		return NULL;
 
 	dom = kzalloc(sizeof(*dom), GFP_KERNEL);
 	if (!dom)
 		return NULL;
 
+	dom->domain.pgsize_bitmap = MTK_IOMMU_PGSIZE_BITMAP;
 	return &dom->domain;
 }
 
@@ -1776,7 +1775,7 @@ static int mtk_iommu_set_dev_dma(struct device *dev)
 			return -ENOMEM;
 	}
 
-	ret = dma_set_max_seg_size(dev,
+	dma_set_max_seg_size(dev,
 				   (unsigned int)DMA_BIT_MASK(34));
 	if (ret) {
 		dev_info(dev, "Failed to set DMA segment size\n");
@@ -1787,7 +1786,8 @@ static int mtk_iommu_set_dev_dma(struct device *dev)
 }
 
 static int mtk_iommu_attach_device(struct iommu_domain *domain,
-				   struct device *dev)
+				   struct device *dev,
+				   struct iommu_domain *old)
 {
 	struct mtk_iommu_data *data = dev_iommu_priv_get(dev);
 	struct mtk_iommu_domain *dom = to_mtk_domain(domain);
@@ -1988,8 +1988,8 @@ static void mtk_iommu_iotlb_sync(struct iommu_domain *domain,
 				       dom->data);
 }
 
-static void mtk_iommu_sync_map(struct iommu_domain *domain, unsigned long iova,
-			       size_t size)
+static int mtk_iommu_sync_map(struct iommu_domain *domain, unsigned long iova,
+			      size_t size)
 {
 	struct mtk_iommu_domain *dom = to_mtk_domain(domain);
 	int ret;
@@ -1997,7 +1997,7 @@ static void mtk_iommu_sync_map(struct iommu_domain *domain, unsigned long iova,
 	if (iova > (iova + size)) {
 		pr_err("map invalid iova range : 0x%lx ~ 0x%lx\n",
 		       iova, iova + size);
-		return;
+		return -EINVAL;
 	}
 
 #if IS_ENABLED(CONFIG_MTK_IOMMU_MISC_DBG)
@@ -2016,6 +2016,7 @@ static void mtk_iommu_sync_map(struct iommu_domain *domain, unsigned long iova,
 	}
 
 	mtk_iommu_tlb_flush_range_sync(iova, size, size, dom->data);
+	return 0;
 }
 
 static phys_addr_t mtk_iommu_iova_to_phys(struct iommu_domain *domain,
@@ -2039,7 +2040,7 @@ static struct iommu_device *mtk_iommu_probe_device(struct device *dev)
 	struct mtk_iommu_data *data;
 	unsigned int larbid, larbidx, i;
 
-	if (!fwspec || fwspec->ops != &mtk_iommu_ops)
+	if (!fwspec || !fwspec->iommu_fwnode)
 		return ERR_PTR(-ENODEV); /* Not a iommu client device */
 
 	data = dev_iommu_priv_get(dev);
@@ -2099,6 +2100,10 @@ static struct iommu_group *mtk_iommu_device_group(struct device *dev)
 	}
 
 	hw_list = c_data->hw_list;
+	if (!hw_list) {
+		dev_info(dev, "hw_list is NULL\n");
+		return ERR_PTR(-ENODEV);
+	}
 	data = mtk_iommu_get_first_data(hw_list);
 	if (!data)
 		return ERR_PTR(-ENODEV);
@@ -2127,7 +2132,7 @@ static struct iommu_group *mtk_iommu_device_group(struct device *dev)
 	return group;
 }
 
-static int mtk_iommu_of_xlate(struct device *dev, struct of_phandle_args *args)
+static int mtk_iommu_of_xlate(struct device *dev, const struct of_phandle_args *args)
 {
 	struct platform_device *m4updev;
 
@@ -2186,14 +2191,13 @@ static void mtk_iommu_get_resv_regions(struct device *dev,
 }
 
 static const struct iommu_ops mtk_iommu_ops = {
-	.domain_alloc	= mtk_iommu_domain_alloc,
+	.domain_alloc_paging = mtk_iommu_domain_alloc_paging,
 	.probe_device	= mtk_iommu_probe_device,
 	.release_device	= mtk_iommu_release_device,
 	.device_group	= mtk_iommu_device_group,
 	.of_xlate	= mtk_iommu_of_xlate,
 	.get_resv_regions = mtk_iommu_get_resv_regions,
 	//.put_resv_regions = generic_iommu_put_resv_regions,
-	.pgsize_bitmap	= SZ_4K | SZ_64K | SZ_1M | SZ_16M,
 	.owner		= THIS_MODULE,
 	.default_domain_ops = &(const struct iommu_domain_ops) {
 		.attach_dev	= mtk_iommu_attach_device,
@@ -3160,10 +3164,6 @@ skip_smi:
 	if (ret)
 		goto out_link_remove;
 
-	ret = iommu_device_register(&data->iommu, &mtk_iommu_ops, dev);
-	if (ret)
-		goto out_sysfs_remove;
-
 	spin_lock_init(&data->tlb_lock);
 
 	if (MTK_IOMMU_HAS_FLAG(data->plat_data, SHARE_PGTABLE)) {
@@ -3173,6 +3173,12 @@ skip_smi:
 	} else {
 		list_add_tail(&data->list, data->plat_data->hw_list);
 		data->hw_list = data->plat_data->hw_list;
+	}
+
+	ret = iommu_device_register(&data->iommu, &mtk_iommu_ops, dev);
+	if (ret) {
+		list_del(&data->list);
+		goto out_sysfs_remove;
 	}
 
 	if (data->plat_data->iommu_type == MM_IOMMU &&
@@ -4373,7 +4379,7 @@ static const struct of_device_id mtk_iommu_of_ids[] = {
 
 static struct platform_driver mtk_iommu_driver = {
 	.probe	= mtk_iommu_probe,
-	.remove_new = mtk_iommu_remove,
+	.remove = mtk_iommu_remove,
 	.driver	= {
 		.name = "mtk-iommu",
 		.of_match_table = mtk_iommu_of_ids,

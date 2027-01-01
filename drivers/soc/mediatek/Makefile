@@ -8,6 +8,7 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/vcp/rv/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mmdvfs/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mmdebug/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/iommu/arm/arm-smmu-v3/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/soc/mediatek/
 ccflags-y += -I$(srctree)/drivers/soc/mediatek/
 ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V1)),)
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/sspm/v1/
@@ -23,61 +24,61 @@ obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys.o mtk-pm-domain-disable-un
 # obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += scpsys-dummy.o
 # scpsys-dummy-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-dummy.o
 # endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6768.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6768.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6768.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6761.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6761.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6761.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6765.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6765.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6765.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6781.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6781.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6781.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6785.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6785.c),)
 obj-$(CONFIG_MTK_SCPSYS_MT6785) += mtk-scpsys-mt6785.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6833.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6833.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6833.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6853.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6853.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6853.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6877.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6877.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6877.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6886.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6886.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6886.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6893.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6893.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6893.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6897.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6897.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6897.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6899.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6899.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6899.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6983.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6983.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6983.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6985.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6985.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6985.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6989.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6989.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6989.o mtk-scpsys-bringup.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6991-spm.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6991-spm.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6991-spm.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6991-mmpc.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6991-mmpc.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS) += mtk-scpsys-mt6991-mmpc.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mtk-scpsys-mt6991-ivi.c),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mtk-scpsys-mt6991-ivi.c),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS_IVI) += mtk-scpsys-mt6991-ivi.o
 endif
-ifneq ($(wildcard $(srctree)/$(src)/mt8188-pm-domains.h),)
+ifneq ($(wildcard $(DEVICE_MODULES_PATH)/$(src)/mt8188-pm-domains.h),)
 obj-$(CONFIG_DEVICE_MODULES_MTK_SCPSYS_PM_DOMAINS) += mtk-pm-domains.o
 endif
 obj-$(CONFIG_DEVICE_MODULES_MTK_MMSYS) += mtk-mmsys.o

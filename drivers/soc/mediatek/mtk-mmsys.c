@@ -12,8 +12,10 @@
 #include <linux/soc/mediatek/mtk-mmsys.h>
 
 #include "mtk-mmsys.h"
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 #include "mt8167-mmsys.h"
 #include "mt8183-mmsys.h"
+#endif
 #include "mt8365-mmsys.h"
 
 static const struct mtk_mmsys_driver_data mt2701_mmsys_driver_data = {
@@ -36,11 +38,13 @@ static const struct mtk_mmsys_driver_data mt6797_mmsys_driver_data = {
 	.clk_driver = "clk-mt6797-mm",
 };
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static const struct mtk_mmsys_driver_data mt8167_mmsys_driver_data = {
 	.clk_driver = "clk-mt8167-mm",
 	.routes = mt8167_mmsys_routing_table,
 	.num_routes = ARRAY_SIZE(mt8167_mmsys_routing_table),
 };
+#endif
 
 static const struct mtk_mmsys_driver_data mt8173_mmsys_driver_data = {
 	.clk_driver = "clk-mt8173-mm",
@@ -48,11 +52,13 @@ static const struct mtk_mmsys_driver_data mt8173_mmsys_driver_data = {
 	.num_routes = ARRAY_SIZE(mmsys_default_routing_table),
 };
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static const struct mtk_mmsys_driver_data mt8183_mmsys_driver_data = {
 	.clk_driver = "clk-mt8183-mm",
 	.routes = mmsys_mt8183_routing_table,
 	.num_routes = ARRAY_SIZE(mmsys_mt8183_routing_table),
 };
+#endif
 
 static const struct mtk_mmsys_driver_data mt8365_mmsys_driver_data = {
 	.clk_driver = "clk-mt8365-mm",
@@ -156,18 +162,22 @@ static const struct of_device_id of_match_mtk_mmsys[] = {
 		.compatible = "mediatek,mt6797-mmsys",
 		.data = &mt6797_mmsys_driver_data,
 	},
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	{
 		.compatible = "mediatek,mt8167-mmsys",
 		.data = &mt8167_mmsys_driver_data,
 	},
+#endif
 	{
 		.compatible = "mediatek,mt8173-mmsys",
 		.data = &mt8173_mmsys_driver_data,
 	},
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	{
 		.compatible = "mediatek,mt8183-mmsys",
 		.data = &mt8183_mmsys_driver_data,
 	},
+#endif
 	{
 		.compatible = "mediatek,mt8365-mmsys",
 		.data = &mt8365_mmsys_driver_data,

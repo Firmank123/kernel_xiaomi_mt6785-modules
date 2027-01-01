@@ -7,6 +7,7 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_platform.h>
+#include <linux/platform_device.h>
 #include <linux/pm_runtime.h>
 
 static int pd_bring_up_probe(struct platform_device *pdev)
@@ -72,11 +73,18 @@ static int scpsys_bring_up_probe(struct platform_device *pdev)
 	return r;
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 static int scpsys_bring_up_remove(struct platform_device *pdev)
 {
 	pm_runtime_put_sync(&pdev->dev);
 	return 0;
 }
+#else
+static void scpsys_bring_up_remove(struct platform_device *pdev)
+{
+	pm_runtime_put_sync(&pdev->dev);
+}
+#endif
 
 static struct platform_driver scpsys_bring_up = {
 	.probe          = scpsys_bring_up_probe,

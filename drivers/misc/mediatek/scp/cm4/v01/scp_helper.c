@@ -1807,9 +1807,8 @@ static int scp_device_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int scp_device_remove(struct platform_device *dev)
+static void scp_device_remove(struct platform_device *dev)
 {
-	return 0;
 }
 
 static int scpsys_device_probe(struct platform_device *pdev)
@@ -1828,9 +1827,8 @@ static int scpsys_device_probe(struct platform_device *pdev)
 	return ret;
 }
 
-static int scpsys_device_remove(struct platform_device *dev)
+static void scpsys_device_remove(struct platform_device *dev)
 {
-	return 0;
 }
 
 static const struct of_device_id scp_of_ids[] = {
@@ -2014,13 +2012,14 @@ static int __init scp_init(void)
 err_3:
 	scp_excep_cleanup();
 err_2:
-	platform_driver_register(&mtk_scpsys_device);
+	platform_driver_unregister(&mtk_scpsys_device);
 err_1:
 	platform_driver_unregister(&mtk_scp_device);
 err:
 #if SCP_DVFS_INIT_ENABLE
 	/* remember to release pll */
 	scp_pll_ctrl_set(PLL_DISABLE, CLK_26M);
+	scp_dvfs_exit();
 #endif
 	return -1;
 }

@@ -18,6 +18,18 @@
 #include <linux/mmzone.h>
 #include <linux/sizes.h>
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 3, 0)
+/* Removed in newer IOMMU core; unused on MT6785 (mtk_iommu). */
+enum iommu_dev_features {
+	IOMMU_DEV_FEAT_AUX,
+	IOMMU_DEV_FEAT_SVA,
+	IOMMU_DEV_FEAT_IOPF,
+};
+struct iommu_fault_event {
+	u32 fault_data;
+};
+#endif
+
 #include "arm-smmu-v3-regs.h"
 
 /* ARM_SMMU_IDR3 */
