@@ -199,6 +199,7 @@ static void __maybe_unused dmabuf_release_check(const struct dma_buf *dmabuf)
 			iova = (dma_addr_t)0;
 
 			attach_cnt++;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 			if (attach_obj->sgt && dev_iommu_fwspec_get(attach_obj->dev))
 				iova = sg_dma_address(attach_obj->sgt->sgl);
 
@@ -209,6 +210,14 @@ static void __maybe_unused dmabuf_release_check(const struct dma_buf *dmabuf)
 				    attach_obj->dma_map_attrs,
 				    attach_obj->dir,
 				    device_name);
+#else
+			device_name = dev_name(attach_obj->dev);
+			dmabuf_dump(NULL,
+				    "attach[%d]: attr:%-4lx dev:%s\n",
+				    attach_cnt,
+				    attach_obj->dma_map_attrs,
+				    device_name);
+#endif
 		}
 		dmabuf_dump(NULL, "Total %d devices attached\n\n", attach_cnt);
 	}

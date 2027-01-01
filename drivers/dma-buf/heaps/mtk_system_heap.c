@@ -1,3 +1,4 @@
+#include <linux/version.h>
 // SPDX-License-Identifier: GPL-2.0
 /*
  * Copyright (C) 2023 MediaTek Inc.
@@ -9,6 +10,7 @@
 #define pr_fmt(fmt) "dma_heap: system "fmt
 
 #include <linux/dma-buf.h>
+#include <linux/platform_device.h>
 #include <linux/dma-mapping.h>
 #include <linux/dma-map-ops.h>
 #include <linux/dma-heap.h>
@@ -846,7 +848,7 @@ static void mtk_mm_heap_dma_buf_release(struct dma_buf *dmabuf)
 	npages = DO_DMA_BUFFER_COMMON_DIV(PAGE_ALIGN(buffer->len), PAGE_SIZE);
 
 	spin_lock(&dmabuf->name_lock);
-	pr_debug("%s: inode:%lu, size:%lu, name:%s\n", __func__,
+	pr_debug("%s: inode:%llu, size:%lu, name:%s\n", __func__,
 		 file_inode(dmabuf->file)->i_ino, buffer->len,
 		 dmabuf->name?:"NULL");
 	spin_unlock(&dmabuf->name_lock);
@@ -1066,7 +1068,9 @@ static int mtk_mm_heap_dma_buf_end_cpu_access_partial(struct dma_buf *dmabuf,
 
 static const struct dma_buf_ops mtk_mm_heap_buf_ops = {
 	/* 1 attachment can only map 1 iova */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.cache_sgt_mapping = 1,
+#endif
 	.attach = system_heap_attach,
 	.detach = system_heap_detach,
 	.map_dma_buf = mtk_mm_heap_map_dma_buf,
@@ -1085,7 +1089,9 @@ static const struct dma_buf_ops mtk_mm_heap_buf_ops = {
 
 static const struct dma_buf_ops system_heap_buf_ops = {
 	/* 1 attachment can only map 1 iova */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.cache_sgt_mapping = 1,
+#endif
 	.attach = system_heap_attach,
 	.detach = system_heap_detach,
 	.map_dma_buf = system_heap_map_dma_buf,
@@ -1101,7 +1107,9 @@ static const struct dma_buf_ops system_heap_buf_ops = {
 
 static const struct dma_buf_ops mtk_slc_heap_buf_ops = {
 	/* 1 attachment can only map 1 iova */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.cache_sgt_mapping = 1,
+#endif
 	.attach = system_heap_attach,
 	.detach = system_heap_detach,
 	.map_dma_buf = system_heap_map_dma_buf,
@@ -1353,7 +1361,7 @@ static struct dma_buf *mtk_slc_heap_allocate(struct dma_heap *heap,
 				       &mtk_slc_heap_buf_ops);
 }
 
-static long mtk_get_pool_size(struct dma_heap *heap)
+static long __maybe_unused mtk_get_pool_size(struct dma_heap *heap)
 {
 	struct mtk_heap_priv_info *heap_priv;
 
@@ -1366,12 +1374,16 @@ static long mtk_get_pool_size(struct dma_heap *heap)
 
 static const struct dma_heap_ops system_heap_ops = {
 	.allocate = system_heap_allocate,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.get_pool_size = mtk_get_pool_size,
+#endif
 };
 
 static const struct dma_heap_ops mtk_mm_heap_ops = {
 	.allocate = mtk_mm_heap_allocate,
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	.get_pool_size = mtk_get_pool_size,
+#endif
 };
 
 static const struct dma_heap_ops mtk_slc_heap_ops = {
@@ -1467,7 +1479,7 @@ static int set_heap_dev_dma(struct device *heap_dev)
 		if (!heap_dev->dma_parms)
 			return -ENOMEM;
 
-		err = dma_set_max_seg_size(heap_dev, (unsigned int)DMA_BIT_MASK(64));
+		dma_set_max_seg_size(heap_dev, (unsigned int)DMA_BIT_MASK(64));
 		if (err) {
 			devm_kfree(heap_dev, heap_dev->dma_parms);
 			dev_err(heap_dev, "Failed to set DMA segment size, err:%d\n", err);
@@ -1789,4 +1801,5 @@ EXPORT_SYMBOL_GPL(dma_buf_get_gid);
 module_init(mtk_system_heap_create);
 module_exit(mtk_system_heap_exit);
 MODULE_LICENSE("GPL");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
+MODULE_IMPORT_NS("DMA_BUF_HEAP");
