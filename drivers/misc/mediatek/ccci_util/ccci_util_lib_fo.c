@@ -1269,8 +1269,16 @@ int ccci_reserve_mem_of_init(struct reserved_mem *rmem)
 	return 0;
 }
 
+static int __init ccci_reserve_mem_of_node_init(unsigned long node,
+						struct reserved_mem *rmem)
+{
+	return ccci_reserve_mem_of_init(rmem);
+}
+static const struct reserved_mem_ops ccci_reserve_mem_md1_ops = {
+	.node_init = ccci_reserve_mem_of_node_init,
+};
 RESERVEDMEM_OF_DECLARE(ccci_reserve_mem_md1_init,
-	CCCI_MD1_MEM_RESERVED_KEY, ccci_reserve_mem_of_init);
+	CCCI_MD1_MEM_RESERVED_KEY, &ccci_reserve_mem_md1_ops);
 
 #endif
 

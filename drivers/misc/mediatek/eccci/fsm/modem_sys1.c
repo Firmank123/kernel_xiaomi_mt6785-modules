@@ -1102,7 +1102,7 @@ static void ccci_modem_restore_reg(struct ccci_modem *md)
 	ccci_hif_resume(md->hif_flag);
 }
 
-int ccci_modem_syssuspend(void)
+int ccci_modem_syssuspend(void *data)
 {
 	struct ccci_modem *md;
 
@@ -1113,7 +1113,7 @@ int ccci_modem_syssuspend(void)
 	return 0;
 }
 
-void ccci_modem_sysresume(void)
+void ccci_modem_sysresume(void *data)
 {
 	struct ccci_modem *md;
 
@@ -1128,6 +1128,7 @@ static struct syscore_ops ccci_modem_sysops = {
 	.suspend = ccci_modem_syssuspend,
 	.resume = ccci_modem_sysresume,
 };
+static struct syscore ccci_modem_sysops_wrap = { .ops = &ccci_modem_sysops };
 
 /* setup function is only for data structure initialization */
 struct ccci_modem *ccci_md_alloc(int private_size)
@@ -1332,7 +1333,7 @@ int ccci_modem_init_common(struct platform_device *plat_dev,
 	}
 
 	/* register SYS CORE suspend resume call back */
-	register_syscore_ops(&ccci_modem_sysops);
+	register_syscore(&ccci_modem_sysops_wrap);
 
 	/* add sysfs entries */
 	md_cd_sysfs_init(md);
