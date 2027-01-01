@@ -45,6 +45,9 @@
 #include "ufs-mediatek-sip.h"
 #include "ufs-mediatek-sysfs.h"
 #include "ufs-mediatek.h"
+#ifndef INTERRUPT_MASK_RW_VER_10
+#define INTERRUPT_MASK_RW_VER_10 INTERRUPT_MASK_ALL_VER_11
+#endif
 
 /* Power Throttling */
 #if IS_ENABLED(CONFIG_MTK_LOW_BATTERY_POWER_THROTTLING)
@@ -75,8 +78,7 @@ static void _ufs_mtk_clk_scale(struct ufs_hba *hba, bool scale_up);
 static const struct ufs_dev_quirk ufs_mtk_dev_fixups[] = {
 	{ .wmanufacturerid = UFS_ANY_VENDOR,
 	  .model = UFS_ANY_MODEL,
-	  .quirk = UFS_DEVICE_QUIRK_DELAY_AFTER_LPM |
-		UFS_DEVICE_QUIRK_DELAY_BEFORE_LPM },
+	  .quirk = UFS_DEVICE_QUIRK_DELAY_BEFORE_LPM },
 	{ .wmanufacturerid = UFS_VENDOR_SKHYNIX,
 	  .model = "H9HQ21AFAMZDAR",
 	  .quirk = UFS_DEVICE_QUIRK_SUPPORT_EXTENDED_FEATURES },
@@ -864,7 +866,7 @@ static void ufs_mtk_mcq_disable_irq(struct ufs_hba *hba)
 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
 	u32 irq, i;
 
-	if (!is_mcq_enabled(hba))
+	if (!hba->mcq_enabled)
 		return;
 
 	if (host->mcq_nr_intr == 0)
@@ -882,7 +884,7 @@ static void ufs_mtk_mcq_enable_irq(struct ufs_hba *hba)
 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
 	u32 irq, i;
 
-	if (!is_mcq_enabled(hba))
+	if (!hba->mcq_enabled)
 		return;
 
 	if (host->mcq_nr_intr == 0)
@@ -1013,22 +1015,24 @@ struct tracepoints_table {
 	unsigned int vend;
 };
 
-static void ufs_mtk_trace_vh_send_command(void *data, struct ufs_hba *hba, struct ufshcd_lrb *lrbp)
+static void ufs_mtk_trace_vh_send_command(void *data, struct ufs_hba *hba, struct scsi_cmnd *cmd)
 {
-	if (!lrbp->cmd)
-		return;
-
-	ufs_mtk_btag_send_command(hba, lrbp);
-}
-
-static void ufs_mtk_trace_vh_compl_command(void *data, struct ufs_hba *hba, struct ufshcd_lrb *lrbp)
-{
-	struct scsi_cmnd *cmd = lrbp->cmd;
+	struct ufshcd_lrb *lrbp;
 
 	if (!cmd)
 		return;
+	lrbp = scsi_cmd_priv(cmd);
+	ufs_mtk_btag_send_command(hba, lrbp);
+}
 
-#if IS_ENABLED(CONFIG_RPMB)
+static void ufs_mtk_trace_vh_compl_command(void *data, struct ufs_hba *hba, struct scsi_cmnd *cmd)
+{
+	struct ufshcd_lrb *lrbp;
+
+	if (!cmd)
+		return;
+	lrbp = scsi_cmd_priv(cmd);
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_RPMB)
 	ufs_rpmb_vh_compl_command(hba, lrbp);
 #endif
 
@@ -1570,7 +1574,7 @@ static int ufs_mtk_cpu_online_notify(unsigned int cpu, struct hlist_node *node)
 	host = hlist_entry_safe(node, struct ufs_mtk_host, cpuhp_node);
 	hba = host->hba;
 
-	if (is_mcq_enabled(hba) && cpu != 0) {
+	if (hba->mcq_enabled && cpu != 0) {
 		ufs_mtk_mcq_set_irq_affinity(hba, cpu);
 
 		/* Migrate irq of cpu0 to cpu3 */
@@ -1717,6 +1721,16 @@ static int ufs_mtk_init(struct ufs_hba *hba)
 	if (host->caps & UFS_MTK_CAP_DISABLE_AH8)
 		hba->caps |= UFSHCD_CAP_HIBERN8_WITH_CLK_GATING;
 
+	if (host->caps & UFS_MTK_CAP_DISABLE_MCQ)
+		hba->quirks |= UFSHCD_QUIRK_BROKEN_LSDBS_CAP;
+
+	/*
+	 * MT6785 DT declares lanes-per-direction = <2>, while some boards
+	 * report 1 connected lane. Clear to skip Linux 7.3's strict check
+	 * in ufshcd_validate_link_params().
+	 */
+	hba->lanes_per_direction = 0;
+
 	if (ufs_mtk_is_mphy_dump(hba))
 		ufs_mtk_dbg_phy_enable(hba);
 
@@ -1759,8 +1773,7 @@ static int ufs_mtk_init(struct ufs_hba *hba)
 	host->ufs_wake_lock = wakeup_source_register(NULL, "ufs_wake_lock");
 
 #ifdef CONFIG_PM_SLEEP
-	hrtimer_init(&host->rq_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	host->rq_timer.function = rq_timer_fn;
+	hrtimer_setup(&host->rq_timer, rq_timer_fn, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 #endif
 
 	if (host->caps & UFS_MTK_CAP_DISABLE_MCQ || !ufs_host_mcq_support(hba))
@@ -1843,10 +1856,10 @@ static int ufs_mtk_pre_pwr_change(struct ufs_hba *hba,
 				  struct ufs_pa_layer_attr *dev_req_params)
 {
 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
-	struct ufs_dev_params host_cap;
+	struct ufs_host_params host_cap;
 	int ret;
 
-	ufshcd_init_pwr_dev_param(&host_cap);
+	ufshcd_init_host_params(&host_cap);
 	host_cap.hs_rx_gear = UFS_HS_G5;
 	host_cap.hs_tx_gear = UFS_HS_G5;
 
@@ -1855,9 +1868,9 @@ static int ufs_mtk_pre_pwr_change(struct ufs_hba *hba,
 		host_cap.desired_working_mode = UFS_PWM_MODE;
 	}
 
-	ret = ufshcd_get_pwr_dev_param(&host_cap,
-				       dev_max_params,
-				       dev_req_params);
+	ret = ufshcd_negotiate_pwr_params(&host_cap,
+					  dev_max_params,
+					  dev_req_params);
 	if (ret) {
 		pr_info("%s: failed to determine capabilities\n",
 			__func__);
@@ -1950,7 +1963,6 @@ static int ufs_mtk_pre_pwr_change(struct ufs_hba *hba,
 
 static int ufs_mtk_pwr_change_notify(struct ufs_hba *hba,
 				     enum ufs_notify_change_status stage,
-				     struct ufs_pa_layer_attr *dev_max_params,
 				     struct ufs_pa_layer_attr *dev_req_params)
 {
 	int ret = 0;
@@ -1962,8 +1974,9 @@ static int ufs_mtk_pwr_change_notify(struct ufs_hba *hba,
 			reg = ufshcd_readl(hba, REG_AUTO_HIBERNATE_IDLE_TIMER);
 			ufs_mtk_auto_hibern8_disable(hba);
 		}
-		ret = ufs_mtk_pre_pwr_change(hba, dev_max_params,
-					     dev_req_params);
+		if (hba->max_pwr_info.is_valid)
+			ret = ufs_mtk_pre_pwr_change(hba, &hba->max_pwr_info.info,
+						     dev_req_params);
 		break;
 	case POST_CHANGE:
 		if (ufshcd_is_auto_hibern8_supported(hba))
@@ -2107,15 +2120,17 @@ static int ufs_mtk_device_reset(struct ufs_hba *hba)
 	return 0;
 }
 
+static atomic_t ufs_mtk_scsi_block_reqs_cnt = ATOMIC_INIT(0);
+
 static void ufs_mtk_scsi_unblock_requests(struct ufs_hba *hba)
 {
-	if (atomic_dec_and_test(&hba->scsi_block_reqs_cnt))
+	if (atomic_dec_and_test(&ufs_mtk_scsi_block_reqs_cnt))
 		scsi_unblock_requests(hba->host);
 }
 
 static void ufs_mtk_scsi_block_requests(struct ufs_hba *hba)
 {
-	if (atomic_inc_return(&hba->scsi_block_reqs_cnt) == 1)
+	if (atomic_inc_return(&ufs_mtk_scsi_block_reqs_cnt) == 1)
 		scsi_block_requests(hba->host);
 }
 
@@ -2258,7 +2273,7 @@ rpm:
 	}
 
 	/* Start change power mode */
-	err = ufshcd_config_pwr_mode(hba, &pwr_info);
+	err = ufshcd_config_pwr_mode(hba, &pwr_info, UFSHCD_PMC_POLICY_DONT_FORCE);
 	if (err) {
 		dev_err(hba->dev, "%s: Failed setting power mode, err = %d\n",
 				__func__, err);
@@ -2427,7 +2442,7 @@ static int ufs_mtk_link_set_hpm(struct ufs_hba *hba)
 	if (err)
 		return err;
 
-	if (is_mcq_enabled(hba)) {
+	if (hba->mcq_enabled) {
 		ufs_mtk_config_mcq(hba, false);
 		/* Enable required interrupts */
 		_ufshcd_enable_intr(hba, UFSHCD_ENABLE_MTK_MCQ_INTRS);
@@ -2710,7 +2725,7 @@ static int ufs_mtk_apply_dev_quirks(struct ufs_hba *hba)
 	u16 mid = dev_info->wmanufacturerid;
 	unsigned int cpu;
 
-	if (is_mcq_enabled(hba)) {
+	if (hba->mcq_enabled) {
 		/* Use none scheduler for mcq */
 		if (hba->host->nr_hw_queues > 1) {
 			hba->host->tag_set.flags |=
@@ -2766,14 +2781,14 @@ static void ufs_mtk_fixup_dev_quirks(struct ufs_hba *hba)
 		host->caps |= UFS_MTK_CAP_BROKEN_VCC | UFS_MTK_CAP_ALLOW_VCCQX_LPM;
 
 	if (ufs_mtk_is_broken_vcc(hba) && hba->vreg_info.vcc &&
-	    (hba->dev_quirks & UFS_DEVICE_QUIRK_DELAY_AFTER_LPM)) {
+	    (hba->dev_quirks & 0)) {
 		hba->vreg_info.vcc->always_on = true;
 		/*
 		 * VCC will be kept always-on thus we don't
 		 * need any delay during regulator operations
 		 */
 		hba->dev_quirks &= ~(UFS_DEVICE_QUIRK_DELAY_BEFORE_LPM |
-			UFS_DEVICE_QUIRK_DELAY_AFTER_LPM);
+			0);
 	}
 
 	ufs_mtk_vreg_fix_vcc(hba);
@@ -3054,6 +3069,7 @@ out:
 }
 
 static int ufs_mtk_clk_scale_notify(struct ufs_hba *hba, bool scale_up,
+				    unsigned long freq,
 				    enum ufs_notify_change_status status)
 {
 	if (!ufshcd_is_clkscaling_supported(hba) || !hba->clk_scaling.is_enabled)
@@ -3381,7 +3397,7 @@ out:
  *
  * Always return 0
  */
-static int ufs_mtk_remove(struct platform_device *pdev)
+static void ufs_mtk_remove(struct platform_device *pdev)
 {
 	struct ufs_hba *hba = platform_get_drvdata(pdev);
 	struct ufs_mtk_host *host = ufshcd_get_variant(hba);
@@ -3398,8 +3414,6 @@ static int ufs_mtk_remove(struct platform_device *pdev)
 	ufshcd_remove(hba);
 
 	ufs_mtk_uninstall_tracepoints();
-
-	return 0;
 }
 
 #ifdef CONFIG_PM_SLEEP

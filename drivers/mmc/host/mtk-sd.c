@@ -1691,7 +1691,7 @@ static irqreturn_t msdc_cmdq_irq(struct msdc_host *host, u32 intsts)
 			cmd_err, dat_err, intsts);
 	}
 
-	return cqhci_irq(mmc, 0, cmd_err, dat_err);
+	return cqhci_irq(mmc, cmd_err, dat_err);
 }
 
 static irqreturn_t msdc_irq(int irq, void *dev_id)
@@ -2836,7 +2836,11 @@ static int msdc_drv_probe(struct platform_device *pdev)
 		mmc->f_min = DIV_ROUND_UP(host->src_clk_freq, 4 * 4095);
 
 	if (!(mmc->caps & MMC_CAP_NONREMOVABLE) &&
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 	    !mmc_can_gpio_cd(mmc) &&
+#else
+	    !mmc_host_can_gpio_cd(mmc) &&
+#endif
 	    host->dev_comp->use_internal_cd) {
 		/*
 		 * Is removable but no GPIO declared, so
@@ -2945,7 +2949,7 @@ host_free:
 	return ret;
 }
 
-static int msdc_drv_remove(struct platform_device *pdev)
+static void msdc_drv_remove(struct platform_device *pdev)
 {
 	struct mmc_host *mmc;
 	struct msdc_host *host;
@@ -2970,7 +2974,6 @@ static int msdc_drv_remove(struct platform_device *pdev)
 
 	mmc_free_host(mmc);
 
-	return 0;
 }
 
 static void msdc_save_reg(struct msdc_host *host)

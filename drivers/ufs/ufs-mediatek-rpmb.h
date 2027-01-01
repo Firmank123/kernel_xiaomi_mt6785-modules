@@ -6,7 +6,7 @@
 #ifndef _UFS_MEDIATEK_RPMB_H
 #define _UFS_MEDIATEK_RPMB_H
 
-#if IS_ENABLED(CONFIG_RPMB)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_RPMB)
 
 #include <linux/rpmb.h>
 

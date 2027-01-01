@@ -7,7 +7,7 @@
  */
 
 #include <asm-generic/errno-base.h>
-#include <asm/unaligned.h>
+#include <linux/unaligned.h>
 #include <linux/async.h>
 #include <linux/completion.h>
 #include <linux/container_of.h>
@@ -220,7 +220,10 @@ static void ufs_mtk_rpmb_purge_tmr_update(struct ufs_hba *hba, bool activate)
 
 void ufs_rpmb_vh_compl_command(struct ufs_hba *hba, struct ufshcd_lrb *lrbp)
 {
-	struct scsi_cmnd *cmd = lrbp->cmd;
+	return;
+}
+static void __maybe_unused ufs_rpmb_vh_compl_command_legacy(struct ufs_hba *hba, struct scsi_cmnd *cmd)
+{
 	struct request *rq = scsi_cmd_to_rq(cmd);
 	struct bio_vec bvec;
 	struct bvec_iter iter;

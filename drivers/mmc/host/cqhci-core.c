@@ -479,7 +479,7 @@ static int cqhci_dma_map(struct mmc_host *host, struct mmc_request *mrq)
 	return sg_count;
 }
 
-static void cqhci_set_tran_desc(u8 *desc, dma_addr_t addr, int len, bool end,
+ void cqhci_set_tran_desc(u8 *desc, dma_addr_t addr, int len, bool end,
 				bool dma64)
 {
 	__le32 *attr = (__le32 __force *)desc;
@@ -823,8 +823,13 @@ static void cqhci_finish_mrq(struct mmc_host *mmc, unsigned int tag)
 	mmc_cqe_request_done(mmc, mrq);
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 3, 0)
 irqreturn_t cqhci_irq(struct mmc_host *mmc, u32 intmask, int cmd_error,
 		      int data_error)
+#else
+irqreturn_t cqhci_irq(struct mmc_host *mmc, int cmd_error,
+		      int data_error)
+#endif
 {
 	u32 status;
 	unsigned long tag = 0, comp_status;

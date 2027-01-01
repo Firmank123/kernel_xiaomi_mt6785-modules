@@ -5,11 +5,14 @@
  *	Po-Wen Kao <powen.kao@mediatek.com>
  */
 #include <asm-generic/errno-base.h>
-#include <asm/unaligned.h>
+#include <linux/unaligned.h>
 #include <scsi/scsi_cmnd.h>
 #include <scsi/scsi_dbg.h>
 
 #include "ufs-mediatek-mimic.h"
+#ifndef INTERRUPT_MASK_RW_VER_10
+#define INTERRUPT_MASK_RW_VER_10 INTERRUPT_MASK_ALL_VER_11
+#endif
 #include "ufs-mediatek.h"
 
 static u32 ufsm_pending_cmds(struct ufs_hba *hba)
@@ -83,15 +86,17 @@ out:
 	return ret;
 }
 
+static atomic_t ufsm_scsi_block_reqs_cnt = ATOMIC_INIT(0);
+
 void ufsm_scsi_unblock_requests(struct ufs_hba *hba)
 {
-	if (atomic_dec_and_test(&hba->scsi_block_reqs_cnt))
+	if (atomic_dec_and_test(&ufsm_scsi_block_reqs_cnt))
 		scsi_unblock_requests(hba->host);
 }
 
 void ufsm_scsi_block_requests(struct ufs_hba *hba)
 {
-	if (atomic_inc_return(&hba->scsi_block_reqs_cnt) == 1)
+	if (atomic_inc_return(&ufsm_scsi_block_reqs_cnt) == 1)
 		scsi_block_requests(hba->host);
 }
 

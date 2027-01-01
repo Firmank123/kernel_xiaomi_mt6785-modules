@@ -7,6 +7,7 @@
 #define _UFS_MEDIATEK_H
 
 #include <linux/bitops.h>
+#include <linux/of.h>
 #include <linux/cdev.h>
 #include <linux/of_device.h>
 #include <linux/pm_qos.h>
