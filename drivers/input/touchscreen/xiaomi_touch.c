@@ -127,7 +127,7 @@ static const struct file_operations xiaomitouch_dev_fops = {
 	.unlocked_ioctl = xiaomi_touch_dev_ioctl,
 	.compat_ioctl = xiaomi_touch_dev_ioctl,
 	.release = xiaomi_touch_dev_release,
-	.llseek = no_llseek,
+	.llseek = noop_llseek,
 };
 
 static struct xiaomi_touch xiaomi_touch_dev = {
@@ -310,7 +310,7 @@ err_misc:
 	return ret;
 }
 
-static int xiaomi_touch_remove(struct platform_device *pdev)
+static void xiaomi_touch_remove(struct platform_device *pdev)
 {
 	if (xiaomi_touch_dev.dev) {
 		sysfs_remove_group(&xiaomi_touch_dev.dev->kobj,
@@ -324,7 +324,6 @@ static int xiaomi_touch_remove(struct platform_device *pdev)
 	}
 	misc_deregister(&xiaomi_touch_dev.misc_dev);
 	touch_pdata = NULL;
-	return 0;
 }
 
 static struct platform_driver xiaomi_touch_device_driver = {

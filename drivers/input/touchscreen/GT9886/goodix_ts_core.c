@@ -2658,13 +2658,13 @@ out:
 	return r;
 }
 
-static int goodix_ts_remove(struct platform_device *pdev)
+static void goodix_ts_remove(struct platform_device *pdev)
 {
 	struct goodix_ts_core *core_data =
 		platform_get_drvdata(pdev);
 
 	if (!core_data)
-		return 0;
+		return;
 
 	if (core_data->psy_nb.notifier_call)
 		power_supply_unreg_notifier(&core_data->psy_nb);
@@ -2694,7 +2694,6 @@ static int goodix_ts_remove(struct platform_device *pdev)
 	goodix_ts_sysfs_exit(core_data);
 	if (resume_core_data == core_data)
 		resume_core_data = NULL;
-	return 0;
 }
 
 #ifdef CONFIG_PM

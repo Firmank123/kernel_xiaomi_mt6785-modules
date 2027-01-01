@@ -904,8 +904,7 @@ void aw_InitChipData(void)
 	}
 
 	/* HRTimer Setup */
-	hrtimer_init(&chip->sm_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	chip->sm_timer.function = aw_sm_timer_callback;
+	hrtimer_setup(&chip->sm_timer, aw_sm_timer_callback, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 }
 
 

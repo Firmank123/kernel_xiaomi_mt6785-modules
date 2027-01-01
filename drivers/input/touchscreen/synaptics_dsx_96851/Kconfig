@@ -1,8 +1,8 @@
 #
 # Synaptics DSX touchscreen driver configuration
 #
-menuconfig TOUCHSCREEN_SYNAPTICS_DSX
-	bool "Synaptics DSX touchscreen"
+menuconfig TOUCHSCREEN_SYNAPTICS_DSX_96851
+	bool "Synaptics DSX 96851 touchscreen"
 	default y
 	help
 	  Say Y here if you have a Synaptics DSX touchscreen connected
@@ -10,18 +10,18 @@ menuconfig TOUCHSCREEN_SYNAPTICS_DSX
 
 	  If unsure, say N.
 
-if TOUCHSCREEN_SYNAPTICS_DSX
+if TOUCHSCREEN_SYNAPTICS_DSX_96851
 
 choice
-	default TOUCHSCREEN_SYNAPTICS_DSX_I2C
-	prompt "Synaptics DSX bus interface"
-config TOUCHSCREEN_SYNAPTICS_DSX_I2C
+	default TOUCHSCREEN_SYNAPTICS_DSX_96851_I2C
+	prompt "Synaptics DSX 96851 bus interface"
+config TOUCHSCREEN_SYNAPTICS_DSX_96851_I2C
 	bool "RMI over I2C"
 	depends on I2C
-config TOUCHSCREEN_SYNAPTICS_DSX_SPI
+config TOUCHSCREEN_SYNAPTICS_DSX_96851_SPI
 	bool "RMI over SPI"
 	depends on SPI_MASTER
-config TOUCHSCREEN_SYNAPTICS_DSX_RMI_HID_I2C
+config TOUCHSCREEN_SYNAPTICS_DSX_96851_RMI_HID_I2C
 	bool "HID over I2C"
 	depends on I2C
 endchoice

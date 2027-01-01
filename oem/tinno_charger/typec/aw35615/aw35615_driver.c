@@ -465,8 +465,7 @@ static int aw35615_probe(struct i2c_client *client, const struct i2c_device_id *
 #endif // AW_DEBUG
 
 	INIT_WORK(&chip->bist_work, aw35615_bist_work);
-	hrtimer_init(&chip->bist_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	chip->bist_timer.function = aw35615_bist_timer_func;
+	hrtimer_setup(&chip->bist_timer, aw35615_bist_timer_func, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 
 	/* delay init */
 	INIT_DELAYED_WORK(&chip->init_delay_work, aw35615_init_delay_work);

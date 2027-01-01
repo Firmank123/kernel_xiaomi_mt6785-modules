@@ -1137,7 +1137,7 @@ static ssize_t gf_debug_store(struct device *dev,
 	u8 flag = 0;
 	struct mt_spi_t *ms = NULL;
 
-	ms = spi_master_get_devdata(gf_dev->spi->master);
+	ms = spi_controller_get_devdata(gf_dev->spi->controller);
 
 	if (!strncmp(buf, "-8", 2)) {
 		gf_debug(INFO_LOG, "%s: parameter is -8, enable spi clock test===============\n", __func__);
@@ -1877,7 +1877,7 @@ static const struct proc_ops proc_file_goodix_ops = {
 };
 
 static int gf_probe(struct platform_device  *pdev);
-static int gf_remove(struct platform_device  *pdev);
+static void gf_remove(struct platform_device  *pdev);
 
 
 static struct platform_driver gf_platform_driver = {
@@ -2181,7 +2181,7 @@ err_buf:
 	return status;
 }
 
-static int gf_remove(struct platform_device *pdev)
+static void gf_remove(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct gf_device *gf_dev = dev_get_drvdata(dev);
@@ -2189,7 +2189,10 @@ static int gf_remove(struct platform_device *pdev)
 	FUNC_ENTRY();
 
 	wakeup_source_unregister(fp_wakelock);
-	remove_proc_entry(PROC_NAME,NULL);
+	if (proc_entry) {
+		remove_proc_entry(PROC_NAME, NULL);
+		proc_entry = NULL;
+	}
 	/* make sure ops on existing fds can abort cleanly */
 	if (gf_dev->irq) {
 		free_irq(gf_dev->irq, gf_dev);
@@ -2214,7 +2217,7 @@ static int gf_remove(struct platform_device *pdev)
 		//kfree(gf_dev);
 		mutex_unlock(&gf_dev->release_lock);
 		FUNC_EXIT();
-		return 0;
+		return;
 	}
 	input_unregister_device(gf_dev->input);
 	gf_dev->input = NULL;
@@ -2247,7 +2250,6 @@ static int gf_remove(struct platform_device *pdev)
 	mutex_destroy(&gf_dev->release_lock);
 
 	FUNC_EXIT();
-	return 0;
 }
 
 static int check_hwid(struct spi_device *spi)
@@ -2329,12 +2331,14 @@ static int __init gf_init(void)
 		if (status < 0) {
 			pr_err("%s: %d get chipid fail. now exit\n",
 				  __func__, __LINE__);
+			platform_driver_unregister(&gf_platform_driver);
 			return -EINVAL;
 		}
 
 		proc_entry = proc_create(PROC_NAME, 0644, NULL, &proc_file_goodix_ops);
 		if (NULL == proc_entry) {
 			pr_err("GF3626 Couldn't create proc entry!");
+			platform_driver_unregister(&gf_platform_driver);
 			return -ENOMEM;
 		} else {
 			pr_err("GF3626 Create proc entry success!");

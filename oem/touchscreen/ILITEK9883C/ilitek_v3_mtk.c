@@ -856,7 +856,7 @@ static void __exit ilitek_plat_dev_exit(void)
 	ili_dev_remove(ENABLE);
 }
 
-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
 #if defined(__DRM_PANEL_H__) && defined(DRM_PANEL_EARLY_EVENT_BLANK)
 late_initcall(ilitek_plat_dev_init);
 #else
