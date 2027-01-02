@@ -2546,9 +2546,10 @@ static int _btif_rx_btm_init(struct _mtk_btif_ *p_btif)
 		/*create kernel thread for later rx data handle*/
 		p_btif->p_task = kthread_create(btif_rx_thread, p_btif,
 				"btif_rxd");
-		if (p_btif->p_task == NULL) {
+		if (IS_ERR_OR_NULL(p_btif->p_task)) {
 			BTIF_ERR_FUNC("kthread_create fail\n");
-			i_ret = -ENOMEM;
+			i_ret = IS_ERR(p_btif->p_task) ? PTR_ERR(p_btif->p_task) : -ENOMEM;
+			p_btif->p_task = NULL;
 			goto btm_init_err;
 		}
 
